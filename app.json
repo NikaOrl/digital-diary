@@ -1,0 +1,8 @@
+{
+  "expo": {
+    "name": "Тихий день",
+    "slug": "digital-diary",
+    "version": "0.1.0",
+    "web": { "output": "single" }
+  }
+}
