@@ -1,0 +1,68 @@
+import type { Diary, Task } from '../../diary';
+
+export const dayLimit = 5;
+
+export function planned(task: Task, date: string) {
+  return task.inPlan !== false && task.date === date;
+}
+
+export function tasksForDay(diary: Diary, date: string) {
+  return diary.tasks.filter(task => planned(task, date));
+}
+
+export function oldestFirst(tasks: Task[]) {
+  return [...tasks].sort((left, right) => (left.createdOn ?? left.date).localeCompare(right.createdOn ?? right.date));
+}
+
+export function taskDetails(task: Task) {
+  if (task.schedule) return `${task.schedule.kind === 'deadline' ? 'До' : 'На'} ${task.schedule.date}`;
+  if (task.time) return task.time;
+  return 'Без даты';
+}
+
+export function availableForToday(diary: Diary, today: string) {
+  return oldestFirst(diary.tasks.filter(task => !task.done && !task.transferredTo &&
+    (planned(task, today) || (task.inPlan === false && (task.schedule?.kind !== 'date' || task.schedule.date <= today)))));
+}
+
+export function addToDay(diary: Diary, id: string, date: string, asMain = false): Diary {
+  const task = diary.tasks.find(item => item.id === id);
+  if (!task || task.done || task.transferredTo || (!planned(task, date) && task.inPlan !== false)) return diary;
+  if (!planned(task, date) && tasksForDay(diary, date).length >= dayLimit) return diary;
+  if (asMain && diary.days[date]?.mainTaskId) return diary;
+  return {
+    ...diary,
+    tasks: diary.tasks.map(item => item.id === id ? {
+      ...item, date, inPlan: true, createdOn: item.createdOn ?? item.date,
+    } : item),
+    days: asMain ? { ...diary.days, [date]: { ...diary.days[date], mainTaskId: id } } : diary.days,
+  };
+}
+
+export function removeFromDay(diary: Diary, id: string, date: string): Diary {
+  const task = diary.tasks.find(item => item.id === id && planned(item, date));
+  if (!task || task.done || diary.days[date]?.mainTaskId === id) return diary;
+  return {
+    ...diary,
+    tasks: diary.tasks.map(item => item.id === id ? { ...item, inPlan: false, createdOn: item.createdOn ?? item.date } : item),
+  };
+}
+
+export function clearMainTask(diary: Diary, date: string): Diary {
+  const day = diary.days[date];
+  return day?.mainTaskId ? { ...diary, days: { ...diary.days, [date]: { ...day, mainTaskId: undefined } } } : diary;
+}
+
+export function transferTasks(diary: Diary, source: string, target: string, today: string, copies: ReadonlyMap<string, string>): Diary {
+  if (source >= today || target < today || copies.size === 0 || tasksForDay(diary, target).length + copies.size > dayLimit) return diary;
+  const originals = tasksForDay(diary, source).filter(task => copies.has(task.id) && !task.done && !task.transferredTo);
+  if (originals.length !== copies.size) return diary;
+  const newTasks = originals.map(task => ({
+    ...task, id: copies.get(task.id)!, date: target, createdOn: task.createdOn ?? task.date, inPlan: true,
+    schedule: task.schedule?.kind === 'date' ? { ...task.schedule, date: target } : task.schedule,
+  }));
+  return {
+    ...diary,
+    tasks: [...diary.tasks.map(task => copies.has(task.id) ? { ...task, transferredTo: copies.get(task.id) } : task), ...newTasks],
+  };
+}

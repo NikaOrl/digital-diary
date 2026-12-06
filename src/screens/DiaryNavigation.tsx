@@ -1,0 +1,62 @@
+import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Button, Card } from '../ui/components';
+import { SectionHeader } from '../ui/SectionHeader';
+import { styles } from '../ui/styles';
+
+const groups = [
+  { label: 'Планирование', sections: ['Сегодня', 'Список дел', 'Прошлое', 'Привычки'] },
+  { label: 'Языки', sections: ['Нидерландский', 'Английский'] },
+  { label: 'Дневник', sections: ['Контент', 'Здоровье', 'Награды', 'Данные'] },
+] as const;
+const sections = groups.flatMap(group => [...group.sections]);
+export type Section = typeof sections[number];
+export type Destination = Section | 'Разделы';
+const mobileDestinations = ['Сегодня', 'Прошлое', 'Привычки', 'Разделы'] as const;
+const symbols: Record<Destination, string> = {
+  Сегодня: '☀', Прошлое: '▦', 'Список дел': '☷', Привычки: '✓', Нидерландский: 'Nl', Английский: 'En',
+  Контент: '✎', Здоровье: '♡', Награды: '☆', Разделы: '⊞', Данные: '↓',
+};
+
+export function DiaryNavigation({ wide, current, navigate, status }: {
+  wide: boolean; current: Destination; navigate: (section: Destination) => void; status: string;
+}) {
+  if (wide) return <View style={styles.sideNav}>
+    <ScrollView contentContainerStyle={styles.sideNavContent}>
+      <Text style={styles.brand}>☀ Тихий день</Text>
+      {groups.map(group => <View key={group.label} style={styles.group}>
+        <Text style={styles.sectionLabel}>{group.label.toUpperCase()}</Text>
+        {group.sections.map(section => <Button key={section} label={section}
+          active={current === section}
+          style={styles.sideNavButton} onPress={() => navigate(section)} />)}
+      </View>)}
+      <Text accessibilityLiveRegion="polite" style={styles.syncBadge}>{status}</Text>
+    </ScrollView>
+  </View>;
+
+  return <View style={styles.mobileNav}>
+    {mobileDestinations.map(section => {
+      const selected = current === section || (section === 'Разделы' &&
+        !mobileDestinations.some(destination => destination === current));
+      return <Pressable key={section} accessibilityRole="button" accessibilityLabel={section}
+        accessibilityState={{ selected }} onPress={() => navigate(section)}
+        style={[styles.mobileTab, selected && styles.mobileTabSelected]}>
+        <Text style={[styles.mobileTabIcon, selected && styles.activeLabel]} accessible={false}>{symbols[section]}</Text>
+        <Text style={[styles.mobileTabLabel, selected && styles.activeLabel]}>{section}</Text>
+      </Pressable>;
+    })}
+  </View>;
+}
+
+export function SectionsMenu({ navigate }: { navigate: (next: Section) => void }) {
+  return <>
+    <SectionHeader title="Разделы" subtitle="Навигация по дневнику" />
+    <Card title="Дневник">
+      {sections.map(section => <Pressable key={section} accessibilityRole="button"
+        accessibilityLabel={section} onPress={() => navigate(section)} style={styles.menuItem}>
+        <Text accessible={false} style={styles.mobileTabIcon}>{symbols[section]}</Text>
+        <Text style={styles.menuLabel}>{section}</Text>
+        <Text accessible={false} style={styles.mobileTabIcon}>›</Text>
+      </Pressable>)}
+    </Card>
+  </>;
+}

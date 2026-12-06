@@ -3,6 +3,8 @@
     "name": "Тихий день",
     "slug": "digital-diary",
     "version": "0.1.0",
+    "ios": { "bundleIdentifier": "com.nikaorl.digitaldiary" },
+    "android": { "package": "com.nikaorl.digitaldiary" },
     "web": { "output": "single" }
   }
 }

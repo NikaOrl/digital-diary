@@ -1,0 +1,76 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { ScrollView, StatusBar, Text, View, useWindowDimensions } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { dateKey, type Diary } from '../../diary';
+import { useClock } from '../data/useClock';
+import type { UpdateDiary } from '../data/types';
+import { BackupCard } from '../features/BackupCard';
+import { Content } from '../features/Content';
+import { fillContentPlan } from '../data/content';
+import { GoogleCalendar, useGoogleConnection } from '../data/googleCalendar';
+import { French } from '../features/French';
+import { Health } from '../features/Health';
+import { Habits } from '../features/Habits';
+import { Rewards } from '../features/Rewards';
+import { Today } from '../features/Today';
+import { Past } from '../features/Past';
+import { TaskList } from '../features/TaskList';
+import { DiaryNavigation, SectionsMenu, type Destination } from './DiaryNavigation';
+import { styles } from '../ui/styles';
+
+export function DiaryScreen({ data, ready, error, setData, account, status = 'На этом устройстве' }: { data: Diary; ready: boolean; error: string; setData: UpdateDiary } & { account?: ReactNode; status?: string }) {
+  const { width } = useWindowDimensions();
+  const wide = width >= 920;
+  const [tab, setTab] = useState<Destination>('Сегодня');
+  const now = useClock(ready ? data.timer : null, setData);
+  const today = dateKey(new Date(now));
+  const scroll = useRef<ScrollView>(null);
+  const connection = useGoogleConnection();
+  useEffect(() => {
+    if (ready && fillContentPlan(data, today) !== data) setData(current => fillContentPlan(current, today));
+  }, [data, ready, today, setData]);
+  const timerBusy = data.timer !== null || Boolean(data.timerRemaining);
+  function openTimer(taskId: string) {
+    if (timerBusy) return;
+    setData(current => current.timer !== null || current.timerRemaining ? current : {
+      ...current, timer: Date.now() + 25 * 60 * 1000, timerMinutes: 25, timerTaskId: taskId, focusCategory: 'Контент',
+    });
+    navigate('Сегодня');
+  }
+  function navigate(next: Destination) {
+    setTab(next);
+    scroll.current?.scrollTo({ y: 0, animated: false });
+  }
+  const active = wide && tab === 'Разделы' ? 'Сегодня' : tab;
+  const navigation = <DiaryNavigation wide={wide} current={active} navigate={navigate} status={status} />;
+
+  return <GoogleCalendar.Provider value={connection}><SafeAreaView style={styles.shell}>
+    <StatusBar barStyle="dark-content" />
+    <View style={[styles.workspace, wide && styles.desktopWorkspace]}>
+      {wide && navigation}
+      <ScrollView ref={scroll} style={styles.scroll} keyboardShouldPersistTaps="handled"
+        contentContainerStyle={[styles.content, wide && styles.desktopContent]}>
+        {!wide && <View style={styles.mobileHeader}>
+          <Text style={styles.brand}>Тихий день</Text>
+          <Text accessibilityLiveRegion="polite" style={styles.syncBadge}>{status}</Text>
+        </View>}
+        {account}
+        {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
+        {!ready && !error && <Text>Открываю дневник…</Text>}
+        {ready && active === 'Сегодня' && <Today data={data} setData={setData} now={now} today={today} wide={width >= 920}
+          openHabits={() => navigate('Привычки')} timerBusy={timerBusy} openTimer={openTimer} openTasks={() => navigate('Список дел')} openPast={() => navigate('Прошлое')} />}
+        {ready && active === 'Список дел' && <TaskList today={today} data={data} setData={setData} />}
+        {ready && active === 'Прошлое' && <Past today={today} data={data} setData={setData}
+          openToday={() => navigate('Сегодня')} />}
+        {ready && active === 'Привычки' && <Habits today={today} data={data} setData={setData} />}
+        {ready && (active === 'Нидерландский' || active === 'Английский') && <French key={active} language={active} today={today} now={now} data={data} setData={setData} />}
+        {ready && active === 'Контент' && <Content today={today} data={data} setData={setData} timerBusy={timerBusy} openTimer={openTimer} />}
+        {ready && active === 'Здоровье' && <Health today={today} now={now} data={data} setData={setData} />}
+        {ready && active === 'Разделы' && <SectionsMenu navigate={navigate} />}
+        {ready && active === 'Данные' && <BackupCard data={data} replace={replacement => setData(() => replacement)} />}
+        {ready && active === 'Награды' && <Rewards today={today} data={data} />}
+      </ScrollView>
+    </View>
+    {!wide && navigation}
+  </SafeAreaView></GoogleCalendar.Provider>;
+}
