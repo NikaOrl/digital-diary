@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { ScrollView, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { decode, type Diary } from "../../diary";
-import { sendCode, verifyCode, type CloudSession } from "../data/supabase";
+import { sendCode, signInWithPassword, verifyCode, type CloudSession } from "../data/supabase";
 import { useCloudDiary } from "../data/useCloudDiary";
 import { localDiaryKey, useLocalDiary } from "../data/useLocalDiary";
 import { Button, Card } from "../ui/components";
@@ -11,6 +11,8 @@ import { styles } from "../ui/styles";
 import { DiaryScreen } from "./DiaryScreen";
 
 function Login({ onLogin }: { onLogin: (session: CloudSession) => void }) {
+  const [passwordMode, setPasswordMode] = useState(true);
+  const [password, setPassword] = useState("");
   const [email, setEmail] = useState("");
   const [sentTo, setSentTo] = useState("");
   const [code, setCode] = useState("");
@@ -21,18 +23,24 @@ function Login({ onLogin }: { onLogin: (session: CloudSession) => void }) {
     setBusy(true);
     setError("");
     try {
-      if (sentTo) {
+      if (passwordMode) {
+        onLogin(await signInWithPassword(email.trim(), password));
+      } else if (sentTo) {
         onLogin(await verifyCode(sentTo, code.trim()));
       } else {
         const address = email.trim();
         await sendCode(address);
         setSentTo(address);
       }
-    } catch {
+    } catch (failure) {
       setError(
-        sentTo
+        passwordMode
+          ? "Не удалось войти. Проверь почту и пароль пользователя дневника."
+          : sentTo
           ? "Не удалось войти. Проверь код или запроси новый."
-          : "Не удалось отправить код. Проверь адрес и попробуй ещё раз.",
+          : failure instanceof Error && failure.name !== "TypeError" && failure.name !== "AbortError"
+            ? failure.message
+            : "Не удалось связаться с Supabase. Проверь подключение и попробуй снова.",
       );
     } finally {
       setBusy(false);
@@ -65,6 +73,18 @@ function Login({ onLogin }: { onLogin: (session: CloudSession) => void }) {
           editable={!busy}
         />
       )}
+      {passwordMode && (
+        <TextInput
+          accessibilityLabel="Пароль"
+          placeholder="Пароль"
+          style={styles.input}
+          autoComplete="current-password"
+          secureTextEntry
+          value={password}
+          onChangeText={setPassword}
+          editable={!busy}
+        />
+      )}
       {!!error && (
         <Text accessibilityRole="alert" style={styles.error}>
           {error}
@@ -72,14 +92,25 @@ function Login({ onLogin }: { onLogin: (session: CloudSession) => void }) {
       )}
       <Button
         active
-        label={sentTo ? "Войти" : "Получить код"}
+        label={passwordMode || sentTo ? "Войти" : "Получить код"}
         onPress={submit}
         disabled={
           busy ||
           (sentTo
             ? !/^\d{6,10}$/.test(code.trim())
-            : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()))
+            : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) || (passwordMode && !password))
         }
+      />
+      <Button
+        label={passwordMode ? "Войти по коду из письма" : "Войти по паролю"}
+        disabled={busy}
+        onPress={() => {
+          setPasswordMode(value => !value);
+          setPassword("");
+          setSentTo("");
+          setCode("");
+          setError("");
+        }}
       />
       {sentTo && (
         <Button
@@ -166,6 +197,7 @@ function AccountDiary({
   return (
     <DiaryScreen
       {...sync}
+      session={session}
       ready={sync.ready && !signingOut}
       status={sync.pending ? 'Ожидает синхронизации' : sync.error ? 'Нет связи' : sync.ready ? 'Синхронизировано' : 'Подключение…'}
       account={

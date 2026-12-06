@@ -1,0 +1,41 @@
+import { dateKey, shift } from '../../diary';
+
+export type CalendarKind = 'Спорт' | 'Здоровье' | 'Красота' | 'Личное';
+export type GoogleEvent = { id: string; title: string; calendar: string; start: string; end: string; allDay: boolean };
+export type CalendarEvent = { id: string; title: string; date: string; time: string; kind: CalendarKind };
+const timeFormat = new Intl.DateTimeFormat('ru', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+
+function classify(...values: string[]): CalendarKind {
+  for (const value of values) {
+    const match = value.trim().match(/^\[?(спорт|здоровье|красота)\]?(?:$|\s|:|—|-)/iu)?.[1]?.toLowerCase();
+    if (match === 'спорт') return 'Спорт';
+    if (match === 'здоровье') return 'Здоровье';
+    if (match === 'красота') return 'Красота';
+  }
+  return 'Личное';
+}
+
+export function monthRange(month: string) {
+  const start = new Date(month + '-01T00:00:00');
+  const end = new Date(start.getFullYear(), start.getMonth() + 1, 1);
+  return { min: start.toISOString(), max: end.toISOString(), first: dateKey(start), end: dateKey(end) };
+}
+
+export function arrangeEvents(events: GoogleEvent[], month: string): CalendarEvent[] {
+  const { first, end } = monthRange(month);
+  const rows: { event: CalendarEvent; order: string }[] = [];
+  for (const event of events) {
+    const startTime = new Date(event.start);
+    const endTime = new Date(event.end);
+    if (!Number.isFinite(startTime.getTime()) || !Number.isFinite(endTime.getTime())) continue;
+    const starts = event.allDay ? event.start : dateKey(startTime);
+    const last = event.allDay ? shift(event.end, -1) : dateKey(new Date(Math.max(startTime.getTime(), endTime.getTime() - 1)));
+    const kind = classify(event.calendar, event.title);
+    for (let date = starts > first ? starts : first; date < end && date <= last; date = shift(date, 1)) {
+      const time = event.allDay ? 'Весь день' : date === starts ? timeFormat.format(startTime) : 'Продолжается';
+      rows.push({ event: { id: event.id, title: event.title, date, time, kind }, order: event.allDay ? '0' : date === starts ? '2' + time : '1' });
+    }
+  }
+  return rows.sort((a, b) => a.event.date.localeCompare(b.event.date) || a.order.localeCompare(b.order) ||
+    a.event.title.localeCompare(b.event.title)).map(row => row.event);
+}

@@ -1,0 +1,4 @@
+project_id = "digital-diary"
+
+[functions.google-calendar]
+verify_jwt = false

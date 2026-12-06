@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ScrollView, StatusBar, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { dateKey, type Diary } from '../../diary';
+import type { CloudSession } from '../data/supabase';
 import { useClock } from '../data/useClock';
 import type { UpdateDiary } from '../data/types';
 import { BackupCard } from '../features/BackupCard';
@@ -18,14 +19,14 @@ import { TaskList } from '../features/TaskList';
 import { DiaryNavigation, SectionsMenu, type Destination } from './DiaryNavigation';
 import { styles } from '../ui/styles';
 
-export function DiaryScreen({ data, ready, error, setData, account, status = 'На этом устройстве' }: { data: Diary; ready: boolean; error: string; setData: UpdateDiary } & { account?: ReactNode; status?: string }) {
+export function DiaryScreen({ data, ready, error, setData, account, session, status = 'На этом устройстве' }: { data: Diary; ready: boolean; error: string; setData: UpdateDiary } & { account?: ReactNode; session?: CloudSession; status?: string }) {
   const { width } = useWindowDimensions();
   const wide = width >= 920;
   const [tab, setTab] = useState<Destination>('Сегодня');
   const now = useClock(ready ? data.timer : null, setData);
   const today = dateKey(new Date(now));
   const scroll = useRef<ScrollView>(null);
-  const connection = useGoogleConnection();
+  const connection = useGoogleConnection(session);
   useEffect(() => {
     if (ready && fillContentPlan(data, today) !== data) setData(current => fillContentPlan(current, today));
   }, [data, ready, today, setData]);
