@@ -17,9 +17,14 @@ export function Button({ label, accessibilityLabel, onPress, active = false, dis
   </Pressable>;
 }
 
-export function Card({ title, children }: { title: string; children: ReactNode }) {
-  return <View style={styles.card}>
-    <Text accessibilityRole="header" style={styles.heading}>{title}</Text>
+export function Card({ title, children, journal, accessory, style }: {
+  title: string; children: ReactNode; journal?: boolean; accessory?: ReactNode; style?: StyleProp<ViewStyle>;
+}) {
+  return <View style={[styles.card, journal && styles.journalCard, style]}>
+    <View style={styles.cardHeader}>
+      <Text accessibilityRole="header" style={journal ? styles.journalHeading : styles.heading}>{title}</Text>
+      {accessory}
+    </View>
     {children}
   </View>;
 }

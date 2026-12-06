@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { focusCategories, startOfWeek, type Diary, type FocusCategory } from '../../diary';
 import type { UpdateDiary } from '../data/types';
 import { ManualTime } from './ManualTime';
@@ -12,6 +12,8 @@ export function FocusCard({ data, setData, now, today, minutes = 25, preferred }
   const running = data.timer !== null;
   const paused = !running && (data.timerRemaining ?? 0) > 0;
   const [manual, setManual] = useState(false);
+  const [chooseCategory, setChooseCategory] = useState(false);
+  const canChoose = !preferred && !running && !paused;
   const category = (running || paused ? data.focusCategory : preferred ?? data.focusCategory) ?? 'Личное';
   const task = data.tasks.find(item => item.id === data.timerTaskId);
   const remaining = running ? Math.max(0, (data.timer ?? now) - now)
@@ -40,25 +42,29 @@ export function FocusCard({ data, setData, now, today, minutes = 25, preferred }
   }
 
   return <><View style={styles.focusCard}>
-    <View style={styles.row}>
+    <View style={styles.focusTop}>
       <Text accessibilityRole="header" style={[styles.heading, styles.focusTitle]}>Таймер фокуса</Text>
-      {(running || paused) && <Text style={[styles.muted, styles.focusCaption]}>{category}</Text>}
+      {canChoose ? <Pressable accessibilityRole="button" accessibilityLabel="Выбрать категорию фокуса" accessibilityState={{ expanded: chooseCategory }}
+        style={[styles.button, styles.focusCategory]} onPress={() => setChooseCategory(!chooseCategory)}>
+        <Text style={styles.focusCaption}>{category} ⌄</Text>
+      </Pressable> : <Text style={styles.focusCaption}>{category}</Text>}
     </View>
-    {!preferred && !running && !paused && <View style={styles.focusActions}>
+    {canChoose && chooseCategory && <View style={styles.focusActions}>
       {focusCategories.slice(0, 4).map(item => <Button key={item} label={item}
         accessibilityLabel={`Категория фокуса — ${item}`} active={category === item}
-        onPress={() => setData(current => ({ ...current, focusCategory: item }))} />)}
+        onPress={() => { setData(current => ({ ...current, focusCategory: item })); setChooseCategory(false); }} />)}
     </View>}
     <View style={styles.focusDial}>
       <Text style={styles.focusDigits}>{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}</Text>
+      <Text style={[styles.smallLabel, styles.focusCaption]}>{running ? 'В ФОКУСЕ' : paused ? 'ПАУЗА' : 'МИНУТЫ'}</Text>
     </View>
-    <Text style={[styles.muted, styles.focusCaption]}>{task ? task.title : `${focusMinutes} мин за неделю`}</Text>
+    <Text style={[styles.smallLabel, styles.focusCaption]}>{task ? task.title : `${focusMinutes} мин за неделю`}</Text>
     <View style={styles.focusActions}>
-      <Button label={running ? 'Пауза' : paused ? 'Продолжить' : `Начать ${minutes} минут`} onPress={toggle} />
+      <Button label={running ? 'Пауза' : paused ? 'Продолжить' : `Начать ${minutes} минут`} style={styles.compactButton} onPress={toggle} />
       {(running || paused) && <Button label="Сбросить" onPress={() => setData(current => ({
         ...current, timer: null, timerRemaining: undefined, timerTaskId: undefined,
       }))} />}
-      <Button label="Внести время" onPress={() => setManual(!manual)} />
+      <Button label="Внести время" style={styles.compactButton} onPress={() => setManual(!manual)} />
     </View>
   </View>{manual && <ManualTime today={today} category={category} task={task} setData={setData} close={() => setManual(false)} />}</>;
 }

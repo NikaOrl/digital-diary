@@ -5,7 +5,7 @@ import { styles } from '../ui/styles';
 
 export const dailyFocusGoal = 60;
 
-export function FocusSummary({ focus, today }: { focus: Diary['focus']; today: string }) {
+export function FocusSummary({ focus, log, today }: { focus: Diary['focus']; log?: Diary['focusLog']; today: string }) {
   const current = focus[today] ?? 0;
   const start = startOfWeek(today);
   const week = Object.entries(focus).reduce((total, [date, minutes]) =>
@@ -13,13 +13,16 @@ export function FocusSummary({ focus, today }: { focus: Diary['focus']; today: s
   const remaining = Math.max(0, dailyFocusGoal - current);
   const progress = Math.min(current, dailyFocusGoal);
 
-  return <Card title="Цель на сегодня">
-    <Text style={styles.heading}>{current} из {dailyFocusGoal} мин</Text>
+  const categories = new Map<string, number>();
+  for (const item of log ?? []) if (item.date >= start && item.date <= today) categories.set(item.category, (categories.get(item.category) ?? 0) + item.minutes);
+  return <Card title="Цель на сегодня" journal accessory={<Text style={styles.points}>◎</Text>}>
+    <View style={styles.progressMeta}><Text style={styles.heading}>{current} из {dailyFocusGoal} мин</Text>
+      <Text style={styles.smallLabel}>{remaining ? `До цели ещё ${remaining} мин` : 'Цель выполнена'}</Text></View>
     <View style={styles.rewardTrack} accessibilityRole="progressbar"
       accessibilityValue={{ min: 0, now: progress, max: dailyFocusGoal }}>
-      <View style={[styles.trackFill, { width: `${progress / dailyFocusGoal * 100}%` }]} />
+      <View style={[styles.trackFill, { width: `${progress / dailyFocusGoal * 100}%`, backgroundColor: '#A76FB2', opacity: 1 }]} />
     </View>
-    <Text style={styles.muted}>{remaining ? `До цели ещё ${remaining} мин` : 'Цель на день выполнена'}</Text>
-    <Text style={styles.points}>За неделю · {week} мин</Text>
+    <Text style={styles.smallLabel}>За неделю · {week} мин</Text>
+    {!!categories.size && <View style={styles.row}>{[...categories].map(([name, minutes]) => <Text key={name} style={styles.smallLabel}>{name} · {minutes} мин</Text>)}</View>}
   </Card>;
 }

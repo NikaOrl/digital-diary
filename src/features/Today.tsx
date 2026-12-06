@@ -33,13 +33,18 @@ export function Today({ data, setData, now, today, wide, openHabits, openTasks, 
     ...current, days: { ...current.days, [today]: { ...current.days[today], ...delta } },
   }));
   return <>
-    <View style={[styles.hero, wide && styles.heroWide]}>
-      <Text style={styles.date}>{new Intl.DateTimeFormat('ru', { dateStyle: 'full' }).format(now)}</Text>
-      <Text accessibilityRole="header" style={[styles.headline, wide && styles.headlineWide]}>
-        {greeting}
-      </Text>
+    <View style={[styles.hero, styles.todayHero, wide && styles.heroWide]}>
+      <View style={styles.headerRow}>
+        <View style={styles.headerCopy}>
+          <Text style={styles.sectionLabel}>01 / ЕЖЕДНЕВНИК</Text>
+          <Text accessibilityRole="header" style={[styles.headline, wide && styles.headlineWide]}>{greeting}</Text>
+          <Text style={styles.date}>{new Intl.DateTimeFormat('ru', { dateStyle: 'full' }).format(now)}</Text>
+        </View>
+        {wide && <View style={styles.heroStat}><Text style={styles.sectionLabel}>ПРОГРЕСС</Text><Text style={styles.muted}>{completed} из {tasks.length} дел выполнено</Text></View>}
+        <Text accessible={false} style={[styles.sectionStamp, { backgroundColor: '#F9E2AD' }]}>☀</Text>
+      </View>
     </View>
-    <Card title="У Клубочка важная миссия">
+    <Card title="У Клубочка важная миссия" journal accessory={<Text style={styles.points}>{formatPoints(points)}</Text>} style={styles.progressCard}>
       <View style={styles.group}>
         <View style={styles.track} accessibilityRole="progressbar"
           accessibilityValue={{ min: 0, max: 100, now: Math.round(progress * 100) }}>
@@ -49,9 +54,9 @@ export function Today({ data, setData, now, today, wide, openHabits, openTasks, 
           </View>
           <Text style={styles.yarn}>🧶</Text>
         </View>
-        <View style={styles.row}>
-          <Text style={styles.muted}>{completed} из {tasks.length} задач</Text>
-          <Text style={styles.points}>{formatPoints(points)}</Text>
+        <View style={styles.progressMeta}>
+          <Text style={styles.smallLabel}>{completed} из {tasks.length} дел · котик уже в пути</Text>
+          {wide && <Text style={styles.smallLabel}>Шаг к клубку за каждое дело</Text>}
         </View>
       </View>
     </Card>
@@ -59,9 +64,9 @@ export function Today({ data, setData, now, today, wide, openHabits, openTasks, 
     <SectionColumns primary={<>
         <Card title="Старт дня">
           {(['energy', 'mood'] as const).map(key => <View key={key} style={styles.group}>
-            <Text style={styles.muted}>{key === 'energy' ? 'Энергия' : 'Настроение'}</Text>
+            <Text style={styles.smallLabel}>{key === 'energy' ? 'Энергия' : 'Настроение'}</Text>
             <View style={styles.row}>{[1, 2, 3, 4, 5].map(value =>
-              <Button key={value} label={String(value)} active={day[key] === value} onPress={() => updateDay({ [key]: value })} />,
+              <Button key={value} label={String(value)} style={styles.weatherButton} active={day[key] === value} onPress={() => updateDay({ [key]: value })} />,
             )}</View>
           </View>)}
           <Text accessibilityRole="header" style={styles.heading}>Главное дело</Text>
@@ -78,36 +83,34 @@ export function Today({ data, setData, now, today, wide, openHabits, openTasks, 
           {!!day.priority && <Text style={styles.muted}>Заметка к главному делу · {day.priority}</Text>}
         </Card>
         {(day.energy ?? 5) > 2 || showPlan ? <>
-          <Card title="План на сегодня">
-            <Text style={styles.points}>{tasks.length} из {dayLimit}</Text>
+          <Card title="План на сегодня" accessory={<Text style={styles.points}>{tasks.length} из {dayLimit}</Text>}>
             {!tasks.length && <Text style={styles.muted}>Выбери дела из общего списка.</Text>}
-            {tasks.map(task => <View key={task.id} style={styles.task}>
+            {tasks.map(task => <View key={task.id} style={[styles.task, task.id === main?.id ? { backgroundColor: '#F3E6F6' } : task.source?.kind === 'content' ? { backgroundColor: '#FFF0CE' } : undefined]}>
               <View style={styles.row}>
-                <Button label={task.done ? '✓' : '○'} active={task.done}
+                <Button label={task.done ? '✓' : '□'} style={styles.compactButton} active={task.done}
                   accessibilityLabel={(task.done ? 'Снять отметку: ' : 'Выполнить: ') + task.title}
                   onPress={() => setData(current => ({
                     ...current, tasks: current.tasks.map(item => item.id === task.id && item.inPlan !== false && item.date === today
                       ? { ...item, done: !item.done, completedOn: item.done ? undefined : today } : item),
                   }))} />
-                <Text style={[styles.taskTitle, task.done && styles.crossed]}>{task.title}</Text>
+                <View style={styles.habitDetails}><Text style={[styles.taskTitle, task.done && styles.crossed]}>{task.title}</Text>
+                  <Text style={styles.smallLabel}>{task.id === main?.id ? 'Главное дело' : task.source?.kind === 'content' ? `Контент · добавлено ${task.createdOn ?? task.date}` : taskDetails(task)}</Text>
+                </View>
+                {task.source?.kind === 'content' && !task.done && <Button label="Таймер" style={styles.compactButton} accessibilityLabel={`Таймер — ${task.title}`} disabled={timerBusy} onPress={() => openTimer(task.id)} />}
               </View>
-              <Text style={styles.muted}>{task.id === main?.id ? 'Главное дело' : task.source?.kind === 'content' ? `Контент · добавлено ${task.createdOn ?? task.date}` : taskDetails(task)}</Text>
-              {task.source?.kind === 'content' && !task.done && <Button label="Таймер" accessibilityLabel={`Таймер — ${task.title}`} disabled={timerBusy} onPress={() => openTimer(task.id)} />}
             </View>)}
             <Button label="Открыть список дел" onPress={openTasks} />
           </Card>
           {(day.energy ?? 5) <= 2 && <Button label="Свернуть план" onPress={() => setShowPlan(false)} />}
         </> : <Button label="Показать полный план" onPress={() => setShowPlan(true)} />}
-        <Card title="Наклейки в календаре">
-          <Text style={styles.muted}>{main?.done ? '✦ Главное дело выполнено' : 'Главное дело'}</Text>
-          <Text style={styles.muted}>{tasks.length > 0 && completed === tasks.length ? '✦ Все дела выполнены' : 'Все дела'}</Text>
-          <Button label="Открыть «Прошлое»" onPress={openPast} />
-        </Card>
+        {wide && <Card title="Слово дня" journal>
+          {dailyWord ? <><Text style={styles.heading}>{dailyWord.emoji} {dailyWord.french}</Text><Text style={styles.muted}>{dailyWord.translation}</Text></> : <Text style={styles.smallLabel}>Добавь слова в словарь, чтобы здесь появилось первое.</Text>}
+        </Card>}
       </>} secondary={<>
         {wide && <CalendarSchedule calendar={calendar} date={today} mode="today" />}
         <FocusCard data={data} setData={setData} now={now} today={today} />
-        <FocusSummary focus={data.focus} today={today} />
-        {dailyWord && <Card title="Слово дня">
+        <FocusSummary focus={data.focus} log={data.focusLog} today={today} />
+        {!wide && dailyWord && <Card title="Слово дня">
           <Text style={styles.heading}>{dailyWord.emoji} {dailyWord.french}</Text>
           <Text style={styles.muted}>{dailyWord.translation}</Text>
         </Card>}
@@ -128,7 +131,11 @@ export function Today({ data, setData, now, today, wide, openHabits, openTasks, 
               onValueChange={() => setData(current => toggleHabitDate(current, habit.id, today))} />
           </View>)}
         </Card>
-
+        <Card title="У каждого дня свой маленький приз" journal>
+          <View style={styles.row}><Text style={[styles.points, { backgroundColor: '#FFDF9B' }]}>★ {main?.done ? 'Главное сделано' : 'Главное дело'}</Text>
+          <Text style={styles.points}>✿ {tasks.length > 0 && completed === tasks.length ? 'Всё выполнено' : 'Все дела'}</Text></View>
+          <Button label="Открыть «Прошлое» →" style={styles.compactButton} onPress={openPast} />
+        </Card>
       </>} />
   </>;
 }

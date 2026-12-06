@@ -45,11 +45,12 @@ export function Habits({ today, data, setData }: { today: string; data: Diary; s
   return <>
     <SectionHeader title="Привычки" subtitle={`${completed} из ${active.length} отмечено сегодня`} />
     <SectionColumns primary={<>
-      <Card title={mode ? 'Редактирование' : 'Привычки сегодня'}>
-        <Button label={mode ? 'Готово' : 'Редактировать'} active={mode} onPress={() => { reset(); setDeleting(undefined); setMode(!mode); }} />
+      <Card title={mode ? 'Редактирование' : 'Привычки сегодня'} journal={mode}
+        accessory={<Button label={mode ? '✓ Готово' : '✎ Редактировать'} style={styles.compactButton} active={mode}
+          onPress={() => { reset(); setDeleting(undefined); setMode(!mode); }} />}>
         {mode && <Text style={styles.muted}>Меняй название и иконку. Отметки сохранятся.</Text>}
         {!active.length && <Text style={styles.muted}>Добавь первую привычку, чтобы отмечать её в календаре.</Text>}
-        {active.map(item => <View key={item.id} style={styles.group}>
+        {active.map(item => <View key={item.id} style={mode ? styles.task : styles.group}>
           <View style={styles.habitRow}>
             <HabitBadge icon={item.icon} /><View style={styles.habitDetails}><Text style={styles.heading}>{item.title}</Text><Text style={styles.muted}>Серия · {streak(item.dates, today, data.restDays)} дн.</Text></View>
             {mode ? <><Button label="✎" accessibilityLabel={`Редактировать ${item.title}`} onPress={() => { setEditing(item.id); setName(item.title); setIcon(item.icon ?? 'sprout'); }} />

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { dateKey, shift, startOfWeek } from '../../diary';
 import { Button, Card } from './components';
 import { styles } from './styles';
@@ -14,6 +14,7 @@ export function MonthGrid({ title, selected, marks, details, move, select, decor
   tone?: (day: string) => 'gold' | 'mint' | 'lilac' | undefined;
   move: (date: string) => void; select: (date: string) => void;
 }) {
+  const wide = useWindowDimensions().width >= 920;
   const month = selected.slice(0, 7);
   const year = Number(month.slice(0, 4));
   const monthIndex = Number(month.slice(5)) - 1;
@@ -24,15 +25,17 @@ export function MonthGrid({ title, selected, marks, details, move, select, decor
   const dates = Array.from({ length: 42 }, (_, index) => shift(start, index)).filter(date => date <= end);
   const moveMonth = (offset: number) => move(dateKey(new Date(year, monthIndex + offset, 1, 12)));
 
-  return <Card title={title}>
-    <View style={styles.row}>
-      <Button label="←" accessibilityLabel="Предыдущий месяц" onPress={() => moveMonth(-1)} />
-      <Text style={styles.heading}>{monthFormat.format(first)}</Text>
-      <Button label="→" accessibilityLabel="Следующий месяц" onPress={() => moveMonth(1)} />
-    </View>
-    <View style={styles.calendarGrid}>
-      {weekdays.map(day => <Text key={day} style={styles.calendarWeekday}>{day}</Text>)}
-      {dates.map(date => {
+  const arrows = <View style={styles.row}>
+    <Button label="‹" style={styles.compactButton} accessibilityLabel="Предыдущий месяц" onPress={() => moveMonth(-1)} />
+    <Button label="›" style={styles.compactButton} accessibilityLabel="Следующий месяц" onPress={() => moveMonth(1)} />
+  </View>;
+  const caption = monthFormat.format(first);
+  return <Card title={title === 'Месячный календарь' ? caption : title} journal accessory={arrows}>
+    {title !== 'Месячный календарь' && <Text style={styles.sectionLabel}>{caption.toUpperCase()}</Text>}
+    <View style={styles.calendarWeek}>{weekdays.map(day => <Text key={day} style={styles.calendarWeekday}>{day.toUpperCase()}</Text>)}</View>
+    <View style={styles.group}>
+      {Array.from({ length: dates.length / 7 }, (_, index) => <View key={index} style={styles.calendarWeek}>{dates.slice(index * 7, index * 7 + 7).map(date => {
+        if (!date.startsWith(month)) return <View key={date} style={styles.calendarSpacer} />;
         const mark = marks.get(date);
         const detail = details?.get(date);
         const color = tone?.(date);
@@ -40,14 +43,14 @@ export function MonthGrid({ title, selected, marks, details, move, select, decor
           accessibilityLabel={[date, detail, mark].filter(Boolean).join(' · ')}
           accessibilityState={{ selected: selected === date }}
           onPress={() => select(date)}
-          style={[styles.calendarCell, mark && styles.calendarMarked,
+          style={[styles.calendarCell, wide && { minHeight: 61 }, mark && styles.calendarMarked,
             color && { backgroundColor: { gold: '#FFF0BC', mint: '#D6ECD7', lilac: '#F1E5F6' }[color], borderColor: { gold: '#C89038', mint: '#73A881', lilac: '#C4A5D2' }[color] },
-            selected === date && { borderColor: '#354E32', borderWidth: 2 }, !date.startsWith(month) && styles.calendarOutside]}>
-          <Text style={styles.muted}>{Number(date.slice(8))}</Text>
-          {detail && <Text style={styles.calendarDetail}>{detail}</Text>}
+            selected === date && { borderColor: '#354E32', borderWidth: 2 }]}>
+          <Text style={styles.calendarNumber}>{Number(date.slice(8))}</Text>
+          {detail?.split(' · ').map((part, index) => <Text key={index} style={[styles.calendarDetail, (index > 0 || !!tone && detail.split(' · ').length === 1 && part.includes('/')) && styles.calendarFocus]}>{part}</Text>)}
           {decoration ? decoration(date) : mark && <Text style={styles.calendarMark} accessible={false}>{mark === 'Все дела выполнены' ? '✿' : mark === 'Главное дело выполнено' ? '★' : '•'}</Text>}
         </Pressable>;
-      })}
+      })}</View>)}
     </View>
   </Card>;
 }

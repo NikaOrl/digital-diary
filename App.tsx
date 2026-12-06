@@ -21,6 +21,13 @@ export default function App() {
         font-weight: 200 800;
         font-display: swap;
       }
+      @font-face {
+        font-family: Lora;
+        src: url("./fonts/Lora-Italic.ttf") format("truetype");
+        font-weight: 400 700;
+        font-style: italic;
+        font-display: swap;
+      }
     `;
     document.head.appendChild(font);
     return () => { font.remove(); };

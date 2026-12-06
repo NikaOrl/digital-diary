@@ -1,6 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useEffect, useState } from "react";
-import { ScrollView, Text, TextInput, View } from "react-native";
+import { ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { decode, type Diary } from "../../diary";
 import { sendCode, signInWithPassword, verifyCode, type CloudSession } from "../data/supabase";
@@ -11,6 +11,7 @@ import { styles } from "../ui/styles";
 import { DiaryScreen } from "./DiaryScreen";
 
 function Login({ onLogin }: { onLogin: (session: CloudSession) => void }) {
+  const wide = useWindowDimensions().width >= 920;
   const [passwordMode, setPasswordMode] = useState(true);
   const [password, setPassword] = useState("");
   const [email, setEmail] = useState("");
@@ -47,14 +48,28 @@ function Login({ onLogin }: { onLogin: (session: CloudSession) => void }) {
     }
   }
 
+  const valid = sentTo ? /^\d{6,10}$/.test(code.trim()) : /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) && (!passwordMode || !!password);
+  function chooseMode(next: boolean) {
+    if (next === passwordMode) return;
+    setPasswordMode(next);
+    setPassword(''); setSentTo(''); setCode(''); setError('');
+  }
   return (
-    <Card title="Вход в дневник">
+    <Card title="Вход в дневник" journal style={auth.paper} accessory={<Text style={styles.calendarBadge}>☁ ОБЛАЧНЫЙ АККАУНТ</Text>}>
+      <Text style={styles.smallLabel}>Войди, чтобы синхронизировать записи между устройствами.</Text>
+      <View style={styles.row}>
+        <Button label="По паролю" active={passwordMode} disabled={busy} style={styles.compactButton} onPress={() => chooseMode(true)} />
+        <Button label="По коду из письма" active={!passwordMode} disabled={busy} style={styles.compactButton} onPress={() => chooseMode(false)} />
+      </View>
+      <View style={wide ? auth.fieldsWide : styles.group}>
       {sentTo ? (
         <>
-          <Text style={styles.muted}>Введи код из письма на {sentTo}.</Text>
+          <Text style={styles.muted}>Код отправлен на {sentTo}.</Text>
           <TextInput
             accessibilityLabel="Код из письма"
-            style={styles.input}
+            style={[styles.input, wide && auth.inputWide]}
+            placeholder="Код из письма"
+            autoComplete="one-time-code"
             keyboardType="number-pad"
             value={code}
             onChangeText={setCode}
@@ -65,7 +80,8 @@ function Login({ onLogin }: { onLogin: (session: CloudSession) => void }) {
         <TextInput
           accessibilityLabel="Почта"
           placeholder="Электронная почта"
-          style={styles.input}
+          style={[styles.input, wide && auth.inputWide]}
+          autoComplete="email"
           keyboardType="email-address"
           autoCapitalize="none"
           value={email}
@@ -77,7 +93,7 @@ function Login({ onLogin }: { onLogin: (session: CloudSession) => void }) {
         <TextInput
           accessibilityLabel="Пароль"
           placeholder="Пароль"
-          style={styles.input}
+          style={[styles.input, wide && auth.inputWide]}
           autoComplete="current-password"
           secureTextEntry
           value={password}
@@ -85,33 +101,9 @@ function Login({ onLogin }: { onLogin: (session: CloudSession) => void }) {
           editable={!busy}
         />
       )}
-      {!!error && (
-        <Text accessibilityRole="alert" style={styles.error}>
-          {error}
-        </Text>
-      )}
-      <Button
-        active
-        label={passwordMode || sentTo ? "Войти" : "Получить код"}
-        onPress={submit}
-        disabled={
-          busy ||
-          (sentTo
-            ? !/^\d{6,10}$/.test(code.trim())
-            : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) || (passwordMode && !password))
-        }
-      />
-      <Button
-        label={passwordMode ? "Войти по коду из письма" : "Войти по паролю"}
-        disabled={busy}
-        onPress={() => {
-          setPasswordMode(value => !value);
-          setPassword("");
-          setSentTo("");
-          setCode("");
-          setError("");
-        }}
-      />
+      <Button active label={busy ? 'Подожди…' : passwordMode || sentTo ? 'Войти' : 'Получить код'} onPress={submit} disabled={busy || !valid} style={wide ? auth.submitWide : auth.submitMobile} />
+      </View>
+      {!!error && <Text accessibilityRole="alert" style={[styles.error, auth.notice]}>{error}</Text>}
       {sentTo && (
         <Button
           label="Запросить новый код"
@@ -202,13 +194,9 @@ function AccountDiary({
       status={sync.pending ? 'Ожидает синхронизации' : sync.error ? 'Нет связи' : sync.ready ? 'Синхронизировано' : 'Подключение…'}
       account={
         <>
-          <View style={styles.row}>
-            <Text style={styles.muted}>
-              {session.email}
-
-            </Text>
-            <Button label="Выйти" onPress={logout} disabled={signingOut} />
-          </View>
+          <Card title="Облачный аккаунт" journal style={auth.paper} accessory={<Button label="Выйти" style={styles.compactButton} onPress={logout} disabled={signingOut} />}>
+            <Text style={styles.smallLabel}>{session.email}</Text>
+          </Card>
           {sync.emptyCloud && localCopy && (
             <Card title="Перенос локального дневника">
               <Text style={styles.muted}>
@@ -239,6 +227,15 @@ function LocalWithLogin({
     <DiaryScreen {...useLocalDiary()} account={<Login onLogin={onLogin} />} />
   );
 }
+
+const auth = StyleSheet.create({
+  paper: { borderColor: '#D7E0CC' },
+  fieldsWide: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
+  inputWide: { flex: 1, minWidth: 155 },
+  submitWide: { minWidth: 108 },
+  submitMobile: { alignSelf: 'stretch' },
+  notice: { backgroundColor: '#F9E8E7', padding: 9, borderRadius: 8 },
+});
 
 export function CloudDiary() {
   const [session, setSession] = useState<CloudSession | null>(null);

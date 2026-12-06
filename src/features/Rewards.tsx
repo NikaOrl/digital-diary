@@ -26,20 +26,19 @@ export function Rewards({ data, today }: { data: Diary; today: string }) {
     { name: 'Сиреневый компас', period: 'Месяц', glyph: '◈', actual: count(monthGoals), total: 2, rule: 'Выполнить обе цели месяца', bg: '#EAE0F4', color: '#724B88' },
     { name: 'Северная звезда', period: 'Год', glyph: '☆', actual: count(yearGoals), total: 2, rule: 'Выполнить обе цели года', bg: '#E3EEF1', color: '#406C75' },
   ];
-  const goalCard = (title: string, period: string, goals: typeof monthGoals) => <Card title={title}>
-    <Text style={styles.sectionLabel}>{period}</Text>
+  const goalCard = (title: string, period: string, goals: typeof monthGoals) => <Card title={title} journal accessory={<Text style={styles.sectionLabel}>{period.toUpperCase()}</Text>}>
     {goals.map((goal, index) => <View key={goal.name} style={styles.task}>
-      <Text style={styles.heading}>{goal.name}</Text><Text style={styles.muted}>{goal.time ? `${hours(goal.actual)} / ${hours(goal.goal)}` : `${goal.actual} / ${goal.goal} ${goal.unit}`}</Text>
+      <View style={styles.progressMeta}><Text style={styles.taskTitle}>{goal.name}</Text><Text style={styles.smallLabel}>{goal.time ? `${hours(goal.actual)} / ${hours(goal.goal)}` : `${goal.actual} / ${goal.goal} ${goal.unit}`}</Text></View>
       <Progress amount={goal.actual} total={goal.goal} color={index ? '#7EAB66' : '#AA81BC'} />
     </View>)}
   </Card>;
   return <>
     <SectionHeader title="Награды" subtitle="Награды за неделю, месяц и год" />
-    <Card title="Коллекция наград"><Text style={styles.muted}>Награды открываются автоматически за выполненные цели.</Text>
-      <View style={local.collection}>{entries.map(item => <View key={item.name} style={[local.reward, { backgroundColor: item.bg }]}>
+    <Card title="Коллекция наград" journal><Text style={styles.muted}>Награды открываются автоматически за выполненные цели.</Text>
+      <View style={local.collection}>{entries.map(item => <View key={item.name} style={[local.reward, { backgroundColor: item.bg, borderColor: item.color }]}>
         <Text style={[local.seal, { color: item.color, borderColor: item.color }]}>{item.glyph}</Text>
         <View style={local.blurb}><Text style={styles.sectionLabel}>{item.period.toUpperCase()} · {item.actual >= item.total ? 'ПОЛУЧЕНО' : item.actual ? 'В ПРОЦЕССЕ' : 'ЕЩЁ НЕ ОТКРЫТО'}</Text>
-          <Text style={styles.heading}>{item.name}</Text><Text style={styles.muted}>{item.rule}</Text><Progress amount={item.actual} total={item.total} color={item.color} />
+          <Text style={[styles.journalHeading, { color: item.color, fontSize: 18 }]}>{item.name}</Text><Text style={styles.smallLabel}>{item.rule}</Text><Progress amount={item.actual} total={item.total} color={item.color} />
           <Text style={styles.muted}>{item.actual} / {item.total}</Text></View>
       </View>)}</View>
     </Card>
@@ -47,7 +46,7 @@ export function Rewards({ data, today }: { data: Diary; today: string }) {
   </>;
 }
 const local = StyleSheet.create({
-  collection: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 }, reward: { flexGrow: 1, flexBasis: 251, flexDirection: 'row', alignItems: 'center', gap: 9, padding: 12, borderRadius: 16 },
+  collection: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 }, reward: { flexGrow: 1, flexBasis: 251, flexDirection: 'row', alignItems: 'center', gap: 9, padding: 12, borderRadius: 16, borderWidth: 1 },
   seal: { width: 46, height: 46, borderWidth: 1, borderStyle: 'dashed', borderRadius: 24, textAlign: 'center', lineHeight: 43, fontSize: 30, backgroundColor: '#FFFFFFA0' },
   blurb: { flex: 1, gap: 4 }, bar: { height: 6, borderRadius: 6, backgroundColor: '#DDE4D5' }, fill: { height: 6, borderRadius: 6 },
 });

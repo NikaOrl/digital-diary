@@ -23,11 +23,16 @@ export function DiaryNavigation({ wide, current, navigate, status }: {
   if (wide) return <View style={styles.sideNav}>
     <ScrollView contentContainerStyle={styles.sideNavContent}>
       <Text style={styles.brand}>☀ Тихий день</Text>
-      {groups.map(group => <View key={group.label} style={styles.group}>
+      {groups.map(group => <View key={group.label} style={styles.sideNavGroup}>
         <Text style={styles.sectionLabel}>{group.label.toUpperCase()}</Text>
-        {group.sections.map(section => <Button key={section} label={section}
-          active={current === section}
-          style={styles.sideNavButton} onPress={() => navigate(section)} />)}
+        {group.sections.map(section => {
+          const selected = current === section;
+          return <Pressable key={section} accessibilityRole="button" accessibilityLabel={section}
+            accessibilityState={{ selected }} style={[styles.sideNavEntry, selected && styles.active]} onPress={() => navigate(section)}>
+            <Text accessible={false} style={[styles.sideNavLabel, selected && styles.activeLabel]}>{symbols[section]}</Text>
+            <Text style={[styles.sideNavLabel, selected && styles.activeLabel]}>{section}</Text>
+          </Pressable>;
+        })}
       </View>)}
       <Text accessibilityLiveRegion="polite" style={styles.syncBadge}>{status}</Text>
     </ScrollView>

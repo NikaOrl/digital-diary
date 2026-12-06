@@ -55,7 +55,7 @@ export function DiaryScreen({ data, ready, error, setData, account, session, sta
           <Text style={styles.brand}>Тихий день</Text>
           <Text accessibilityLiveRegion="polite" style={styles.syncBadge}>{status}</Text>
         </View>}
-        {account}
+        {(!ready || active === 'Сегодня') && account}
         {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
         {!ready && !error && <Text>Открываю дневник…</Text>}
         {ready && active === 'Сегодня' && <Today data={data} setData={setData} now={now} today={today} wide={width >= 920}
@@ -68,7 +68,7 @@ export function DiaryScreen({ data, ready, error, setData, account, session, sta
         {ready && active === 'Контент' && <Content today={today} data={data} setData={setData} timerBusy={timerBusy} openTimer={openTimer} />}
         {ready && active === 'Здоровье' && <Health today={today} now={now} data={data} setData={setData} />}
         {ready && active === 'Разделы' && <SectionsMenu navigate={navigate} />}
-        {ready && active === 'Данные' && <BackupCard data={data} replace={replacement => setData(() => replacement)} />}
+        {ready && active === 'Данные' && <>{account}<BackupCard data={data} replace={replacement => setData(() => replacement)} /></>}
         {ready && active === 'Награды' && <Rewards today={today} data={data} />}
       </ScrollView>
     </View>
