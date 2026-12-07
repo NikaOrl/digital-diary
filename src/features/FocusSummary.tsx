@@ -1,6 +1,11 @@
 import { Text, View } from 'react-native';
 
-import { type Diary, startOfWeek } from '../../diary';
+import {
+  type Diary,
+  type FocusCategory,
+  focusLabels,
+  startOfWeek,
+} from '../../diary';
 import { Card } from '../ui/components';
 import { styles } from '../ui/styles';
 
@@ -25,7 +30,7 @@ export function FocusSummary({
   const remaining = Math.max(0, dailyFocusGoal - current);
   const progress = Math.min(current, dailyFocusGoal);
 
-  const categories = new Map<string, number>();
+  const categories = new Map<FocusCategory, number>();
   for (const item of log ?? [])
     if (item.date >= start && item.date <= today)
       categories.set(
@@ -67,7 +72,7 @@ export function FocusSummary({
         <View style={styles.row}>
           {[...categories].map(([name, minutes]) => (
             <Text key={name} style={styles.smallLabel}>
-              {name} · {minutes} мин
+              {focusLabels[name]} · {minutes} мин
             </Text>
           ))}
         </View>

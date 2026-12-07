@@ -28,7 +28,7 @@ export function DiaryRouterProvider({ children }: { children: ReactNode }) {
   const [destination, setDestination] = useState(() =>
     routeFromHash(browserWindow()?.location.hash ?? ''),
   );
-  const nativeHistory = useRef<Destination[]>(['Сегодня']);
+  const nativeHistory = useRef<Destination[]>(['today']);
 
   useEffect(() => {
     const browser = browserWindow();

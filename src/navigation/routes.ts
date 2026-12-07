@@ -1,28 +1,34 @@
-const paths = {
-  Сегодня: '/',
-  'Список дел': '/tasks',
-  Прошлое: '/past',
-  Привычки: '/habits',
-  Нидерландский: '/languages/dutch',
-  Английский: '/languages/english',
-  Контент: '/content',
-  Здоровье: '/health',
-  Награды: '/rewards',
-  Данные: '/account',
-  Разделы: '/sections',
+const routes = {
+  today: { path: '/', label: 'Сегодня' },
+  tasks: { path: '/tasks', label: 'Список дел' },
+  calendar: { path: '/calendar', label: 'Календарь' },
+  habits: { path: '/habits', label: 'Привычки' },
+  dutch: { path: '/languages/dutch', label: 'Нидерландский' },
+  english: { path: '/languages/english', label: 'Английский' },
+  content: { path: '/content', label: 'Контент' },
+  health: { path: '/health', label: 'Здоровье' },
+  rewards: { path: '/rewards', label: 'Награды' },
+  account: { path: '/account', label: 'Данные' },
+  sections: { path: '/sections', label: 'Разделы' },
 } as const;
 
-export type Destination = keyof typeof paths;
-const destinations = Object.keys(paths) as Destination[];
+export type Destination = keyof typeof routes;
+
+const destinations = Object.keys(routes) as Destination[];
 const byPath = new Map<string, Destination>(
-  destinations.map((destination) => [paths[destination], destination]),
+  destinations.map((destination) => [routes[destination].path, destination]),
 );
+byPath.set('/past', 'calendar');
 
 export function routeFromHash(hash: string): Destination {
   const path = hash.replace(/^#/, '').replace(/\/+$/, '') || '/';
-  return byPath.get(path) ?? 'Сегодня';
+  return byPath.get(path) ?? 'today';
 }
 
 export function routeHash(destination: Destination) {
-  return `#${paths[destination]}`;
+  return `#${routes[destination].path}`;
+}
+
+export function routeLabel(destination: Destination) {
+  return routes[destination].label;
 }

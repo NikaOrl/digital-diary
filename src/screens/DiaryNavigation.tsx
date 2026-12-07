@@ -1,38 +1,32 @@
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
-import type { Destination } from '../navigation/routes';
+import { type Destination, routeLabel } from '../navigation/routes';
 import { Card } from '../ui/components';
-import { SectionHeader } from '../ui/SectionHeader';
 import { styles } from '../ui/styles';
 
 const groups = [
   {
     label: 'Планирование',
-    sections: ['Сегодня', 'Список дел', 'Прошлое', 'Привычки'],
+    sections: ['today', 'tasks', 'calendar', 'habits'],
   },
-  { label: 'Языки', sections: ['Нидерландский', 'Английский'] },
-  { label: 'Дневник', sections: ['Контент', 'Здоровье', 'Награды', 'Данные'] },
+  { label: 'Языки', sections: ['dutch', 'english'] },
+  { label: 'Дневник', sections: ['content', 'health', 'rewards', 'account'] },
 ] as const;
 const sections = groups.flatMap((group) => [...group.sections]);
 export type Section = (typeof sections)[number];
-const mobileDestinations = [
-  'Сегодня',
-  'Прошлое',
-  'Привычки',
-  'Разделы',
-] as const;
+const mobileDestinations = ['today', 'calendar', 'habits', 'sections'] as const;
 const symbols: Record<Destination, string> = {
-  Сегодня: '☀',
-  Прошлое: '▦',
-  'Список дел': '☷',
-  Привычки: '✓',
-  Нидерландский: 'Nl',
-  Английский: 'En',
-  Контент: '✎',
-  Здоровье: '♡',
-  Награды: '☆',
-  Разделы: '⊞',
-  Данные: '↓',
+  today: '☀',
+  calendar: '▦',
+  tasks: '☷',
+  habits: '✓',
+  dutch: 'Nl',
+  english: 'En',
+  content: '✎',
+  health: '♡',
+  rewards: '☆',
+  sections: '⊞',
+  account: '↓',
 };
 
 export function DiaryNavigation({
@@ -66,7 +60,7 @@ export function DiaryNavigation({
                   <Pressable
                     key={section}
                     accessibilityRole="button"
-                    accessibilityLabel={section}
+                    accessibilityLabel={routeLabel(section)}
                     accessibilityState={{ selected }}
                     style={[styles.sideNavEntry, selected && styles.active]}
                     onPress={() => navigate(section)}
@@ -86,7 +80,7 @@ export function DiaryNavigation({
                         selected && styles.activeLabel,
                       ]}
                     >
-                      {section}
+                      {routeLabel(section)}
                     </Text>
                   </Pressable>
                 );
@@ -97,7 +91,7 @@ export function DiaryNavigation({
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Облачный аккаунт"
-              onPress={() => navigate('Данные')}
+              onPress={() => navigate('account')}
               style={styles.syncBadge}
             >
               <Text style={styles.sideNavLabel}>
@@ -121,13 +115,13 @@ export function DiaryNavigation({
       {mobileDestinations.map((section) => {
         const selected =
           current === section ||
-          (section === 'Разделы' &&
+          (section === 'sections' &&
             !mobileDestinations.some((destination) => destination === current));
         return (
           <Pressable
             key={section}
             accessibilityRole="button"
-            accessibilityLabel={section}
+            accessibilityLabel={routeLabel(section)}
             accessibilityState={{ selected }}
             onPress={() => navigate(section)}
             style={[styles.mobileTab, selected && styles.mobileTabSelected]}
@@ -141,7 +135,7 @@ export function DiaryNavigation({
             <Text
               style={[styles.mobileTabLabel, selected && styles.activeLabel]}
             >
-              {section}
+              {routeLabel(section)}
             </Text>
           </Pressable>
         );
@@ -156,27 +150,24 @@ export function SectionsMenu({
   navigate: (next: Section) => void;
 }) {
   return (
-    <>
-      <SectionHeader title="Разделы" subtitle="Навигация по дневнику" />
-      <Card title="Дневник">
-        {sections.map((section) => (
-          <Pressable
-            key={section}
-            accessibilityRole="button"
-            accessibilityLabel={section}
-            onPress={() => navigate(section)}
-            style={styles.menuItem}
-          >
-            <Text accessible={false} style={styles.mobileTabIcon}>
-              {symbols[section]}
-            </Text>
-            <Text style={styles.menuLabel}>{section}</Text>
-            <Text accessible={false} style={styles.mobileTabIcon}>
-              ›
-            </Text>
-          </Pressable>
-        ))}
-      </Card>
-    </>
+    <Card title="Дневник">
+      {sections.map((section) => (
+        <Pressable
+          key={section}
+          accessibilityRole="button"
+          accessibilityLabel={routeLabel(section)}
+          onPress={() => navigate(section)}
+          style={styles.menuItem}
+        >
+          <Text accessible={false} style={styles.mobileTabIcon}>
+            {symbols[section]}
+          </Text>
+          <Text style={styles.menuLabel}>{routeLabel(section)}</Text>
+          <Text accessible={false} style={styles.mobileTabIcon}>
+            ›
+          </Text>
+        </Pressable>
+      ))}
+    </Card>
   );
 }

@@ -11,27 +11,28 @@ import { dateKey, shift, startOfWeek } from '../../diary';
 import { Button, Card } from '../ui/components';
 import { styles } from '../ui/styles';
 
-export const archiveArt = {
+export const calendarArt = {
   main: require('../ui/assets/sUhjj.png'),
   all: require('../ui/assets/Z6VGj.png'),
   mint: require('../ui/assets/CLhoc.png'),
   gold: require('../ui/assets/cHh4S.png'),
-  stamp: require('../ui/assets/Z0x1TF.png'),
 };
-export const archiveMonth = (date: string) => {
+export const calendarMonthLabel = (date: string) => {
   const value = new Date(`${date}T12:00:00`);
   const month = new Intl.DateTimeFormat('ru', { month: 'long' }).format(value);
   return `${month[0].toUpperCase() + month.slice(1)} ${value.getFullYear()}`;
 };
 const weekdays = ['ПН', 'ВТ', 'СР', 'ЧТ', 'ПТ', 'СБ', 'ВС'];
 
-export function ArchiveCalendar({
+export function CalendarMonth({
   selected,
   today,
   days,
   focus,
   goal,
   sport,
+  plannedCounts,
+  eventDates,
   choose,
 }: {
   selected: string;
@@ -40,6 +41,8 @@ export function ArchiveCalendar({
   focus: Record<string, number>;
   goal: number;
   sport: ReadonlyMap<string, 'mint' | 'gold'>;
+  plannedCounts: ReadonlyMap<string, number>;
+  eventDates: ReadonlySet<string>;
   choose: (date: string) => void;
 }) {
   const wide = useWindowDimensions().width >= 920;
@@ -54,7 +57,7 @@ export function ArchiveCalendar({
     choose(dateKey(new Date(first.getFullYear(), first.getMonth() + by, 1)));
   return (
     <Card
-      title={archiveMonth(selected)}
+      title={calendarMonthLabel(selected)}
       journal
       style={local.calendar}
       accessory={
@@ -64,6 +67,12 @@ export function ArchiveCalendar({
             accessibilityLabel="Предыдущий месяц"
             style={styles.compactButton}
             onPress={() => move(-1)}
+          />
+          <Button
+            label="Сегодня"
+            accessibilityLabel="Календарь: сегодня"
+            style={styles.compactButton}
+            onPress={() => choose(today)}
           />
           <Button
             label="›"
@@ -89,7 +98,9 @@ export function ArchiveCalendar({
               return <View key={date} style={local.space} />;
             const history = date < today;
             const entry = history ? days.get(date) : undefined;
-            const training = history ? sport.get(date) : undefined;
+            const training = sport.get(date);
+            const planned = !history ? plannedCounts.get(date) : undefined;
+            const hasEvents = eventDates.has(date);
             const award = entry
               ? entry.done === entry.count
                 ? 'all'
@@ -116,7 +127,7 @@ export function ArchiveCalendar({
                     ? '#F2EAF4'
                     : award === 'main'
                       ? '#FBF3E4'
-                      : entry
+                      : entry || planned || hasEvents
                         ? '#F0F3EB'
                         : '#FFFFFF';
             const border = actual
@@ -137,6 +148,8 @@ export function ArchiveCalendar({
                   date,
                   actual ? 'Сегодня' : '',
                   count && `Дела ${count}`,
+                  planned && `В плане: ${planned}`,
+                  hasEvents && 'События',
                   minutes && `Фокус ${minutes}`,
                   training && 'Спорт',
                   award === 'all'
@@ -170,20 +183,30 @@ export function ArchiveCalendar({
                 {award && (
                   <Image
                     accessible={false}
-                    source={archiveArt[award]}
+                    source={calendarArt[award]}
                     style={[local.award, wide && { width: 25, height: 25 }]}
                   />
                 )}
                 {training && (
                   <Image
                     accessible={false}
-                    source={archiveArt[training]}
+                    source={calendarArt[training]}
                     style={[local.training, wide && { width: 22, height: 22 }]}
                   />
                 )}
-                {(count || actual || (history && !minutes && !training)) && (
+                {!training && hasEvents && !award && (
+                  <View
+                    style={[local.eventMark, active && local.inverseMark]}
+                  />
+                )}
+                {(count ||
+                  planned ||
+                  actual ||
+                  (history && !minutes && !training && !hasEvents)) && (
                   <Text style={[local.detail, active && local.inverse]}>
-                    {count || (actual ? (wide ? 'Сегодня' : 'СЕГ') : '—')}
+                    {count ||
+                      planned ||
+                      (actual ? (wide ? 'Сегодня' : 'СЕГ') : '—')}
                   </Text>
                 )}
                 {minutes && (
@@ -200,16 +223,19 @@ export function ArchiveCalendar({
       <View style={local.legend}>
         <View style={[styles.row, { gap: 16 }]}>
           <View style={styles.row}>
-            <Image source={archiveArt.main} style={local.legendStamp} />
+            <Image source={calendarArt.main} style={local.legendStamp} />
             <Text style={styles.smallLabel}>Главное дело</Text>
           </View>
           <View style={styles.row}>
-            <Image source={archiveArt.all} style={local.legendStamp} />
+            <Image source={calendarArt.all} style={local.legendStamp} />
             <Text style={styles.smallLabel}>Все дела</Text>
           </View>
         </View>
         <Text style={styles.smallLabel}>
-          3/5 — дела · 35/60 — фокус в минутах · — нет записей
+          3/5 — выполненные дела · 35/60 — фокус в минутах
+        </Text>
+        <Text style={styles.smallLabel}>
+          Число на будущую дату — задачи и дедлайны · точка — событие Google
         </Text>
         {wide && (
           <Text style={styles.smallLabel}>
@@ -217,7 +243,7 @@ export function ArchiveCalendar({
           </Text>
         )}
         <View style={styles.row}>
-          <Image source={archiveArt.mint} style={{ width: 14, height: 14 }} />
+          <Image source={calendarArt.mint} style={{ width: 14, height: 14 }} />
           <Text style={[styles.smallLabel, { flex: 1 }]}>
             Обложка спорта: мятная — из расписания, золотая — вручную
           </Text>
@@ -249,6 +275,16 @@ const local = StyleSheet.create({
     position: 'relative',
   },
   number: { fontSize: 11, fontWeight: '800', color: '#1F3A12' },
+  eventMark: {
+    position: 'absolute',
+    right: 4,
+    top: 5,
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#57754D',
+  },
+  inverseMark: { backgroundColor: '#FFFFFF' },
   inverse: { color: '#FFFFFF' },
   detail: {
     position: 'absolute',

@@ -17,7 +17,8 @@ export default function App() {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return;
     const font = document.createElement('style');
     font.textContent = `
-      #diary-section-scroll { overflow-anchor: none; }
+      #diary-section-scroll { overflow-anchor: none; scrollbar-gutter: stable; }
+      #diary-page-header { overflow: hidden; scrollbar-gutter: stable; }
       @font-face {
         font-family: Manrope;
         src: url("./fonts/Manrope.ttf") format("truetype");

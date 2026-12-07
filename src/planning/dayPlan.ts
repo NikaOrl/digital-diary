@@ -10,9 +10,12 @@ export function tasksForDay(diary: Diary, date: string) {
   return diary.tasks.filter((task) => planned(task, date));
 }
 
-export function oldestFirst(tasks: Task[]) {
+export function oldestFirst(
+  tasks: Task[],
+  priority = (task: Task) => task.createdOn ?? task.date,
+) {
   return [...tasks].sort((left, right) =>
-    (left.createdOn ?? left.date).localeCompare(right.createdOn ?? right.date),
+    priority(left).localeCompare(priority(right)),
   );
 }
 
@@ -23,7 +26,11 @@ export function taskDetails(task: Task) {
   return 'Без даты';
 }
 
-export function availableForToday(diary: Diary, today: string) {
+export function availableForToday(
+  diary: Diary,
+  today: string,
+  priority: (task: Task) => string,
+) {
   return oldestFirst(
     diary.tasks.filter(
       (task) =>
@@ -33,6 +40,7 @@ export function availableForToday(diary: Diary, today: string) {
           (task.inPlan === false &&
             (task.schedule?.kind !== 'date' || task.schedule.date <= today))),
     ),
+    priority,
   );
 }
 

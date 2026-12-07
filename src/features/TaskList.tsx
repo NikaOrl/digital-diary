@@ -13,7 +13,6 @@ import {
   tasksForDay,
 } from '../planning/dayPlan';
 import { Button, Card } from '../ui/components';
-import { SectionHeader } from '../ui/SectionHeader';
 import { styles } from '../ui/styles';
 
 const dates = ['Без даты', 'На дату', 'Дедлайн'] as const;
@@ -65,10 +64,6 @@ export function TaskList({
 
   return (
     <>
-      <SectionHeader
-        title="Список дел"
-        subtitle="Записывай любые дела. В план на день попадают выбранные."
-      />
       <Card title="Новое дело">
         <TextInput
           accessibilityLabel="Название нового дела"

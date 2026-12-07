@@ -1,6 +1,12 @@
 import { dateKey, shift } from '../../diary';
 
-export type CalendarKind = 'Спорт' | 'Здоровье' | 'Красота' | 'Личное';
+export const calendarKindLabels = {
+  sport: 'Спорт',
+  health: 'Здоровье',
+  beauty: 'Красота',
+  personal: 'Личное',
+} as const;
+export type CalendarKind = keyof typeof calendarKindLabels;
 export type GoogleEvent = {
   id: string;
   title: string;
@@ -28,11 +34,11 @@ function classify(...values: string[]): CalendarKind {
       .trim()
       .match(/^\[?(спорт|здоровье|красота)\]?(?:$|\s|:|—|-)/iu)?.[1]
       ?.toLowerCase();
-    if (match === 'спорт') return 'Спорт';
-    if (match === 'здоровье') return 'Здоровье';
-    if (match === 'красота') return 'Красота';
+    if (match === 'спорт') return 'sport';
+    if (match === 'здоровье') return 'health';
+    if (match === 'красота') return 'beauty';
   }
-  return 'Личное';
+  return 'personal';
 }
 
 export function monthRange(month: string) {

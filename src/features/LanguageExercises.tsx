@@ -146,7 +146,7 @@ function ExerciseQuestions({
   );
 }
 
-export function FrenchExercises({
+export function LanguageExercises({
   text,
   known,
   onChange,

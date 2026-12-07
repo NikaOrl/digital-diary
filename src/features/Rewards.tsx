@@ -3,7 +3,6 @@ import { StyleSheet, Text, View } from 'react-native';
 import { type Diary, startOfWeek } from '../../diary';
 import { Card } from '../ui/components';
 import { SectionColumns } from '../ui/SectionColumns';
-import { SectionHeader } from '../ui/SectionHeader';
 import { styles } from '../ui/styles';
 
 const hours = (minutes: number) =>
@@ -40,7 +39,7 @@ export function Rewards({ data, today }: { data: Diary; today: string }) {
   const study = (prefix: string) =>
     (data.focusLog ?? []).reduce(
       (sum, item) =>
-        item.category === 'Нидерландский' && item.date.startsWith(prefix)
+        item.category === 'dutch' && item.date.startsWith(prefix)
           ? sum + item.minutes
           : sum,
       0,
@@ -148,10 +147,6 @@ export function Rewards({ data, today }: { data: Diary; today: string }) {
   );
   return (
     <>
-      <SectionHeader
-        title="Награды"
-        subtitle="Награды за неделю, месяц и год"
-      />
       <Card title="Коллекция наград" journal>
         <Text style={styles.muted}>
           Награды открываются автоматически за выполненные цели.

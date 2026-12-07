@@ -7,7 +7,6 @@ import type { UpdateDiary } from '../data/types';
 import { Button, Card } from '../ui/components';
 import { MonthGrid } from '../ui/MonthGrid';
 import { SectionColumns } from '../ui/SectionColumns';
-import { SectionHeader } from '../ui/SectionHeader';
 import { styles } from '../ui/styles';
 import { CalendarSchedule } from './CalendarSchedule';
 import { WorkoutCard } from './WorkoutCard';
@@ -88,7 +87,7 @@ export function Health({
 
   return (
     <>
-      <SectionHeader title="Здоровье" subtitle={dateLabel(selected)} />
+      <Text style={styles.smallLabel}>{dateLabel(selected)}</Text>
       <View style={styles.row}>
         <Button
           label="←"

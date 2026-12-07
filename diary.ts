@@ -54,7 +54,7 @@ export type Reward = {
 };
 export type Word = {
   id: string;
-  french: string;
+  term: string;
   translation: string;
   emoji: string;
 };
@@ -97,6 +97,7 @@ export type Trip = {
   id: string;
   title: string;
   createdOn: string;
+  tripDate?: string;
   notes: Partial<Record<ContentChannel, string>>;
 };
 export type Workout = {
@@ -107,16 +108,17 @@ export type Workout = {
   minutes: number;
 };
 export type WorkoutTimer = Omit<Workout, 'minutes'> & { startedAt: number };
-export const focusCategories = [
-  'Личное',
-  'Нидерландский',
-  'Английский',
-  'Контент',
-  'Учёба',
-  'Блог',
-] as const;
-export type FocusCategory = (typeof focusCategories)[number];
-export type Language = 'Нидерландский' | 'Английский';
+export const focusLabels = {
+  personal: 'Личное',
+  dutch: 'Нидерландский',
+  english: 'Английский',
+  content: 'Контент',
+  study: 'Учёба',
+  blog: 'Блог',
+} as const;
+export type FocusCategory = keyof typeof focusLabels;
+export const focusCategories = Object.keys(focusLabels) as FocusCategory[];
+export type StudyLanguage = 'dutch' | 'english';
 export type SeasonPlan = { goals: string[]; later: string };
 export type BingoCell = { title: string; done: boolean };
 
@@ -143,7 +145,7 @@ export type Diary = {
   trips?: Trip[];
   workouts?: Workout[];
   workoutTimer?: WorkoutTimer;
-  languages?: Partial<Record<Language, { words: Word[]; text: string }>>;
+  languages?: Partial<Record<StudyLanguage, { words: Word[]; text: string }>>;
   timer: number | null;
   timerMinutes?: 20 | 25;
   timerRemaining?: number;
@@ -239,8 +241,65 @@ function monthRecords(value: unknown, test: (entry: unknown) => boolean) {
   );
 }
 
+function normalizeWords(words: unknown) {
+  if (!Array.isArray(words)) return words;
+  return words.map((word: unknown) => {
+    if (!record(word) || !Object.hasOwn(word, 'french')) return word;
+    const { french, ...fields } = word;
+    return { ...fields, term: fields.term ?? french };
+  });
+}
+
+function normalizeFocusCategory(value: unknown) {
+  return (
+    focusCategories.find((category) => focusLabels[category] === value) ?? value
+  );
+}
+
+function normalizeSavedDiary(value: Record<string, unknown>) {
+  if (record(value.languages)) {
+    for (const key of ['dutch', 'english'] as const) {
+      const legacyKey = focusLabels[key];
+      const legacy = value.languages[legacyKey];
+      const current = value.languages[key];
+      if (
+        record(current) &&
+        record(legacy) &&
+        Array.isArray(current.words) &&
+        Array.isArray(legacy.words)
+      ) {
+        const currentIds = new Set(
+          current.words.filter(record).map((word) => word.id),
+        );
+        value.languages[key] = {
+          ...current,
+          words: [
+            ...current.words,
+            ...legacy.words.filter(
+              (word) => !record(word) || !currentIds.has(word.id),
+            ),
+          ],
+        };
+      } else if (current === undefined && legacy !== undefined) {
+        value.languages[key] = legacy;
+      }
+      delete value.languages[legacyKey];
+      const entry = value.languages[key];
+      if (record(entry)) entry.words = normalizeWords(entry.words);
+    }
+  }
+  value.words = normalizeWords(value.words);
+  value.focusCategory = normalizeFocusCategory(value.focusCategory);
+  if (Array.isArray(value.focusLog)) {
+    for (const entry of value.focusLog)
+      if (record(entry))
+        entry.category = normalizeFocusCategory(entry.category);
+  }
+}
+
 export function decode(raw: string): Diary {
   const value: unknown = JSON.parse(raw);
+  if (record(value)) normalizeSavedDiary(value);
   if (
     !record(value) ||
     value.version !== 1 ||
@@ -347,6 +406,7 @@ export function decode(raw: string): Diary {
       (trip) =>
         string(trip.title) &&
         date(trip.createdOn) &&
+        (trip.tripDate === undefined || date(trip.tripDate)) &&
         record(trip.notes) &&
         Object.values(trip.notes).every(string),
     ) ||
@@ -379,14 +439,14 @@ export function decode(raw: string): Diary {
       (!record(value.languages) ||
         !Object.entries(value.languages).every(
           ([key, item]) =>
-            (key === 'Нидерландский' || key === 'Английский') &&
+            (key === 'dutch' || key === 'english') &&
             record(item) &&
             string(item.text) &&
             Array.isArray(item.words) &&
             optionalList(
               item.words,
               (word) =>
-                string(word.french) &&
+                string(word.term) &&
                 string(word.translation) &&
                 string(word.emoji),
             ),
@@ -407,7 +467,7 @@ export function decode(raw: string): Diary {
     !optionalList(
       value.words,
       (word) =>
-        string(word.french) && string(word.translation) && string(word.emoji),
+        string(word.term) && string(word.translation) && string(word.emoji),
     ) ||
     !optionalList(
       value.publications,

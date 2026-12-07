@@ -170,7 +170,7 @@ export function WorkoutCard({
           )}
         </>
       )}
-      <Text style={styles.muted}>Метка спорта появится в «Прошлом».</Text>
+      <Text style={styles.muted}>Метка спорта появится в «Календаре».</Text>
       {data.workouts
         ?.filter((entry) => entry.date === selected)
         .map((entry) => (

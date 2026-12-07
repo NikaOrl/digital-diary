@@ -5,18 +5,22 @@ import {
   StyleSheet,
   Text,
   TextInput,
-  useWindowDimensions,
   View,
 } from 'react-native';
 
-import { type Diary, habitsOn, id, isDiaryDate, shift } from '../../diary';
+import { type Diary, habitsOn, id, isDiaryDate } from '../../diary';
 import { useCalendarMonth } from '../data/googleCalendar';
 import type { UpdateDiary } from '../data/types';
 import { dayLimit, tasksForDay, transferTasks } from '../planning/dayPlan';
 import { Button, Card } from '../ui/components';
 import { SectionColumns } from '../ui/SectionColumns';
 import { styles } from '../ui/styles';
-import { archiveArt, ArchiveCalendar, archiveMonth } from './ArchiveCalendar';
+import { CalendarDayPlan, calendarTaskDates } from './CalendarDayPlan';
+import {
+  calendarArt,
+  CalendarMonth,
+  calendarMonthLabel,
+} from './CalendarMonth';
 import { CalendarSchedule } from './CalendarSchedule';
 import { dailyFocusGoal } from './FocusSummary';
 
@@ -30,7 +34,7 @@ const dateLabel = (date: string) => {
   return label.charAt(0).toUpperCase() + label.slice(1);
 };
 
-export function Past({
+export function Calendar({
   data,
   setData,
   today,
@@ -41,23 +45,20 @@ export function Past({
   today: string;
   openToday: () => void;
 }) {
-  const [selected, setSelected] = useState(() => shift(today, -1));
+  const [selected, setSelected] = useState(today);
   const [target, setTarget] = useState(today);
   const [changingDate, setChangingDate] = useState(false);
-  const wide = useWindowDimensions().width >= 920;
   const [picked, setPicked] = useState<string[]>([]);
   const calendar = useCalendarMonth(selected);
+  const eventDates = new Set(calendar.events.map((event) => event.date));
   const sports = new Map(
     calendar.events
-      .filter((event) => event.kind === 'Спорт')
+      .filter((event) => event.kind === 'sport')
       .map((event) => [event.date, 'mint' as 'mint' | 'gold']),
   );
   for (const workout of data.workouts ?? []) sports.set(workout.date, 'gold');
   const workouts =
     data.workouts?.filter((item) => item.date === selected) ?? [];
-  const sportsEvents = calendar.events.filter(
-    (event) => event.date === selected && event.kind === 'Спорт',
-  );
   const habits = habitsOn(data, selected);
   const tasks = tasksForDay(data, selected);
   const finished = tasks.filter((task) => task.done);
@@ -73,7 +74,22 @@ export function Past({
   const overflow = validTarget && targetCount + selectedIds.length > dayLimit;
   const archived = selected < today;
 
+  const calendarTasks = data.tasks.map((task) => ({
+    task,
+    dates: calendarTaskDates(task),
+  }));
+  const selectedTasks = calendarTasks
+    .filter(
+      ({ task, dates }) =>
+        dates.includes(selected) && (!archived || !tasks.includes(task)),
+    )
+    .map(({ task }) => task);
   const month = selected.slice(0, 7);
+  const plannedCounts = new Map<string, number>();
+  for (const { dates } of calendarTasks)
+    for (const date of dates)
+      if (date.startsWith(month))
+        plannedCounts.set(date, (plannedCounts.get(date) ?? 0) + 1);
   const daily = new Map<
     string,
     { count: number; done: number; mainDone: boolean }
@@ -110,151 +126,129 @@ export function Past({
 
   return (
     <>
-      <View style={[styles.hero, wide && styles.heroWide, local.hero]}>
-        <View style={styles.headerRow}>
-          <View style={styles.headerCopy}>
-            <Text style={styles.sectionLabel}>АРХИВ ДНЕВНИКА</Text>
-            <Text
-              accessibilityRole="header"
-              style={[styles.headline, wide && styles.headlineWide]}
-            >
-              Прошлое
-            </Text>
-            <Text style={styles.smallLabel}>
-              {wide
-                ? 'Выбери день, чтобы посмотреть, как он прошёл'
-                : 'Прогресс по дням'}
-            </Text>
-          </View>
-          {wide && (
-            <View style={styles.heroStat}>
-              <Text style={styles.sectionLabel}>
-                {archiveMonth(selected).toUpperCase()}
-              </Text>
-              <Text style={styles.smallLabel}>
-                Полностью выполнено · {full.length}
-              </Text>
-            </View>
-          )}
-          <Image
-            source={archiveArt.stamp}
-            accessible={false}
-            style={local.heroStamp}
-          />
-        </View>
-      </View>
       <SectionColumns
         primaryWeight={1.45}
         primary={
-          <ArchiveCalendar
-            selected={selected}
-            today={today}
-            days={daily}
-            focus={data.focus}
-            goal={dailyFocusGoal}
-            sport={sports}
-            choose={choose}
-          />
+          <>
+            <CalendarMonth
+              selected={selected}
+              today={today}
+              days={daily}
+              focus={data.focus}
+              goal={dailyFocusGoal}
+              sport={sports}
+              plannedCounts={plannedCounts}
+              eventDates={eventDates}
+              choose={choose}
+            />
+            <Text style={styles.smallLabel}>
+              {calendarMonthLabel(selected)} · полностью выполнено {full.length}
+            </Text>
+          </>
         }
         secondary={
           <>
-            <Card
-              title={dateLabel(selected)}
-              accessory={
-                archived ? <Text style={local.archived}>АРХИВ</Text> : undefined
-              }
-            >
-              {!archived ? (
-                <>
-                  <Text style={styles.muted}>
-                    {selected === today
-                      ? 'Сегодняшний день ещё идёт.'
-                      : 'Этот день ещё не наступил.'}
-                  </Text>
-                  <Button label="Открыть «Сегодня»" onPress={openToday} />
-                </>
-              ) : (
-                <>
-                  <Text style={styles.smallLabel}>
-                    ♙ Записи этого дня нельзя изменить
-                  </Text>
-                  <View style={styles.metricRow}>
-                    {[
-                      [
-                        `${finished.length} из ${tasks.length}`,
-                        'Дела',
-                        '#E0EDCF',
-                      ],
-                      [
-                        `${habits.filter((habit) => habit.dates.includes(selected)).length} из ${habits.length}`,
-                        'Привычки',
-                        '#F0F3EB',
-                      ],
-                      [
-                        `${goalMinutes}/${dailyFocusGoal} мин`,
-                        'Фокус / цель',
-                        '#EEE6F4',
-                      ],
-                    ].map(([value, title, bg]) => (
-                      <View
-                        key={title}
-                        style={[styles.metricBox, { backgroundColor: bg }]}
-                      >
-                        <Text style={local.metric}>{value}</Text>
-                        <Text style={styles.smallLabel}>{title}</Text>
-                        {title === 'Фокус / цель' && (
-                          <View style={local.focusTrack}>
-                            <View
-                              style={[
-                                local.focusFill,
-                                {
-                                  width: `${Math.min(1, goalMinutes / dailyFocusGoal) * 100}%`,
-                                },
-                              ]}
-                            />
-                          </View>
-                        )}
-                      </View>
-                    ))}
-                  </View>
-                  {award && (
+            {archived && (
+              <Card
+                title={dateLabel(selected)}
+                accessory={<Text style={local.archived}>АРХИВ</Text>}
+              >
+                <Text style={styles.smallLabel}>
+                  ♙ Записи этого дня нельзя изменить
+                </Text>
+                <View style={styles.metricRow}>
+                  {[
+                    [
+                      `${finished.length} из ${tasks.length}`,
+                      'Дела',
+                      '#E0EDCF',
+                    ],
+                    [
+                      `${habits.filter((habit) => habit.dates.includes(selected)).length} из ${habits.length}`,
+                      'Привычки',
+                      '#F0F3EB',
+                    ],
+                    [
+                      `${goalMinutes}/${dailyFocusGoal} мин`,
+                      'Фокус / цель',
+                      '#EEE6F4',
+                    ],
+                  ].map(([value, title, bg]) => (
                     <View
-                      style={[
-                        local.award,
-                        award === 'all' && { backgroundColor: '#F2EAF4' },
-                      ]}
+                      key={title}
+                      style={[styles.metricBox, { backgroundColor: bg }]}
                     >
-                      <Image source={archiveArt[award]} style={local.sticker} />
-                      <View>
-                        <Text style={[styles.journalHeading, local.awardTitle]}>
-                          {award === 'all'
-                            ? 'Все дела сделаны!'
-                            : 'Главное сделано!'}
-                        </Text>
-                        <Text style={styles.smallLabel}>
-                          {award === 'all'
-                            ? 'Цветок уже в календаре'
-                            : 'Звезда уже в календаре'}
-                        </Text>
-                      </View>
+                      <Text style={local.metric}>{value}</Text>
+                      <Text style={styles.smallLabel}>{title}</Text>
+                      {title === 'Фокус / цель' && (
+                        <View style={local.focusTrack}>
+                          <View
+                            style={[
+                              local.focusFill,
+                              {
+                                width: `${Math.min(1, goalMinutes / dailyFocusGoal) * 100}%`,
+                              },
+                            ]}
+                          />
+                        </View>
+                      )}
                     </View>
-                  )}
-                  <View style={local.finished}>
-                    <Text style={local.metric}>Выполнено</Text>
-                    {finished.length ? (
-                      finished.map((task) => (
-                        <Text key={task.id} style={styles.smallLabel}>
-                          ✓ {task.title}
-                        </Text>
-                      ))
-                    ) : (
-                      <Text style={styles.smallLabel}>Нет выполненных дел</Text>
-                    )}
+                  ))}
+                </View>
+                {award && (
+                  <View
+                    style={[
+                      local.award,
+                      award === 'all' && { backgroundColor: '#F2EAF4' },
+                    ]}
+                  >
+                    <Image source={calendarArt[award]} style={local.sticker} />
+                    <View>
+                      <Text style={[styles.journalHeading, local.awardTitle]}>
+                        {award === 'all'
+                          ? 'Все дела сделаны!'
+                          : 'Главное сделано!'}
+                      </Text>
+                      <Text style={styles.smallLabel}>
+                        {award === 'all'
+                          ? 'Цветок уже в календаре'
+                          : 'Звезда уже в календаре'}
+                      </Text>
+                    </View>
                   </View>
-                </>
-              )}
-            </Card>
-            {archived && (workouts.length > 0 || sportsEvents.length > 0) && (
+                )}
+                <View style={local.finished}>
+                  <Text style={local.metric}>Выполнено</Text>
+                  {finished.length ? (
+                    finished.map((task) => (
+                      <Text key={task.id} style={styles.smallLabel}>
+                        ✓ {task.title}
+                      </Text>
+                    ))
+                  ) : (
+                    <Text style={styles.smallLabel}>Нет выполненных дел</Text>
+                  )}
+                </View>
+              </Card>
+            )}
+            <CalendarDayPlan
+              date={selected}
+              tasks={selectedTasks}
+              title={
+                archived ? 'Задачи на дату и дедлайны' : dateLabel(selected)
+              }
+              showEmpty={!archived}
+              action={
+                selected === today ? (
+                  <Button
+                    label="Открыть «Сегодня»"
+                    style={styles.compactButton}
+                    onPress={openToday}
+                  />
+                ) : undefined
+              }
+            />
+            {workouts.length > 0 && (
               <View style={[styles.hero, styles.sportCover]}>
                 <View style={styles.headerRow}>
                   <View style={styles.headerCopy}>
@@ -262,26 +256,24 @@ export function Past({
                       СПОРТ /{' '}
                       {dateLabel(selected).split(', ').at(-1)?.toUpperCase()}
                     </Text>
-                    {[...workouts, ...sportsEvents].map((item) => (
-                      <Text key={item.id} style={styles.journalHeading}>
-                        {item.title}
-                      </Text>
+                    {workouts.map((item) => (
+                      <View key={item.id} style={styles.group}>
+                        <Text style={styles.journalHeading}>{item.title}</Text>
+                        <Text style={styles.muted}>
+                          {item.time} · {item.minutes} мин
+                        </Text>
+                      </View>
                     ))}
                   </View>
-                  <Image
-                    source={archiveArt[workouts.length ? 'gold' : 'mint']}
-                    style={local.sportIcon}
-                  />
+                  <Image source={calendarArt.gold} style={local.sportIcon} />
                 </View>
               </View>
             )}
-            {archived && (
-              <CalendarSchedule
-                calendar={calendar}
-                date={selected}
-                mode="past"
-              />
-            )}
+            <CalendarSchedule
+              calendar={calendar}
+              date={selected}
+              mode="calendar"
+            />
             {archived && remaining.length > 0 && (
               <Card title={`Не выполнено · ${remaining.length}`}>
                 <Text style={styles.muted}>
@@ -385,8 +377,6 @@ export function Past({
 }
 
 const local = StyleSheet.create({
-  hero: { backgroundColor: '#F1DFF1' },
-  heroStamp: { width: 50, height: 50, resizeMode: 'contain' },
   archived: {
     backgroundColor: '#F0F3EB',
     paddingHorizontal: 8,

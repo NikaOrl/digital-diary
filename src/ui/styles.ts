@@ -31,26 +31,12 @@ const gradient = (background: string) =>
 
 export const styles = StyleSheet.create({
   shell: { flex: 1, backgroundColor: palette.sage },
-  workspace: { flex: 1 },
-  scroll: { flex: 1 },
   content: {
     width: '100%',
     maxWidth: 1200,
     alignSelf: 'center',
     padding: 16,
     gap: 14,
-  },
-  desktopContent: {
-    paddingLeft: 20,
-    paddingRight: 24,
-    paddingTop: 24,
-    gap: 16,
-  },
-  desktopWorkspace: {
-    flexDirection: 'row',
-    maxWidth: 1472,
-    width: '100%',
-    alignSelf: 'center',
   },
   sideNav: {
     width: 212,
@@ -84,12 +70,6 @@ export const styles = StyleSheet.create({
     alignSelf: 'stretch',
     alignItems: 'flex-start',
     backgroundColor: 'transparent',
-  },
-  mobileHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: 6,
   },
   mobileNav: {
     flexDirection: 'row',
@@ -179,18 +159,13 @@ export const styles = StyleSheet.create({
     ...gradient('linear-gradient(110deg, #DBEDDE, #BFE5E1)'),
     backgroundColor: '#DBEDDE',
   },
-  heroWide: { paddingHorizontal: 28, paddingVertical: 17, minHeight: 120 },
   todayHero: {
     ...gradient('linear-gradient(110deg, #F8E9BA, #F0F0E3 54%, #DFE9D6)'),
-    gap: 2,
+    backgroundColor: '#F0F0E3',
   },
-  heroStat: {
-    alignSelf: 'center',
-    backgroundColor: '#FFFFFFA6',
-    borderRadius: 16,
-    paddingHorizontal: 15,
-    paddingVertical: 12,
-    minWidth: 186,
+  calendarHero: {
+    ...gradient('linear-gradient(120deg, #F1DFF1, #EBDEEE 56%, #DFEAD4)'),
+    backgroundColor: '#F1DFF1',
   },
   progressCard: { paddingTop: 11, paddingBottom: 10, gap: 2 },
   progressMeta: {

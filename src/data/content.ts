@@ -3,23 +3,38 @@ import {
   contentChannels,
   type Diary,
   id,
+  isDiaryDate,
   type Task,
+  type Trip,
 } from '../../diary';
-import { dayLimit, oldestFirst, tasksForDay } from '../planning/dayPlan';
+import { dayLimit, tasksForDay } from '../planning/dayPlan';
 
 export const cellKey = (tripId: string, channel: ContentChannel) =>
   `${tripId}:${channel}`;
 
-export function createTrip(data: Diary, title: string, date: string): Diary {
-  const trip = { id: id(), title: title.trim(), createdOn: date, notes: {} };
-  if (!trip.title) return data;
+export const tripDateOf = (trip: Trip) => trip.tripDate ?? trip.createdOn;
+
+export function createTrip(
+  data: Diary,
+  title: string,
+  createdOn: string,
+  tripDate: string,
+): Diary {
+  const trip: Trip = {
+    id: id(),
+    title: title.trim(),
+    createdOn,
+    tripDate,
+    notes: {},
+  };
+  if (!trip.title || !isDiaryDate(tripDate)) return data;
   const tasks: Task[] = contentChannels.map((channel) => {
     const key = cellKey(trip.id, channel);
     return {
       id: key,
       title: `${trip.title} · ${channel}`,
-      date,
-      createdOn: date,
+      date: createdOn,
+      createdOn,
       time: '',
       done: false,
       inPlan: false,
@@ -42,19 +57,37 @@ export function liveCell(data: Diary, key: string) {
   );
 }
 
+export function plannedContentPriority(data: Diary) {
+  const tripDates = new Map(
+    (data.trips ?? []).flatMap((trip) =>
+      contentChannels.map(
+        (channel) => [cellKey(trip.id, channel), tripDateOf(trip)] as const,
+      ),
+    ),
+  );
+  return (task: Task) =>
+    (task.source?.kind === 'content'
+      ? tripDates.get(task.source.externalId)
+      : undefined) ??
+    task.createdOn ??
+    task.date;
+}
+
 export function fillContentPlan(data: Diary, today: string): Diary {
   const available = dayLimit - tasksForDay(data, today).length;
   if (available <= 0) return data;
-  const queued = oldestFirst(
-    data.tasks.filter(
+  const priority = plannedContentPriority(data);
+  const queued = data.tasks
+    .filter(
       (task) =>
         task.source?.kind === 'content' &&
         !task.done &&
         !task.transferredTo &&
         (task.inPlan === false || task.date < today) &&
         (task.createdOn ?? task.date) <= today,
-    ),
-  ).slice(0, available);
+    )
+    .sort((left, right) => priority(left).localeCompare(priority(right)))
+    .slice(0, available);
   if (!queued.length) return data;
   const copies = new Map(
     queued

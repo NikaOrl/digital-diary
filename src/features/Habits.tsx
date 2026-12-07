@@ -16,7 +16,6 @@ import { Button, Card } from '../ui/components';
 import { HabitBadge, stickers } from '../ui/HabitBadge';
 import { MonthGrid } from '../ui/MonthGrid';
 import { SectionColumns } from '../ui/SectionColumns';
-import { SectionHeader } from '../ui/SectionHeader';
 import { styles } from '../ui/styles';
 
 export function Habits({
@@ -121,10 +120,6 @@ export function Habits({
   );
   return (
     <>
-      <SectionHeader
-        title="Привычки"
-        subtitle={`${completed} из ${active.length} отмечено сегодня`}
-      />
       <SectionColumns
         primary={
           <>
@@ -144,6 +139,9 @@ export function Habits({
                 />
               }
             >
+              <Text style={styles.muted}>
+                {completed} из {active.length} отмечено сегодня
+              </Text>
               {mode && (
                 <Text style={styles.muted}>
                   Меняй название и иконку. Отметки сохранятся.

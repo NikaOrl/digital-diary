@@ -28,7 +28,7 @@ export function useClock(timer: number | null, updateDiary: UpdateDiary) {
           id: `timer:${timer}`,
           date: key,
           minutes: current.timerMinutes ?? 25,
-          category: current.focusCategory ?? 'Личное',
+          category: current.focusCategory ?? 'personal',
           taskId: current.timerTaskId,
         }),
         timer: null,

@@ -5,6 +5,7 @@ import {
   type Diary,
   focusCategories,
   type FocusCategory,
+  focusLabels,
   startOfWeek,
 } from '../../diary';
 import type { UpdateDiary } from '../data/types';
@@ -35,7 +36,7 @@ export function FocusCard({
   const category =
     (running || paused
       ? data.focusCategory
-      : (preferred ?? data.focusCategory)) ?? 'Личное';
+      : (preferred ?? data.focusCategory)) ?? 'personal';
   const task = data.tasks.find((item) => item.id === data.timerTaskId);
   const remaining = running
     ? Math.max(0, (data.timer ?? now) - now)
@@ -87,10 +88,10 @@ export function FocusCard({
               style={[styles.button, styles.focusCategory]}
               onPress={() => setChooseCategory(!chooseCategory)}
             >
-              <Text style={styles.focusCaption}>{category} ⌄</Text>
+              <Text style={styles.focusCaption}>{focusLabels[category]} ⌄</Text>
             </Pressable>
           ) : (
-            <Text style={styles.focusCaption}>{category}</Text>
+            <Text style={styles.focusCaption}>{focusLabels[category]}</Text>
           )}
         </View>
         {canChoose && chooseCategory && (
@@ -98,8 +99,8 @@ export function FocusCard({
             {focusCategories.slice(0, 4).map((item) => (
               <Button
                 key={item}
-                label={item}
-                accessibilityLabel={`Категория фокуса — ${item}`}
+                label={focusLabels[item]}
+                accessibilityLabel={`Категория фокуса — ${focusLabels[item]}`}
                 active={category === item}
                 onPress={() => {
                   setData((current) => ({ ...current, focusCategory: item }));

@@ -4,22 +4,21 @@ import { Platform, Text, TextInput, View } from 'react-native';
 import {
   type Diary,
   id,
-  type Language,
   saveItem,
+  type StudyLanguage,
   type Word,
   wordOfDay,
 } from '../../diary';
 import type { UpdateDiary } from '../data/types';
 import { Button, Card } from '../ui/components';
 import { SectionColumns } from '../ui/SectionColumns';
-import { SectionHeader } from '../ui/SectionHeader';
 import { styles } from '../ui/styles';
 import { FocusCard } from './FocusCard';
-import { FrenchExercises } from './FrenchExercises';
+import { LanguageExercises } from './LanguageExercises';
 
-const emptyWord: Word = { id: '', french: '', translation: '', emoji: '' };
+const emptyWord: Word = { id: '', term: '', translation: '', emoji: '' };
 
-export function French({
+export function Language({
   data,
   setData,
   today,
@@ -30,7 +29,7 @@ export function French({
   setData: UpdateDiary;
   today: string;
   now: number;
-  language: Language;
+  language: StudyLanguage;
 }) {
   const [draft, setDraft] = useState(emptyWord);
   const [review, setReview] = useState(0);
@@ -38,7 +37,7 @@ export function French({
   const [voiceError, setVoiceError] = useState('');
   const wordInput = useRef<TextInput>(null);
   const words = data.languages?.[language]?.words ?? [];
-  const locale = language === 'Нидерландский' ? 'nl-NL' : 'en-GB';
+  const locale = language === 'dutch' ? 'nl-NL' : 'en-GB';
   const update = (
     change: (entry: { words: Word[]; text: string }) => {
       words: Word[];
@@ -74,7 +73,7 @@ export function French({
   function saveWord() {
     const word = {
       id: draft.id || id(),
-      french: draft.french.trim(),
+      term: draft.term.trim(),
       translation: draft.translation.trim(),
       emoji: draft.emoji.trim(),
     };
@@ -84,38 +83,35 @@ export function French({
 
   return (
     <>
-      <SectionHeader
-        title={language}
-        subtitle={`${words.length} в словаре · занятие на 20 минут`}
-      />
       <SectionColumns
         primary={
           <>
-            <FrenchExercises
+            <LanguageExercises
               text={data.languages?.[language]?.text ?? ''}
-              known={words.map((word) => word.french)}
+              known={words.map((word) => word.term)}
               onChange={(text) => update((entry) => ({ ...entry, text }))}
               onSpeak={canSpeak ? speak : undefined}
-              onSaveWord={(french) => {
+              onSaveWord={(term) => {
                 setDraft(
                   words.find(
                     (word) =>
-                      word.french.toLocaleLowerCase(locale) ===
-                      french.toLocaleLowerCase(locale),
-                  ) ?? { ...emptyWord, french },
+                      word.term.toLocaleLowerCase(locale) ===
+                      term.toLocaleLowerCase(locale),
+                  ) ?? { ...emptyWord, term },
                 );
                 wordInput.current?.focus();
               }}
             />
             <Card title="Словарь">
+              <Text style={styles.muted}>Слов в словаре · {words.length}</Text>
               <TextInput
                 ref={wordInput}
                 accessibilityLabel="Слово на изучаемом языке"
                 placeholder="Новое слово"
                 style={styles.input}
-                value={draft.french}
-                onChangeText={(french) =>
-                  setDraft((current) => ({ ...current, french }))
+                value={draft.term}
+                onChangeText={(term) =>
+                  setDraft((current) => ({ ...current, term }))
                 }
               />
               <TextInput
@@ -142,7 +138,7 @@ export function French({
                   label={draft.id ? 'Сохранить слово' : 'Добавить слово'}
                   active
                   onPress={saveWord}
-                  disabled={!draft.french.trim() || !draft.translation.trim()}
+                  disabled={!draft.term.trim() || !draft.translation.trim()}
                 />
                 {!!draft.id && (
                   <Button
@@ -154,14 +150,14 @@ export function French({
               {words.map((word) => (
                 <View key={word.id} style={styles.task}>
                   <Text style={styles.heading}>
-                    {word.emoji} {word.french}
+                    {word.emoji} {word.term}
                   </Text>
                   <Text style={styles.muted}>{word.translation}</Text>
                   <View style={styles.row}>
                     {canSpeak && (
                       <Button
                         label="Озвучить"
-                        onPress={() => speak(word.french)}
+                        onPress={() => speak(word.term)}
                       />
                     )}
                     <Button label="Править" onPress={() => setDraft(word)} />
@@ -185,7 +181,7 @@ export function French({
             {card && (
               <Card title="Карточки для повторения">
                 <Text style={styles.heading}>
-                  {card.emoji} {card.french}
+                  {card.emoji} {card.term}
                 </Text>
                 {revealed && (
                   <Text style={styles.muted}>{card.translation}</Text>
@@ -213,13 +209,13 @@ export function French({
             {daily && (
               <Card title="Слово дня">
                 <Text style={styles.heading}>
-                  {daily.emoji} {daily.french}
+                  {daily.emoji} {daily.term}
                 </Text>
                 <Text style={styles.muted}>{daily.translation}</Text>
                 {canSpeak && (
                   <Button
                     label="Озвучить слово"
-                    onPress={() => speak(daily.french)}
+                    onPress={() => speak(daily.term)}
                   />
                 )}
               </Card>

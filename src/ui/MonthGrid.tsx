@@ -14,6 +14,7 @@ const monthFormat = new Intl.DateTimeFormat('ru', {
 export function MonthGrid({
   title,
   selected,
+  monthDate = selected,
   marks,
   details,
   move,
@@ -23,6 +24,7 @@ export function MonthGrid({
 }: {
   title: string;
   selected: string;
+  monthDate?: string;
   marks: ReadonlyMap<string, string>;
   details?: ReadonlyMap<string, string>;
   decoration?: (day: string) => ReactNode;
@@ -31,7 +33,7 @@ export function MonthGrid({
   select: (date: string) => void;
 }) {
   const wide = useWindowDimensions().width >= 920;
-  const month = selected.slice(0, 7);
+  const month = monthDate.slice(0, 7);
   const year = Number(month.slice(0, 4));
   const monthIndex = Number(month.slice(5)) - 1;
   const first = new Date(year, monthIndex, 1, 12);

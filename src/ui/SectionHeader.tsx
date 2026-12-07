@@ -1,77 +1,133 @@
-import { Image, Text, useWindowDimensions, View } from 'react-native';
+import type { ReactNode } from 'react';
+import {
+  Image,
+  type ImageSourcePropType,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 
+import type { Destination } from '../navigation/routes';
 import { styles } from './styles';
 
-const stamps: Record<string, [string, string]> = {
-  'Список дел': ['☷', '#DDEBC9'],
-  Прошлое: ['▦', '#EAD9EF'],
-  Привычки: ['❋', '#F9E1A5'],
-  Нидерландский: ['Nl', '#F5D6BC'],
-  Английский: ['En', '#D5E6F3'],
-  Контент: ['✉', '#DEC7F2'],
-  Здоровье: ['♡', '#D8EACB'],
-  Награды: ['☆', '#F5DC9D'],
-  Разделы: ['⊞', '#EAD9EF'],
+type Stamp = { symbol: string; color: string } | { image: ImageSourcePropType };
+
+const stamps: Record<Destination, Stamp> = {
+  today: { symbol: '☀', color: '#F9E2AD' },
+  tasks: { symbol: '☷', color: '#DDEBC9' },
+  calendar: { image: require('./assets/Z0x1TF.png') },
+  habits: { symbol: '❋', color: '#F9E1A5' },
+  dutch: { symbol: 'Nl', color: '#F5D6BC' },
+  english: { symbol: 'En', color: '#D5E6F3' },
+  content: { image: require('./assets/QZNCq.png') },
+  health: { symbol: '♡', color: '#D8EACB' },
+  rewards: { symbol: '☆', color: '#F5DC9D' },
+  account: { symbol: '☁', color: '#DDEBC9' },
+  sections: { symbol: '⊞', color: '#EAD9EF' },
 };
 
 export function SectionHeader({
   title,
   subtitle,
+  section,
+  action,
 }: {
   title: string;
   subtitle: string;
+  section?: Destination;
+  action?: ReactNode;
 }) {
-  const stamp = stamps[title];
   const { width } = useWindowDimensions();
   const wide = width >= 920;
-  const content = title === 'Контент';
+  const compact = width < 360;
+  const stamp = section && stamps[section];
+
   return (
     <View
       style={[
         styles.hero,
-        wide && styles.heroWide,
-        content && styles.contentHero,
-        content && { minHeight: wide ? 190 : 150 },
+        header.frame,
+        compact && header.frameCompact,
+        wide && header.frameWide,
+        section === 'today' && styles.todayHero,
+        section === 'calendar' && styles.calendarHero,
+        section === 'content' && styles.contentHero,
       ]}
     >
-      <View style={styles.headerRow}>
-        <View style={styles.headerCopy}>
-          <Text style={styles.sectionLabel}>
-            {title === 'Контент' ? 'ПОЧТА ИЗ ПУТЕШЕСТВИЙ' : 'ТИХИЙ ДЕНЬ'}
-          </Text>
-          <Text
-            accessibilityRole="header"
-            style={[
-              styles.headline,
-              wide && styles.headlineWide,
-              content && wide && { fontSize: 57, lineHeight: 68 },
-            ]}
-          >
-            {title}
-          </Text>
-          <Text style={styles.muted}>{subtitle}</Text>
-        </View>
-        {content ? (
-          <Image
-            accessible={false}
-            source={require('./assets/QZNCq.png')}
-            style={{
-              width: wide ? 130 : 74,
-              height: wide ? 136 : 84,
-              resizeMode: 'contain',
-            }}
-          />
-        ) : (
-          stamp && (
-            <Text
-              accessible={false}
-              style={[styles.sectionStamp, { backgroundColor: stamp[1] }]}
-            >
-              {stamp[0]}
-            </Text>
-          )
-        )}
+      <View style={header.copy}>
+        <Text
+          accessibilityRole="header"
+          numberOfLines={1}
+          style={[
+            styles.headline,
+            header.title,
+            compact && header.titleCompact,
+            wide && styles.headlineWide,
+          ]}
+        >
+          {title}
+        </Text>
+        <Text
+          numberOfLines={wide ? 1 : 2}
+          style={[styles.muted, header.subtitle]}
+        >
+          {subtitle}
+        </Text>
       </View>
+      {(stamp || action) && (
+        <View style={header.aside}>
+          {stamp &&
+            ('image' in stamp ? (
+              <Image
+                accessible={false}
+                source={stamp.image}
+                style={[header.art, wide && header.artWide]}
+              />
+            ) : (
+              <Text
+                accessible={false}
+                aria-hidden
+                style={[
+                  styles.sectionStamp,
+                  !wide && header.stamp,
+                  { backgroundColor: stamp.color },
+                ]}
+              >
+                {stamp.symbol}
+              </Text>
+            ))}
+          {action}
+        </View>
+      )}
     </View>
   );
 }
+
+const header = StyleSheet.create({
+  frame: {
+    height: 96,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderRadius: 22,
+  },
+  frameWide: {
+    height: 104,
+    paddingHorizontal: 26,
+    paddingVertical: 12,
+    gap: 16,
+    borderRadius: 28,
+  },
+  frameCompact: { paddingHorizontal: 12, gap: 8 },
+  copy: { flex: 1, minWidth: 0 },
+  title: { fontSize: 27, lineHeight: 34 },
+  titleCompact: { fontSize: 22, lineHeight: 29 },
+  subtitle: { lineHeight: 17 },
+  aside: { alignItems: 'center', gap: 4 },
+  art: { width: 40, height: 40, resizeMode: 'contain' },
+  artWide: { width: 76, height: 76 },
+  stamp: { width: 36, height: 36, lineHeight: 32, fontSize: 16 },
+});

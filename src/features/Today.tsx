@@ -11,6 +11,7 @@ import {
   toggleHabitDate,
   wordOfDay,
 } from '../../diary';
+import { plannedContentPriority } from '../data/content';
 import { useCalendarMonth } from '../data/googleCalendar';
 import type { UpdateDiary } from '../data/types';
 import {
@@ -37,7 +38,7 @@ export function Today({
   wide,
   openHabits,
   openTasks,
-  openPast,
+  openCalendar,
   openTimer,
   timerBusy,
 }: {
@@ -48,7 +49,7 @@ export function Today({
   wide: boolean;
   openHabits: () => void;
   openTasks: () => void;
-  openPast: () => void;
+  openCalendar: () => void;
   openTimer: (taskId: string) => void;
   timerBusy: boolean;
 }) {
@@ -58,20 +59,21 @@ export function Today({
   const day = data.days[today] ?? {};
   const tasks = tasksForDay(data, today);
   const main = tasks.find((task) => task.id === day.mainTaskId);
-  const candidates = availableForToday(data, today).slice(0, 3);
+  const candidates = availableForToday(
+    data,
+    today,
+    plannedContentPriority(data),
+  ).slice(0, 3);
   const completed = tasks.filter((task) => task.done).length;
   const points = balance(data);
   const dailyWord = wordOfDay(
     [
-      ...(data.languages?.Нидерландский?.words ?? []),
-      ...(data.languages?.Английский?.words ?? []),
+      ...(data.languages?.dutch?.words ?? []),
+      ...(data.languages?.english?.words ?? []),
     ],
     today,
   );
   const progress = tasks.length ? completed / tasks.length : 0;
-  const hour = new Date(now).getHours();
-  const greeting =
-    hour < 12 ? 'Доброе утро' : hour < 18 ? 'Добрый день' : 'Добрый вечер';
   const updateDay = (delta: Day) =>
     setData((current) => ({
       ...current,
@@ -79,36 +81,6 @@ export function Today({
     }));
   return (
     <>
-      <View style={[styles.hero, styles.todayHero, wide && styles.heroWide]}>
-        <View style={styles.headerRow}>
-          <View style={styles.headerCopy}>
-            <Text style={styles.sectionLabel}>01 / ЕЖЕДНЕВНИК</Text>
-            <Text
-              accessibilityRole="header"
-              style={[styles.headline, wide && styles.headlineWide]}
-            >
-              {greeting}
-            </Text>
-            <Text style={styles.date}>
-              {new Intl.DateTimeFormat('ru', { dateStyle: 'full' }).format(now)}
-            </Text>
-          </View>
-          {wide && (
-            <View style={styles.heroStat}>
-              <Text style={styles.sectionLabel}>ПРОГРЕСС</Text>
-              <Text style={styles.muted}>
-                {completed} из {tasks.length} дел выполнено
-              </Text>
-            </View>
-          )}
-          <Text
-            accessible={false}
-            style={[styles.sectionStamp, { backgroundColor: '#F9E2AD' }]}
-          >
-            ☀
-          </Text>
-        </View>
-      </View>
       <Card
         title="У Клубочка важная миссия"
         journal
@@ -321,7 +293,7 @@ export function Today({
                 {dailyWord ? (
                   <>
                     <Text style={styles.heading}>
-                      {dailyWord.emoji} {dailyWord.french}
+                      {dailyWord.emoji} {dailyWord.term}
                     </Text>
                     <Text style={styles.muted}>{dailyWord.translation}</Text>
                   </>
@@ -348,7 +320,7 @@ export function Today({
             {!wide && dailyWord && (
               <Card title="Слово дня">
                 <Text style={styles.heading}>
-                  {dailyWord.emoji} {dailyWord.french}
+                  {dailyWord.emoji} {dailyWord.term}
                 </Text>
                 <Text style={styles.muted}>{dailyWord.translation}</Text>
               </Card>
@@ -403,9 +375,9 @@ export function Today({
                 </Text>
               </View>
               <Button
-                label="Открыть «Прошлое» →"
+                label="Открыть календарь →"
                 style={styles.compactButton}
-                onPress={openPast}
+                onPress={openCalendar}
               />
             </Card>
           </>
