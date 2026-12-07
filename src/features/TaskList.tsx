@@ -1,29 +1,14 @@
 import { useState } from 'react';
-import { Text, TextInput, View } from 'react-native';
+import { Text, View } from 'react-native';
 
-import {
-  type Diary,
-  isDiaryDate,
-  type Task,
-  taskDoneForDay,
-} from '../../diary';
+import type { Diary } from '../../diary';
 import type { UpdateDiary } from '../data/types';
-import {
-  addToDay,
-  createInboxTask,
-  dayLimit,
-  hasPlanSpace,
-  oldestFirst,
-  planned,
-  removeFromDay,
-  taskDetails,
-  tasksForDay,
-} from '../planning/dayPlan';
-import { Button, Card } from '../ui/components';
+import { diaryLists, inboxId, isStartingList } from '../planning/taskLists';
+import { Button } from '../ui/components';
 import { styles } from '../ui/styles';
-
-const dates = ['Без даты', 'На дату', 'Дедлайн'] as const;
-type DateMode = (typeof dates)[number];
+import { ShoppingList } from './ShoppingList';
+import { TaskItems } from './TaskItems';
+import { TaskListEditor } from './TaskListEditor';
 
 export function TaskList({
   data,
@@ -34,188 +19,71 @@ export function TaskList({
   setData: UpdateDiary;
   today: string;
 }) {
-  const [title, setTitle] = useState('');
-  const [dateMode, setDateMode] = useState<DateMode>('Без даты');
-  const [date, setDate] = useState(today);
-  const [newest, setNewest] = useState(false);
-  const plan = tasksForDay(data, today);
-  const main = data.days[today]?.mainTaskId;
-  const full = plan.length >= dayLimit;
-  const items = oldestFirst(
-    data.tasks.filter((task) => task.inPlan === false || task.date >= today),
-  );
-  if (newest) items.reverse();
-
-  function add() {
-    if (!title.trim() || (dateMode !== 'Без даты' && !isDiaryDate(date)))
-      return;
-    const schedule: Task['schedule'] =
-      dateMode === 'Без даты'
-        ? undefined
-        : { kind: dateMode === 'На дату' ? 'date' : 'deadline', date };
-    const task = createInboxTask(title, today, schedule);
-    setData((current) => ({ ...current, tasks: [...current.tasks, task] }));
-    setTitle('');
-    setDateMode('Без даты');
-    setDate(today);
-  }
+  const [selectedId, setSelectedId] = useState(inboxId);
+  const [editor, setEditor] = useState<'create' | 'edit'>();
+  const lists = diaryLists(data);
+  const selected = lists.find((list) => list.id === selectedId) ?? lists[0];
 
   return (
     <>
-      <Card title="Новое дело">
-        <TextInput
-          accessibilityLabel="Название нового дела"
-          placeholder="Например, заказать корм для кота"
-          value={title}
-          onChangeText={setTitle}
-          style={styles.input}
-        />
-        <Text style={styles.muted}>Когда выполнить?</Text>
-        <View style={styles.row}>
-          {dates.map((mode) => (
-            <Button
-              key={mode}
-              label={mode}
-              active={mode === dateMode}
-              onPress={() => setDateMode(mode)}
-            />
-          ))}
-        </View>
-        {dateMode !== 'Без даты' && (
-          <>
-            <TextInput
-              accessibilityLabel={
-                dateMode === 'Дедлайн' ? 'Дата дедлайна' : 'Дата выполнения'
-              }
-              placeholder="ГГГГ-ММ-ДД"
-              value={date}
-              onChangeText={setDate}
-              style={styles.input}
-            />
-            <Text style={styles.muted}>
-              {dateMode === 'Дедлайн'
-                ? 'Выполнить не позднее указанной даты.'
-                : 'Выполнить в выбранный день.'}
-            </Text>
-          </>
-        )}
-        <Button
-          label="Добавить в список"
-          active
-          disabled={
-            !title.trim() || (dateMode !== 'Без даты' && !isDiaryDate(date))
-          }
-          onPress={add}
-        />
-      </Card>
-      <Card title="Все дела">
-        <View style={styles.row}>
+      <View style={styles.row}>
+        {lists.map((list) => (
           <Button
-            label={newest ? 'Сначала новые' : 'Сначала старые'}
-            onPress={() => setNewest((value) => !value)}
+            key={list.id}
+            label={list.title}
+            active={selected.id === list.id}
+            onPress={() => {
+              setSelectedId(list.id);
+              setEditor(undefined);
+            }}
           />
-          <Text style={styles.points}>
-            Сегодня: {plan.length} / {dayLimit}
-          </Text>
-        </View>
-        {full && (
-          <Text style={styles.muted}>
-            План заполнен. Убери одно из дел, чтобы добавить другое.
-          </Text>
+        ))}
+        <Button label="+ Список" onPress={() => setEditor('create')} />
+        {!isStartingList(selected.id) && (
+          <Button label="Настройки списка" onPress={() => setEditor('edit')} />
         )}
-        {!items.length && (
-          <Text style={styles.muted}>В списке пока нет дел.</Text>
-        )}
-        {items.map((task) => {
-          const onDay = planned(task, today);
-          const futureDate =
-            task.schedule?.kind === 'date' && task.schedule.date > today
-              ? task.schedule.date
-              : undefined;
-          const destination = futureDate ?? today;
-          const destinationFull = !hasPlanSpace(data, task, destination);
-          return (
-            <View key={task.id} style={styles.task}>
-              <Text style={styles.heading}>{task.title}</Text>
-              <Text style={styles.muted}>
-                {taskDetails(task)} · Добавлено {task.createdOn ?? task.date}
-              </Text>
-              {task.done ? (
-                <Text style={styles.muted}>
-                  {task.source?.kind === 'content'
-                    ? 'Публикация готова'
-                    : 'Выполнено'}
-                </Text>
-              ) : (
-                <View style={styles.row}>
-                  {task.id === main ? (
-                    <Text style={styles.points}>Главное</Text>
-                  ) : (
-                    <Button
-                      label="Сделать главным"
-                      accessibilityLabel={`Сделать главным — ${task.title}`}
-                      disabled={
-                        !!main ||
-                        (!onDay &&
-                          (destinationFull ||
-                            !!futureDate ||
-                            task.inPlan !== false))
-                      }
-                      onPress={() =>
-                        setData((current) =>
-                          addToDay(current, task.id, today, true),
-                        )
-                      }
-                    />
-                  )}
-                  {onDay ? (
-                    <Button
-                      label="Убрать из дня"
-                      accessibilityLabel={`Убрать из дня — ${task.title}`}
-                      disabled={
-                        task.id === main || taskDoneForDay(data, task, today)
-                      }
-                      onPress={() =>
-                        setData((current) =>
-                          removeFromDay(current, task.id, today),
-                        )
-                      }
-                    />
-                  ) : (
-                    <Button
-                      label={
-                        futureDate ? 'В план на дату' : 'Добавить в сегодня'
-                      }
-                      accessibilityLabel={`${futureDate ? 'В план на дату' : 'Добавить в сегодня'} — ${task.title}`}
-                      disabled={destinationFull || task.inPlan !== false}
-                      onPress={() =>
-                        setData((current) =>
-                          addToDay(current, task.id, destination),
-                        )
-                      }
-                    />
-                  )}
-                  {task.inPlan === false && task.source?.kind !== 'content' && (
-                    <Button
-                      label="Удалить"
-                      accessibilityLabel={`Удалить — ${task.title}`}
-                      onPress={() =>
-                        setData((current) => ({
-                          ...current,
-                          tasks: current.tasks.filter(
-                            (item) =>
-                              item.id !== task.id || item.inPlan !== false,
-                          ),
-                        }))
-                      }
-                    />
-                  )}
-                </View>
-              )}
-            </View>
-          );
-        })}
-      </Card>
+      </View>
+      {editor && (
+        <TaskListEditor
+          key={editor === 'edit' ? selected.id : 'new-list'}
+          list={editor === 'edit' ? selected : undefined}
+          onCancel={() => setEditor(undefined)}
+          onSave={(list) => {
+            setData((current) => ({
+              ...current,
+              lists:
+                editor === 'edit'
+                  ? (current.lists ?? []).map((item) =>
+                      item.id === list.id ? list : item,
+                    )
+                  : [...(current.lists ?? []), list],
+            }));
+            setSelectedId(list.id);
+            setEditor(undefined);
+          }}
+        />
+      )}
+      {selected.kind === 'shopping' ? (
+        <ShoppingList
+          key={selected.id}
+          list={selected}
+          data={data}
+          setData={setData}
+        />
+      ) : (
+        <>
+          {selected.deadline && (
+            <Text style={styles.muted}>Срок списка: {selected.deadline}</Text>
+          )}
+          <TaskItems
+            key={selected.id}
+            list={selected}
+            data={data}
+            setData={setData}
+            today={today}
+          />
+        </>
+      )}
     </>
   );
 }

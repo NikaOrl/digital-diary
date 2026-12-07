@@ -3,15 +3,17 @@ import { Text, View } from 'react-native';
 
 import { type Diary, type Task, taskDoneForDay } from '../../diary';
 import { planned } from '../planning/dayPlan';
+import { taskSchedule } from '../planning/taskLists';
 import { Card } from '../ui/components';
 import { styles } from '../ui/styles';
 
-export function calendarTaskDates(task: Task): string[] {
+export function calendarTaskDates(data: Diary, task: Task): string[] {
   if (task.transferredTo) return [];
+  const schedule = taskSchedule(data, task);
   return [
     ...new Set([
       ...(task.inPlan !== false ? [task.date] : []),
-      ...(task.schedule ? [task.schedule.date] : []),
+      ...(schedule ? [schedule.date] : []),
     ]),
   ];
 }
@@ -37,8 +39,8 @@ export function CalendarDayPlan({
     <Card title={title} accessory={action}>
       {tasks.length ? (
         tasks.map((task) => {
-          const timing =
-            task.schedule?.date === date ? task.schedule.kind : undefined;
+          const schedule = taskSchedule(data, task);
+          const timing = schedule?.date === date ? schedule.kind : undefined;
           const labels = [
             planned(task, date) && 'В плане дня',
             timing === 'date' && 'На эту дату',

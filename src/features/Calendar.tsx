@@ -18,6 +18,7 @@ import {
 import { useCalendarMonth } from '../data/googleCalendar';
 import type { UpdateDiary } from '../data/types';
 import { dayLimit, tasksForDay, transferTasks } from '../planning/dayPlan';
+import { taskPlanMode } from '../planning/taskLists';
 import { Button, Card } from '../ui/components';
 import { SectionColumns } from '../ui/SectionColumns';
 import { styles } from '../ui/styles';
@@ -72,7 +73,8 @@ export function Calendar({
     (task) => !taskDoneForDay(data, task, selected),
   );
   const eligible = remaining.filter(
-    (task) => !task.transferredTo && !task.done,
+    (task) =>
+      !task.transferredTo && !task.done && taskPlanMode(data, task) !== 'off',
   );
   const selectedForTransfer = eligible.filter((task) =>
     picked.includes(task.id),
@@ -93,7 +95,7 @@ export function Calendar({
 
   const calendarTasks = data.tasks.map((task) => ({
     task,
-    dates: calendarTaskDates(task),
+    dates: calendarTaskDates(data, task),
   }));
   const selectedTasks = calendarTasks
     .filter(

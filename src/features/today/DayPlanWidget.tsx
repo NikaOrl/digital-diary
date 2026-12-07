@@ -10,6 +10,7 @@ import {
 } from '../../../diary';
 import type { UpdateDiary } from '../../data/types';
 import { dayLimit, taskDetails } from '../../planning/dayPlan';
+import { taskSchedule } from '../../planning/taskLists';
 import { Button, Card } from '../../ui/components';
 import { styles } from '../../ui/styles';
 
@@ -105,7 +106,8 @@ export function DayPlanWidget({
                         ? done
                           ? '✓ Готово на сегодня'
                           : `${taskTimerMinutes(data, task.id, today)} из ${completion.minutes} мин`
-                        : task.id !== mainId && taskDetails(task),
+                        : task.id !== mainId &&
+                          taskDetails(task, taskSchedule(data, task)),
                     ]
                       .filter(Boolean)
                       .join(' · ')}

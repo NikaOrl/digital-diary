@@ -16,6 +16,25 @@ export type TaskCompletion =
 
 export const contentDailyMinutes = 25;
 
+export type PlanMode = 'manual' | 'deadline' | 'off';
+
+export type DiaryList =
+  | {
+      id: string;
+      title: string;
+      kind: 'tasks';
+      planMode: PlanMode;
+      deadline?: string;
+    }
+  | { id: string; title: string; kind: 'shopping' };
+
+export type ShoppingItem = {
+  id: string;
+  listId: string;
+  title: string;
+  needed: boolean;
+};
+
 export type Task = {
   id: string;
   title: string;
@@ -23,6 +42,8 @@ export type Task = {
   date: string;
   done: boolean;
   inPlan?: boolean;
+  listId?: string;
+  skipAutoPlanOn?: string;
   createdOn?: string;
   completedOn?: string;
   completion?: TaskCompletion;
@@ -131,6 +152,8 @@ export type BingoCell = { title: string; done: boolean };
 export type Diary = {
   version: 1;
   tasks: Task[];
+  lists?: DiaryList[];
+  shoppingItems?: ShoppingItem[];
   habits: Habit[];
   restDays?: string[];
   days: Record<string, Day>;
@@ -341,6 +364,24 @@ export function decode(raw: string): Diary {
   if (
     !record(value) ||
     value.version !== 1 ||
+    !optionalList(
+      value.lists,
+      (list) =>
+        string(list.title) &&
+        (list.kind === 'shopping' ||
+          (list.kind === 'tasks' &&
+            (list.planMode === 'manual' ||
+              list.planMode === 'deadline' ||
+              list.planMode === 'off') &&
+            (list.deadline === undefined || date(list.deadline)))),
+    ) ||
+    !optionalList(
+      value.shoppingItems,
+      (item) =>
+        string(item.listId) &&
+        string(item.title) &&
+        typeof item.needed === 'boolean',
+    ) ||
     !Array.isArray(value.tasks) ||
     !value.tasks.every(
       (task) =>
@@ -351,6 +392,8 @@ export function decode(raw: string): Diary {
         date(task.date) &&
         typeof task.done === 'boolean' &&
         (task.inPlan === undefined || typeof task.inPlan === 'boolean') &&
+        (task.listId === undefined || string(task.listId)) &&
+        (task.skipAutoPlanOn === undefined || date(task.skipAutoPlanOn)) &&
         (task.createdOn === undefined || date(task.createdOn)) &&
         (task.completedOn === undefined || date(task.completedOn)) &&
         (task.completion === undefined ||
