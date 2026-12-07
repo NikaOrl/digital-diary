@@ -17,8 +17,8 @@ const symbols: Record<Destination, string> = {
   Контент: '✎', Здоровье: '♡', Награды: '☆', Разделы: '⊞', Данные: '↓',
 };
 
-export function DiaryNavigation({ wide, current, navigate, status }: {
-  wide: boolean; current: Destination; navigate: (section: Destination) => void; status: string;
+export function DiaryNavigation({ wide, current, navigate, status, showAccount, signedIn }: {
+  wide: boolean; current: Destination; navigate: (section: Destination) => void; status: string; showAccount: boolean; signedIn: boolean;
 }) {
   if (wide) return <View style={styles.sideNav}>
     <ScrollView contentContainerStyle={styles.sideNavContent}>
@@ -34,7 +34,10 @@ export function DiaryNavigation({ wide, current, navigate, status }: {
           </Pressable>;
         })}
       </View>)}
-      <Text accessibilityLiveRegion="polite" style={styles.syncBadge}>{status}</Text>
+      {showAccount ? <Pressable accessibilityRole="button" accessibilityLabel="Облачный аккаунт" onPress={() => navigate('Данные')} style={styles.syncBadge}>
+        <Text style={styles.sideNavLabel}>{signedIn ? '☁ Аккаунт' : '☁ Войти в дневник'}</Text>
+        <Text accessibilityLiveRegion="polite" style={styles.smallLabel}>{status}</Text>
+      </Pressable> : <Text accessibilityLiveRegion="polite" style={styles.syncBadge}>{status}</Text>}
     </ScrollView>
   </View>;
 

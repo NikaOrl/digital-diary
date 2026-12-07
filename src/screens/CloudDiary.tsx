@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { decode, type Diary } from "../../diary";
-import { sendCode, signInWithPassword, verifyCode, type CloudSession } from "../data/supabase";
+import { clearCloudSession, restoreCloudSession, sendCode, signInWithPassword, verifyCode, type CloudSession } from "../data/supabase";
 import { useCloudDiary } from "../data/useCloudDiary";
 import { localDiaryKey, useLocalDiary } from "../data/useLocalDiary";
 import { Button, Card } from "../ui/components";
@@ -186,16 +186,18 @@ function AccountDiary({
       </SafeAreaView>
     );
 
+  const syncLabel = sync.pending ? 'Ожидает синхронизации' : sync.error ? 'Нет связи' : sync.ready ? 'Синхронизировано' : 'Подключение…';
   return (
     <DiaryScreen
       {...sync}
       session={session}
       ready={sync.ready && !signingOut}
-      status={sync.pending ? 'Ожидает синхронизации' : sync.error ? 'Нет связи' : sync.ready ? 'Синхронизировано' : 'Подключение…'}
+      status={syncLabel}
       account={
         <>
           <Card title="Облачный аккаунт" journal style={auth.paper} accessory={<Button label="Выйти" style={styles.compactButton} onPress={logout} disabled={signingOut} />}>
-            <Text style={styles.smallLabel}>{session.email}</Text>
+            <Text style={styles.muted}>{session.email}</Text>
+            <View style={styles.row}><Text accessibilityLiveRegion="polite" style={styles.syncBadge}>☁ {syncLabel}</Text></View>
           </Card>
           {sync.emptyCloud && localCopy && (
             <Card title="Перенос локального дневника">
@@ -239,8 +241,48 @@ const auth = StyleSheet.create({
 
 export function CloudDiary() {
   const [session, setSession] = useState<CloudSession | null>(null);
+  const [status, setStatus] = useState<'restoring' | 'ready' | 'error'>('restoring');
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    restoreCloudSession().then(restored => {
+      if (!active) return;
+      setSession(restored);
+      setStatus('ready');
+    }).catch(() => {
+      if (active) setStatus('error');
+    });
+    return () => { active = false; };
+  }, [attempt]);
+
+  if (status !== 'ready') {
+    return <SafeAreaView style={styles.shell}>
+      <ScrollView contentContainerStyle={styles.content}>
+        <Card title="Тихий день">
+          <Text accessibilityLiveRegion="polite" style={styles.muted}>
+            {status === 'restoring' ? 'Открываю облачный дневник…' : 'Не удалось восстановить вход. Проверь подключение.'}
+          </Text>
+          {status === 'error' && <View style={styles.row}>
+            <Button label="Повторить" active onPress={() => {
+              setStatus('restoring');
+              setAttempt(value => value + 1);
+            }} />
+            <Button label="Войти заново" onPress={() => {
+              clearCloudSession();
+              setStatus('ready');
+            }} />
+          </View>}
+        </Card>
+      </ScrollView>
+    </SafeAreaView>;
+  }
+
   return session ? (
-    <AccountDiary session={session} onLogout={() => setSession(null)} />
+    <AccountDiary session={session} onLogout={() => {
+      clearCloudSession();
+      setSession(null);
+    }} />
   ) : (
     <LocalWithLogin onLogin={setSession} />
   );

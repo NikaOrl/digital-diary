@@ -1,8 +1,17 @@
 import { decode, initial, type Diary } from '../../diary';
+import { tabSessionStorage } from './webSessionStorage';
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL?.trim().replace(/\/+$/, '');
 const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim();
 export const cloudConfigured = Boolean(url && key);
+const savedSession = tabSessionStorage(url);
+const refreshPath = '/auth/v1/token?grant_type=refresh_token';
+
+class AuthRequestError extends Error {
+  constructor(readonly status: number, readonly code: unknown) {
+    super(`Ошибка восстановления сессии (${status}).`);
+  }
+}
 
 type Credentials = {
   access_token: string;
@@ -30,6 +39,10 @@ async function request<T>(path: string, body?: object, token?: string): Promise<
       signal: controller.signal,
     });
     if (!response.ok) {
+      if (path === refreshPath) {
+        const error = await response.json().catch(() => null);
+        throw new AuthRequestError(response.status, error?.error_code ?? error?.code);
+      }
       if (path === '/auth/v1/otp') {
         const error = await response.json().catch(() => null);
         const code = error?.error_code ?? error?.code;
@@ -56,12 +69,48 @@ export function sendCode(email: string) {
   return request<void>('/auth/v1/otp', { email, create_user: false });
 }
 
+function startSession(credentials: Credentials) {
+  savedSession.write(credentials.refresh_token);
+  return createSession(credentials);
+}
+
 export async function verifyCode(email: string, token: string) {
-  return createSession(await request<Credentials>('/auth/v1/verify', { email, token, type: 'email' }));
+  return startSession(await request<Credentials>('/auth/v1/verify', { email, token, type: 'email' }));
 }
 
 export async function signInWithPassword(email: string, password: string) {
-  return createSession(await request<Credentials>('/auth/v1/token?grant_type=password', { email, password }));
+  return startSession(await request<Credentials>('/auth/v1/token?grant_type=password', { email, password }));
+}
+
+async function refreshSession(token: string) {
+  try {
+    const credentials = await request<Credentials>(refreshPath, { refresh_token: token });
+    if (savedSession.read() === token) savedSession.write(credentials.refresh_token);
+    return credentials;
+  } catch (error) {
+    const expired = error instanceof AuthRequestError && (
+      error.status === 401 || ['refresh_token_not_found', 'refresh_token_already_used', 'session_not_found', 'session_expired', 'invalid_grant'].includes(String(error.code))
+    );
+    if (!expired) throw error;
+    if (savedSession.read() === token) savedSession.clear();
+    return null;
+  }
+}
+
+let restoring: Promise<CloudSession | null> | undefined;
+
+export function restoreCloudSession() {
+  if (restoring) return restoring;
+  const token = savedSession.read();
+  if (!token) return Promise.resolve(null);
+  restoring = refreshSession(token)
+    .then(credentials => credentials ? createSession(credentials) : null)
+    .finally(() => { restoring = undefined; });
+  return restoring;
+}
+
+export function clearCloudSession() {
+  savedSession.clear();
 }
 
 function createSession(credentials: Credentials) {
@@ -70,9 +119,8 @@ function createSession(credentials: Credentials) {
 
   async function accessToken() {
     if (Date.now() >= renewalAt) {
-      refreshing ??= request<Credentials>('/auth/v1/token?grant_type=refresh_token', {
-        refresh_token: credentials.refresh_token,
-      }).then(next => {
+      refreshing ??= refreshSession(credentials.refresh_token).then(next => {
+        if (!next) throw new Error('Сессия дневника истекла. Войди снова.');
         credentials = next;
         renewalAt = Date.now() + (next.expires_in - 60) * 1000;
       }).finally(() => { refreshing = undefined; });

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ScrollView, StatusBar, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, StatusBar, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { dateKey, type Diary } from '../../diary';
 import type { CloudSession } from '../data/supabase';
@@ -18,6 +18,7 @@ import { Past } from '../features/Past';
 import { TaskList } from '../features/TaskList';
 import { DiaryNavigation, SectionsMenu, type Destination } from './DiaryNavigation';
 import { styles } from '../ui/styles';
+import { SectionHeader } from '../ui/SectionHeader';
 
 export function DiaryScreen({ data, ready, error, setData, account, session, status = 'На этом устройстве' }: { data: Diary; ready: boolean; error: string; setData: UpdateDiary } & { account?: ReactNode; session?: CloudSession; status?: string }) {
   const { width } = useWindowDimensions();
@@ -43,7 +44,7 @@ export function DiaryScreen({ data, ready, error, setData, account, session, sta
     scroll.current?.scrollTo({ y: 0, animated: false });
   }
   const active = wide && tab === 'Разделы' ? 'Сегодня' : tab;
-  const navigation = <DiaryNavigation wide={wide} current={active} navigate={navigate} status={status} />;
+  const navigation = <DiaryNavigation wide={wide} current={active} navigate={navigate} status={status} showAccount={!!account} signedIn={!!session} />;
 
   return <GoogleCalendar.Provider value={connection}><SafeAreaView style={styles.shell}>
     <StatusBar barStyle="dark-content" />
@@ -53,9 +54,10 @@ export function DiaryScreen({ data, ready, error, setData, account, session, sta
         contentContainerStyle={[styles.content, wide && styles.desktopContent]}>
         {!wide && <View style={styles.mobileHeader}>
           <Text style={styles.brand}>Тихий день</Text>
-          <Text accessibilityLiveRegion="polite" style={styles.syncBadge}>{status}</Text>
+          {account ? <Pressable accessibilityRole="button" accessibilityLabel="Облачный аккаунт" onPress={() => navigate('Данные')} style={styles.syncBadge}>
+            <Text style={styles.sideNavLabel}>{session ? '☁ Аккаунт' : '☁ Войти'}</Text>
+          </Pressable> : <Text accessibilityLiveRegion="polite" style={styles.syncBadge}>{status}</Text>}
         </View>}
-        {(!ready || active === 'Сегодня') && account}
         {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
         {!ready && !error && <Text>Открываю дневник…</Text>}
         {ready && active === 'Сегодня' && <Today data={data} setData={setData} now={now} today={today} wide={width >= 920}
@@ -68,7 +70,11 @@ export function DiaryScreen({ data, ready, error, setData, account, session, sta
         {ready && active === 'Контент' && <Content today={today} data={data} setData={setData} timerBusy={timerBusy} openTimer={openTimer} />}
         {ready && active === 'Здоровье' && <Health today={today} now={now} data={data} setData={setData} />}
         {ready && active === 'Разделы' && <SectionsMenu navigate={navigate} />}
-        {ready && active === 'Данные' && <>{account}<BackupCard data={data} replace={replacement => setData(() => replacement)} /></>}
+        {active === 'Данные' && <>
+          <SectionHeader title="Аккаунт и данные" subtitle="Синхронизация и резервная копия дневника" />
+          {account}
+          {ready && <BackupCard data={data} replace={replacement => setData(() => replacement)} />}
+        </>}
         {ready && active === 'Награды' && <Rewards today={today} data={data} />}
       </ScrollView>
     </View>
