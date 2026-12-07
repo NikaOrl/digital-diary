@@ -3,7 +3,6 @@ import { Text, TextInput, View } from 'react-native';
 
 import {
   type Diary,
-  id,
   isDiaryDate,
   type Task,
   taskDoneForDay,
@@ -11,6 +10,7 @@ import {
 import type { UpdateDiary } from '../data/types';
 import {
   addToDay,
+  createInboxTask,
   dayLimit,
   hasPlanSpace,
   oldestFirst,
@@ -53,17 +53,7 @@ export function TaskList({
       dateMode === 'Без даты'
         ? undefined
         : { kind: dateMode === 'На дату' ? 'date' : 'deadline', date };
-    const task: Task = {
-      id: id(),
-      title: title.trim(),
-      date: today,
-      createdOn: today,
-      done: false,
-      completion: { kind: 'manual' },
-      time: '',
-      inPlan: false,
-      schedule,
-    };
+    const task = createInboxTask(title, today, schedule);
     setData((current) => ({ ...current, tasks: [...current.tasks, task] }));
     setTitle('');
     setDateMode('Без даты');

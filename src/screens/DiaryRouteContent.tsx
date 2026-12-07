@@ -13,6 +13,7 @@ import { Language } from '../features/Language';
 import { Rewards } from '../features/Rewards';
 import { TaskList } from '../features/TaskList';
 import { Today } from '../features/Today';
+import { ChatGPTSettings } from '../features/voice/ChatGPTSettings';
 import { useDiaryRouter } from '../navigation/DiaryRouter';
 import { styles } from '../ui/styles';
 import { SectionsMenu } from './DiaryNavigation';
@@ -51,6 +52,7 @@ export function DiaryRouteContent({
         <>
           {account}
           <CalendarSettings today={today} />
+          <ChatGPTSettings />
           {ready && (
             <BackupCard
               data={data}

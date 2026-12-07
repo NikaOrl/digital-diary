@@ -2,18 +2,23 @@ import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { formatPoints } from '../../diary';
 import { styles } from '../ui/styles';
+import { VoiceMessage } from './voice/VoiceMessage';
 
 export function DailyProgress({
   completed,
   total,
   points,
   wide,
+  context,
+  addTask,
   openRewards,
 }: {
   completed: number;
   total: number;
   points: number;
   wide: boolean;
+  context: string;
+  addTask: (title: string, requestId: string) => void;
   openRewards: () => void;
 }) {
   const progress = total ? completed / total : 0;
@@ -66,6 +71,7 @@ export function DailyProgress({
           {completed} из {total} дел на сегодня
         </Text>
       </View>
+      <VoiceMessage context={context} compact={wide} addTask={addTask} />
     </View>
   );
 }

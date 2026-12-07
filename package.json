@@ -16,9 +16,16 @@
     "check": "npm run typecheck && npm run lint && npm run prettier:warnings",
     "lint:staged": "lint-staged",
     "knip": "knip",
-    "prepare": "husky"
+    "prepare": "husky",
+    "prestart": "npm run build:whisper",
+    "preweb": "npm run build:whisper",
+    "prebuild:web": "npm run build:whisper",
+    "build:whisper": "node scripts/build-whisper.mjs",
+    "chatgpt:setup": "node scripts/setup-chatgpt.mjs",
+    "chatgpt:local": "node scripts/local-chatgpt.mjs"
   },
   "dependencies": {
+    "@huggingface/transformers": "^4.3.2",
     "@react-native-async-storage/async-storage": "2.2.0",
     "expo": "~54.0.0",
     "react": "19.1.0",
@@ -31,6 +38,7 @@
     "@eslint-react/eslint-plugin": "^5.30.8",
     "@eslint/js": "^10.0.1",
     "@types/react": "~19.1.0",
+    "esbuild": "^0.28.2",
     "eslint": "^10.16.0",
     "eslint-config-prettier": "^10.1.9",
     "eslint-plugin-simple-import-sort": "^14.0.0",

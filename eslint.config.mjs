@@ -23,9 +23,13 @@ export default defineConfig([
     ],
   },
   {
-    files: ['*.mjs'],
+    files: ['*.mjs', 'scripts/*.mjs'],
     extends: [js.configs.recommended],
     languageOptions: { globals: globals.node },
+  },
+  {
+    files: ['scripts/whisper-worker.mjs'],
+    languageOptions: { globals: globals.worker },
   },
   {
     files: typedFiles,

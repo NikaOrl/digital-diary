@@ -7,3 +7,5 @@ supabase/.temp/
 package-lock.json
 public/fonts/
 .env*
+
+public/voice-runtime/

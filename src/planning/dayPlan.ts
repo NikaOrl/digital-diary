@@ -1,11 +1,31 @@
 import {
   type Diary,
+  id,
   type Task,
   taskCompletion,
   taskDoneForDay,
 } from '../../diary';
 
 export const dayLimit = 5;
+
+export function createInboxTask(
+  title: string,
+  date: string,
+  schedule?: Task['schedule'],
+  taskId = id(),
+): Task {
+  return {
+    id: taskId,
+    title: title.trim(),
+    date,
+    createdOn: date,
+    done: false,
+    completion: { kind: 'manual' },
+    time: '',
+    inPlan: false,
+    schedule,
+  };
+}
 
 export function planned(task: Task, date: string) {
   return task.inPlan !== false && task.date === date;

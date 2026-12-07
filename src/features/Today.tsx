@@ -11,7 +11,7 @@ import {
 } from '../../diary';
 import { useCalendarMonth } from '../data/googleCalendar';
 import type { UpdateDiary } from '../data/types';
-import { tasksForDay } from '../planning/dayPlan';
+import { createInboxTask, tasksForDay } from '../planning/dayPlan';
 import { Button, Card } from '../ui/components';
 import { HabitBadge } from '../ui/HabitBadge';
 import { styles } from '../ui/styles';
@@ -186,6 +186,27 @@ export function Today({
         points={points}
         openRewards={openRewards}
         wide={wide}
+        addTask={(title, requestId) => {
+          const task = createInboxTask(title, today, undefined, requestId);
+          if (!task.title) return;
+          setData((current) =>
+            current.tasks.some((item) => item.id === requestId)
+              ? current
+              : { ...current, tasks: [...current.tasks, task] },
+          );
+        }}
+        context={[
+          today,
+          ...tasks.map(
+            (task) =>
+              `Дело: ${task.title}${taskDoneForDay(data, task, today) ? ' (выполнено)' : ''}`,
+          ),
+          ...calendar.events
+            .filter((event) => event.date === today)
+            .map((event) => `Событие: ${event.time} — ${event.title}`),
+        ]
+          .join('\n')
+          .slice(0, 3000)}
       />
       <WidgetGrid widgets={widgets} columns={wide ? desktopColumns : 1} />
     </>
