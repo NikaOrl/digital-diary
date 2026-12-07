@@ -1,37 +1,38 @@
-import { Pressable, ScrollView, Text, View } from "react-native";
-import { Button, Card } from "../ui/components";
-import { SectionHeader } from "../ui/SectionHeader";
-import { styles } from "../ui/styles";
-import type { Destination } from "../navigation/routes";
+import { Pressable, ScrollView, Text, View } from 'react-native';
+
+import type { Destination } from '../navigation/routes';
+import { Card } from '../ui/components';
+import { SectionHeader } from '../ui/SectionHeader';
+import { styles } from '../ui/styles';
 
 const groups = [
   {
-    label: "Планирование",
-    sections: ["Сегодня", "Список дел", "Прошлое", "Привычки"],
+    label: 'Планирование',
+    sections: ['Сегодня', 'Список дел', 'Прошлое', 'Привычки'],
   },
-  { label: "Языки", sections: ["Нидерландский", "Английский"] },
-  { label: "Дневник", sections: ["Контент", "Здоровье", "Награды", "Данные"] },
+  { label: 'Языки', sections: ['Нидерландский', 'Английский'] },
+  { label: 'Дневник', sections: ['Контент', 'Здоровье', 'Награды', 'Данные'] },
 ] as const;
 const sections = groups.flatMap((group) => [...group.sections]);
 export type Section = (typeof sections)[number];
 const mobileDestinations = [
-  "Сегодня",
-  "Прошлое",
-  "Привычки",
-  "Разделы",
+  'Сегодня',
+  'Прошлое',
+  'Привычки',
+  'Разделы',
 ] as const;
 const symbols: Record<Destination, string> = {
-  Сегодня: "☀",
-  Прошлое: "▦",
-  "Список дел": "☷",
-  Привычки: "✓",
-  Нидерландский: "Nl",
-  Английский: "En",
-  Контент: "✎",
-  Здоровье: "♡",
-  Награды: "☆",
-  Разделы: "⊞",
-  Данные: "↓",
+  Сегодня: '☀',
+  Прошлое: '▦',
+  'Список дел': '☷',
+  Привычки: '✓',
+  Нидерландский: 'Nl',
+  Английский: 'En',
+  Контент: '✎',
+  Здоровье: '♡',
+  Награды: '☆',
+  Разделы: '⊞',
+  Данные: '↓',
 };
 
 export function DiaryNavigation({
@@ -96,11 +97,11 @@ export function DiaryNavigation({
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Облачный аккаунт"
-              onPress={() => navigate("Данные")}
+              onPress={() => navigate('Данные')}
               style={styles.syncBadge}
             >
               <Text style={styles.sideNavLabel}>
-                {signedIn ? "☁ Аккаунт" : "☁ Войти в дневник"}
+                {signedIn ? '☁ Аккаунт' : '☁ Войти в дневник'}
               </Text>
               <Text accessibilityLiveRegion="polite" style={styles.smallLabel}>
                 {status}
@@ -120,7 +121,7 @@ export function DiaryNavigation({
       {mobileDestinations.map((section) => {
         const selected =
           current === section ||
-          (section === "Разделы" &&
+          (section === 'Разделы' &&
             !mobileDestinations.some((destination) => destination === current));
         return (
           <Pressable

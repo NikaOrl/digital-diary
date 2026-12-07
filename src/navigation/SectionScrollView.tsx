@@ -1,13 +1,14 @@
-import { useRef, useState, type ComponentProps } from "react";
-import { Platform, ScrollView } from "react-native";
-import { routeHash, type Destination } from "./routes";
+import { type ComponentProps, useRef, useState } from 'react';
+import { Platform, ScrollView } from 'react-native';
+
+import { type Destination, routeHash } from './routes';
 
 function storageKey(destination: Destination) {
-  return "digital-diary:scroll:v1:" + routeHash(destination);
+  return `digital-diary:scroll:v1:${routeHash(destination)}`;
 }
 
 function readPosition(destination: Destination) {
-  if (Platform.OS !== "web" || typeof window === "undefined") return 0;
+  if (Platform.OS !== 'web' || typeof window === 'undefined') return 0;
   try {
     const value = Number(
       window.sessionStorage.getItem(storageKey(destination)),
@@ -19,7 +20,7 @@ function readPosition(destination: Destination) {
 }
 
 function savePosition(destination: Destination, offset: number) {
-  if (Platform.OS !== "web" || typeof window === "undefined") return;
+  if (Platform.OS !== 'web' || typeof window === 'undefined') return;
   try {
     window.sessionStorage.setItem(
       storageKey(destination),
@@ -32,7 +33,7 @@ function savePosition(destination: Destination, offset: number) {
 
 type Props = Omit<
   ComponentProps<typeof ScrollView>,
-  "onLayout" | "onContentSizeChange" | "onScroll"
+  'onLayout' | 'onContentSizeChange' | 'onScroll'
 > & {
   destination: Destination;
   ready: boolean;

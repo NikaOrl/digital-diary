@@ -1,32 +1,33 @@
-import { useEffect, type ReactNode } from "react";
+import { type ReactNode, useEffect } from 'react';
 import {
   Pressable,
   StatusBar,
   Text,
-  View,
   useWindowDimensions,
-} from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { dateKey, type Diary } from "../../diary";
-import type { CloudSession } from "../data/supabase";
-import { useClock } from "../data/useClock";
-import type { UpdateDiary } from "../data/types";
-import { BackupCard } from "../features/BackupCard";
-import { Content } from "../features/Content";
-import { fillContentPlan } from "../data/content";
-import { GoogleCalendar, useGoogleConnection } from "../data/googleCalendar";
-import { French } from "../features/French";
-import { Health } from "../features/Health";
-import { Habits } from "../features/Habits";
-import { Rewards } from "../features/Rewards";
-import { Today } from "../features/Today";
-import { Past } from "../features/Past";
-import { TaskList } from "../features/TaskList";
-import { DiaryNavigation, SectionsMenu } from "./DiaryNavigation";
-import { useDiaryRouter } from "../navigation/DiaryRouter";
-import { SectionScrollView } from "../navigation/SectionScrollView";
-import { styles } from "../ui/styles";
-import { SectionHeader } from "../ui/SectionHeader";
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { dateKey, type Diary } from '../../diary';
+import { fillContentPlan } from '../data/content';
+import { GoogleCalendar, useGoogleConnection } from '../data/googleCalendar';
+import type { CloudSession } from '../data/supabase';
+import type { UpdateDiary } from '../data/types';
+import { useClock } from '../data/useClock';
+import { BackupCard } from '../features/BackupCard';
+import { Content } from '../features/Content';
+import { French } from '../features/French';
+import { Habits } from '../features/Habits';
+import { Health } from '../features/Health';
+import { Past } from '../features/Past';
+import { Rewards } from '../features/Rewards';
+import { TaskList } from '../features/TaskList';
+import { Today } from '../features/Today';
+import { useDiaryRouter } from '../navigation/DiaryRouter';
+import { SectionScrollView } from '../navigation/SectionScrollView';
+import { SectionHeader } from '../ui/SectionHeader';
+import { styles } from '../ui/styles';
+import { DiaryNavigation, SectionsMenu } from './DiaryNavigation';
 
 export function DiaryScreen({
   data,
@@ -35,7 +36,7 @@ export function DiaryScreen({
   setData,
   account,
   session,
-  status = "На этом устройстве",
+  status = 'На этом устройстве',
 }: { data: Diary; ready: boolean; error: string; setData: UpdateDiary } & {
   account?: ReactNode;
   session?: CloudSession;
@@ -62,10 +63,10 @@ export function DiaryScreen({
             timer: Date.now() + 25 * 60 * 1000,
             timerMinutes: 25,
             timerTaskId: taskId,
-            focusCategory: "Контент",
+            focusCategory: 'Контент',
           },
     );
-    navigate("Сегодня");
+    navigate('Сегодня');
   }
   const navigation = (
     <DiaryNavigation
@@ -102,11 +103,11 @@ export function DiaryScreen({
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel="Облачный аккаунт"
-                    onPress={() => navigate("Данные")}
+                    onPress={() => navigate('Данные')}
                     style={styles.syncBadge}
                   >
                     <Text style={styles.sideNavLabel}>
-                      {session ? "☁ Аккаунт" : "☁ Войти"}
+                      {session ? '☁ Аккаунт' : '☁ Войти'}
                     </Text>
                   </Pressable>
                 ) : (
@@ -125,36 +126,36 @@ export function DiaryScreen({
               </Text>
             )}
             {!ready && !error && <Text>Открываю дневник…</Text>}
-            {ready && active === "Сегодня" && (
+            {ready && active === 'Сегодня' && (
               <Today
                 data={data}
                 setData={setData}
                 now={now}
                 today={today}
                 wide={width >= 920}
-                openHabits={() => navigate("Привычки")}
+                openHabits={() => navigate('Привычки')}
                 timerBusy={timerBusy}
                 openTimer={openTimer}
-                openTasks={() => navigate("Список дел")}
-                openPast={() => navigate("Прошлое")}
+                openTasks={() => navigate('Список дел')}
+                openPast={() => navigate('Прошлое')}
               />
             )}
-            {ready && active === "Список дел" && (
+            {ready && active === 'Список дел' && (
               <TaskList today={today} data={data} setData={setData} />
             )}
-            {ready && active === "Прошлое" && (
+            {ready && active === 'Прошлое' && (
               <Past
                 today={today}
                 data={data}
                 setData={setData}
-                openToday={() => navigate("Сегодня")}
+                openToday={() => navigate('Сегодня')}
               />
             )}
-            {ready && active === "Привычки" && (
+            {ready && active === 'Привычки' && (
               <Habits today={today} data={data} setData={setData} />
             )}
             {ready &&
-              (active === "Нидерландский" || active === "Английский") && (
+              (active === 'Нидерландский' || active === 'Английский') && (
                 <French
                   key={active}
                   language={active}
@@ -164,7 +165,7 @@ export function DiaryScreen({
                   setData={setData}
                 />
               )}
-            {ready && active === "Контент" && (
+            {ready && active === 'Контент' && (
               <Content
                 today={today}
                 data={data}
@@ -173,13 +174,13 @@ export function DiaryScreen({
                 openTimer={openTimer}
               />
             )}
-            {ready && active === "Здоровье" && (
+            {ready && active === 'Здоровье' && (
               <Health today={today} now={now} data={data} setData={setData} />
             )}
-            {ready && active === "Разделы" && (
+            {ready && active === 'Разделы' && (
               <SectionsMenu navigate={navigate} />
             )}
-            {active === "Данные" && (
+            {active === 'Данные' && (
               <>
                 <SectionHeader
                   title="Аккаунт и данные"
@@ -194,7 +195,7 @@ export function DiaryScreen({
                 )}
               </>
             )}
-            {ready && active === "Награды" && (
+            {ready && active === 'Награды' && (
               <Rewards today={today} data={data} />
             )}
           </SectionScrollView>

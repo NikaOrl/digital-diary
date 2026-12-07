@@ -1,11 +1,12 @@
 import { useEffect } from 'react';
 import { Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { CloudDiary } from './src/screens/CloudDiary';
-import { DiaryScreen } from './src/screens/DiaryScreen';
+
 import { cloudConfigured } from './src/data/supabase';
 import { useLocalDiary } from './src/data/useLocalDiary';
 import { DiaryRouterProvider } from './src/navigation/DiaryRouter';
+import { CloudDiary } from './src/screens/CloudDiary';
+import { DiaryScreen } from './src/screens/DiaryScreen';
 
 function LocalDiary() {
   return <DiaryScreen {...useLocalDiary()} />;
@@ -32,10 +33,16 @@ export default function App() {
       }
     `;
     document.head.appendChild(font);
-    return () => { font.remove(); };
+    return () => {
+      font.remove();
+    };
   }, []);
 
-  return <SafeAreaProvider><DiaryRouterProvider>
-    {cloudConfigured ? <CloudDiary /> : <LocalDiary />}
-  </DiaryRouterProvider></SafeAreaProvider>;
+  return (
+    <SafeAreaProvider>
+      <DiaryRouterProvider>
+        {cloudConfigured ? <CloudDiary /> : <LocalDiary />}
+      </DiaryRouterProvider>
+    </SafeAreaProvider>
+  );
 }

@@ -1,4 +1,4 @@
-import { decode, initial, type Diary } from '../../diary';
+import { decode, type Diary, initial } from '../../diary';
 import { tabSessionStorage } from './webSessionStorage';
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL?.trim().replace(/\/+$/, '');
@@ -8,7 +8,10 @@ const savedSession = tabSessionStorage(url);
 const refreshPath = '/auth/v1/token?grant_type=refresh_token';
 
 class AuthRequestError extends Error {
-  constructor(readonly status: number, readonly code: unknown) {
+  constructor(
+    readonly status: number,
+    readonly code: unknown,
+  ) {
     super(`Ошибка восстановления сессии (${status}).`);
   }
 }
@@ -23,7 +26,11 @@ type Credentials = {
 export type Snapshot = { revision: number; data: Diary };
 export type PendingChange = { id: string; data: Diary };
 
-async function request<T>(path: string, body?: object, token?: string): Promise<T> {
+async function request<T>(
+  path: string,
+  body?: object,
+  token?: string,
+): Promise<T> {
   if (!url || !key) throw new Error('Облачное хранилище не настроено.');
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 15000);
@@ -32,7 +39,7 @@ async function request<T>(path: string, body?: object, token?: string): Promise<
       method: body ? 'POST' : 'GET',
       headers: {
         apikey: key,
-        ...(token && { Authorization: 'Bearer ' + token }),
+        ...(token && { Authorization: `Bearer ${token}` }),
         ...(body && { 'Content-Type': 'application/json' }),
       },
       body: body ? JSON.stringify(body) : undefined,
@@ -41,24 +48,44 @@ async function request<T>(path: string, body?: object, token?: string): Promise<
     if (!response.ok) {
       if (path === refreshPath) {
         const error = await response.json().catch(() => null);
-        throw new AuthRequestError(response.status, error?.error_code ?? error?.code);
+        throw new AuthRequestError(
+          response.status,
+          error?.error_code ?? error?.code,
+        );
       }
       if (path === '/auth/v1/otp') {
         const error = await response.json().catch(() => null);
         const code = error?.error_code ?? error?.code;
         if (code === 'email_address_not_authorized') {
-          throw new Error('Supabase разрешает отправлять коды только участникам команды проекта. Введи почту владельца проекта или настрой SMTP.');
+          throw new Error(
+            'Supabase разрешает отправлять коды только участникам команды проекта. Введи почту владельца проекта или настрой SMTP.',
+          );
         }
-        if (code === 'otp_disabled' || code === 'signup_disabled' || code === 'user_not_found') {
-          throw new Error('Проверь, есть ли эта почта в Supabase → Authentication → Users.');
+        if (
+          code === 'otp_disabled' ||
+          code === 'signup_disabled' ||
+          code === 'user_not_found'
+        ) {
+          throw new Error(
+            'Проверь, есть ли эта почта в Supabase → Authentication → Users.',
+          );
         }
-        if (response.status === 429) throw new Error('Supabase ограничил отправку кодов. Подожди перед повторной попыткой (429).');
-        const safeCode = typeof code === 'string' && /^[a-z_]+$/.test(code) ? ` · ${code}` : '';
-        throw new Error(`Не удалось отправить код (Supabase ${response.status}${safeCode}).`);
+        if (response.status === 429)
+          throw new Error(
+            'Supabase ограничил отправку кодов. Подожди перед повторной попыткой (429).',
+          );
+        const safeCode =
+          typeof code === 'string' && /^[a-z_]+$/.test(code)
+            ? ` · ${code}`
+            : '';
+        throw new Error(
+          `Не удалось отправить код (Supabase ${response.status}${safeCode}).`,
+        );
       }
       throw new Error(`Ошибка сервера (${response.status}).`);
     }
-    if (response.status === 204 || path === '/auth/v1/otp') return undefined as T;
+    if (response.status === 204 || path === '/auth/v1/otp')
+      return undefined as T;
     return await response.json();
   } finally {
     clearTimeout(timeout);
@@ -75,22 +102,43 @@ function startSession(credentials: Credentials) {
 }
 
 export async function verifyCode(email: string, token: string) {
-  return startSession(await request<Credentials>('/auth/v1/verify', { email, token, type: 'email' }));
+  return startSession(
+    await request<Credentials>('/auth/v1/verify', {
+      email,
+      token,
+      type: 'email',
+    }),
+  );
 }
 
 export async function signInWithPassword(email: string, password: string) {
-  return startSession(await request<Credentials>('/auth/v1/token?grant_type=password', { email, password }));
+  return startSession(
+    await request<Credentials>('/auth/v1/token?grant_type=password', {
+      email,
+      password,
+    }),
+  );
 }
 
 async function refreshSession(token: string) {
   try {
-    const credentials = await request<Credentials>(refreshPath, { refresh_token: token });
-    if (savedSession.read() === token) savedSession.write(credentials.refresh_token);
+    const credentials = await request<Credentials>(refreshPath, {
+      refresh_token: token,
+    });
+    if (savedSession.read() === token)
+      savedSession.write(credentials.refresh_token);
     return credentials;
   } catch (error) {
-    const expired = error instanceof AuthRequestError && (
-      error.status === 401 || ['refresh_token_not_found', 'refresh_token_already_used', 'session_not_found', 'session_expired', 'invalid_grant'].includes(String(error.code))
-    );
+    const expired =
+      error instanceof AuthRequestError &&
+      (error.status === 401 ||
+        [
+          'refresh_token_not_found',
+          'refresh_token_already_used',
+          'session_not_found',
+          'session_expired',
+          'invalid_grant',
+        ].includes(String(error.code)));
     if (!expired) throw error;
     if (savedSession.read() === token) savedSession.clear();
     return null;
@@ -104,8 +152,10 @@ export function restoreCloudSession() {
   const token = savedSession.read();
   if (!token) return Promise.resolve(null);
   restoring = refreshSession(token)
-    .then(credentials => credentials ? createSession(credentials) : null)
-    .finally(() => { restoring = undefined; });
+    .then((credentials) => (credentials ? createSession(credentials) : null))
+    .finally(() => {
+      restoring = undefined;
+    });
   return restoring;
 }
 
@@ -113,17 +163,22 @@ export function clearCloudSession() {
   savedSession.clear();
 }
 
-function createSession(credentials: Credentials) {
+function createSession(initialCredentials: Credentials) {
+  let credentials = initialCredentials;
   let renewalAt = Date.now() + (credentials.expires_in - 60) * 1000;
   let refreshing: Promise<void> | undefined;
 
   async function accessToken() {
     if (Date.now() >= renewalAt) {
-      refreshing ??= refreshSession(credentials.refresh_token).then(next => {
-        if (!next) throw new Error('Сессия дневника истекла. Войди снова.');
-        credentials = next;
-        renewalAt = Date.now() + (next.expires_in - 60) * 1000;
-      }).finally(() => { refreshing = undefined; });
+      refreshing ??= refreshSession(credentials.refresh_token)
+        .then((next) => {
+          if (!next) throw new Error('Сессия дневника истекла. Войди снова.');
+          credentials = next;
+          renewalAt = Date.now() + (next.expires_in - 60) * 1000;
+        })
+        .finally(() => {
+          refreshing = undefined;
+        });
       await refreshing;
     }
     return credentials.access_token;
@@ -137,14 +192,24 @@ function createSession(credentials: Credentials) {
       if (signal?.aborted) cancel();
       const timeout = setTimeout(cancel, 45000);
       try {
-        const response = await fetch(url + '/functions/v1/google-calendar', {
+        const response = await fetch(`${url}/functions/v1/google-calendar`, {
           method: 'POST',
-          headers: { apikey: key!, Authorization: 'Bearer ' + await accessToken(), 'Content-Type': 'application/json' },
-          body: JSON.stringify(body), signal: controller.signal,
+          headers: {
+            apikey: key!,
+            Authorization: `Bearer ${await accessToken()}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(body),
+          signal: controller.signal,
         });
         if (response.status === 404) throw new Error('not_configured');
         const result = await response.json();
-        if (!response.ok) throw new Error(typeof result.error === 'string' ? result.error : 'calendar_unavailable');
+        if (!response.ok)
+          throw new Error(
+            typeof result.error === 'string'
+              ? result.error
+              : 'calendar_unavailable',
+          );
         return result as T;
       } finally {
         clearTimeout(timeout);
@@ -155,15 +220,24 @@ function createSession(credentials: Credentials) {
     email: credentials.user.email,
     async load(): Promise<Snapshot> {
       const [row] = await request<{ diary: unknown; revision: number }[]>(
-        '/rest/v1/diary_snapshots?select=diary,revision&limit=1', undefined, await accessToken(),
+        '/rest/v1/diary_snapshots?select=diary,revision&limit=1',
+        undefined,
+        await accessToken(),
       );
-      return row ? { revision: row.revision, data: decode(JSON.stringify(row.diary)) }
+      return row
+        ? { revision: row.revision, data: decode(JSON.stringify(row.diary)) }
         : { revision: 0, data: initial };
     },
     async save(revision: number, change: PendingChange) {
-      return request<boolean>('/rest/v1/rpc/save_diary', {
-        expected_revision: revision, contents: change.data, change_key: change.id,
-      }, await accessToken());
+      return request<boolean>(
+        '/rest/v1/rpc/save_diary',
+        {
+          expected_revision: revision,
+          contents: change.data,
+          change_key: change.id,
+        },
+        await accessToken(),
+      );
     },
   };
 }

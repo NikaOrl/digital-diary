@@ -4,7 +4,10 @@ export const scopes = [
 ];
 
 export class HttpError extends Error {
-  constructor(public status: number, public code: string) {
+  constructor(
+    public status: number,
+    public code: string,
+  ) {
     super(code);
   }
 }
@@ -16,7 +19,14 @@ export function settings() {
   const clientSecret = Deno.env.get('GOOGLE_CALENDAR_CLIENT_SECRET');
   const redirect = Deno.env.get('GOOGLE_CALENDAR_REDIRECT_URI');
   const encryptionKey = Deno.env.get('GOOGLE_CALENDAR_TOKEN_KEY');
-  if (!url || !serviceKey || !clientId || !clientSecret || !redirect || !encryptionKey) {
+  if (
+    !url ||
+    !serviceKey ||
+    !clientId ||
+    !clientSecret ||
+    !redirect ||
+    !encryptionKey
+  ) {
     throw new HttpError(503, 'not_configured');
   }
   return { url, serviceKey, clientId, clientSecret, redirect, encryptionKey };

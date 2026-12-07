@@ -1,9 +1,18 @@
 import type { ReactNode } from 'react';
-import { View, useWindowDimensions } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
+
 import { styles } from './styles';
 
-export function SectionColumns({ primary, secondary, secondaryFirstOnNarrow = false, primaryWeight = 1 }: {
-  primary: ReactNode; secondary: ReactNode; secondaryFirstOnNarrow?: boolean; primaryWeight?: number;
+export function SectionColumns({
+  primary,
+  secondary,
+  secondaryFirstOnNarrow = false,
+  primaryWeight = 1,
+}: {
+  primary: ReactNode;
+  secondary: ReactNode;
+  secondaryFirstOnNarrow?: boolean;
+  primaryWeight?: number;
 }) {
   const { width } = useWindowDimensions();
   const wide = width >= 920;
@@ -12,8 +21,12 @@ export function SectionColumns({ primary, secondary, secondaryFirstOnNarrow = fa
   const second = reversed ? primary : secondary;
   const style = [styles.column, wide && styles.columnWide];
 
-  return <View style={[styles.columns, wide && styles.wideColumns]}>
-    {first && <View style={[style, wide && { flex: primaryWeight }]}>{first}</View>}
-    {second && <View style={style}>{second}</View>}
-  </View>;
+  return (
+    <View style={[styles.columns, wide && styles.wideColumns]}>
+      {first && (
+        <View style={[style, wide && { flex: primaryWeight }]}>{first}</View>
+      )}
+      {second && <View style={style}>{second}</View>}
+    </View>
+  );
 }

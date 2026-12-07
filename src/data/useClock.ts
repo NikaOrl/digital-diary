@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
+
 import { dateKey, logFocus } from '../../diary';
 import type { UpdateDiary } from './types';
 
@@ -10,17 +11,29 @@ export function useClock(timer: number | null, updateDiary: UpdateDiary) {
     const update = () => setNow(Date.now());
     const interval = setInterval(update, 1000);
     const subscription = AppState.addEventListener('change', update);
-    return () => { clearInterval(interval); subscription.remove(); };
+    return () => {
+      clearInterval(interval);
+      subscription.remove();
+    };
   }, []);
 
   const expired = timer !== null && timer <= now;
   useEffect(() => {
     if (!expired) return;
-    updateDiary(current => {
+    updateDiary((current) => {
       if (current.timer !== timer || timer === null) return current;
       const key = dateKey(new Date(timer));
-      return { ...logFocus(current, { id: `timer:${timer}`, date: key, minutes: current.timerMinutes ?? 25,
-        category: current.focusCategory ?? 'Личное', taskId: current.timerTaskId }), timer: null, timerTaskId: undefined };
+      return {
+        ...logFocus(current, {
+          id: `timer:${timer}`,
+          date: key,
+          minutes: current.timerMinutes ?? 25,
+          category: current.focusCategory ?? 'Личное',
+          taskId: current.timerTaskId,
+        }),
+        timer: null,
+        timerTaskId: undefined,
+      };
     });
   }, [expired, timer, updateDiary]);
 

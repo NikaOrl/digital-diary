@@ -1,8 +1,12 @@
 export const dateKey = (date = new Date()) =>
-  [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
+  [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, '0'),
+    String(date.getDate()).padStart(2, '0'),
+  ].join('-');
 
 export function shift(date: string, days: number) {
-  const value = new Date(date + 'T12:00:00');
+  const value = new Date(`${date}T12:00:00`);
   value.setDate(value.getDate() + days);
   return dateKey(value);
 }
@@ -18,26 +22,100 @@ export type Task = {
   completedOn?: string;
   schedule?: { kind: 'date' | 'deadline'; date: string };
   transferredTo?: string;
-  source?: { kind: 'gmail' | 'google-calendar' | 'content'; externalId: string };
+  source?: {
+    kind: 'gmail' | 'google-calendar' | 'content';
+    externalId: string;
+  };
 };
-export type Habit = { id: string; title: string; dates: string[]; anchor?: string; icon?: HabitIcon; createdOn?: string; archivedOn?: string };
-export type Day = { mainTaskId?: string; energy?: number; mood?: number; priority?: string; reflection?: string; word?: string; wins?: string[]; closed?: boolean };
-export type Reward = { id: string; title: string; cost: number; redeemed: boolean };
-export type Word = { id: string; french: string; translation: string; emoji: string };
+export type Habit = {
+  id: string;
+  title: string;
+  dates: string[];
+  anchor?: string;
+  icon?: HabitIcon;
+  createdOn?: string;
+  archivedOn?: string;
+};
+export type Day = {
+  mainTaskId?: string;
+  energy?: number;
+  mood?: number;
+  priority?: string;
+  reflection?: string;
+  word?: string;
+  wins?: string[];
+  closed?: boolean;
+};
+export type Reward = {
+  id: string;
+  title: string;
+  cost: number;
+  redeemed: boolean;
+};
+export type Word = {
+  id: string;
+  french: string;
+  translation: string;
+  emoji: string;
+};
 export const channels = ['Instagram', 'YouTube', 'Telegram'] as const;
-export type Channel = typeof channels[number];
-export type Publication = { id: string; title: string; channel: Channel; date: string; published: boolean };
+export type Channel = (typeof channels)[number];
+export type Publication = {
+  id: string;
+  title: string;
+  channel: Channel;
+  date: string;
+  published: boolean;
+};
 export type Idea = { id: string; title: string; link: string; notes: string };
-export type HealthDay = { water?: number; meals?: string; sleep?: string; symptoms?: string; workout?: string; periodStart?: boolean };
-export const habitIcons = ['sprout', 'languages', 'book', 'walk', 'moon', 'heart', 'star'] as const;
-export type HabitIcon = typeof habitIcons[number];
-export const contentChannels = ['Polarsteps', 'Instagram', 'Видео', 'Телеграм'] as const;
-export type ContentChannel = typeof contentChannels[number];
-export type Trip = { id: string; title: string; createdOn: string; notes: Partial<Record<ContentChannel, string>> };
-export type Workout = { id: string; title: string; date: string; time: string; minutes: number };
+export type HealthDay = {
+  water?: number;
+  meals?: string;
+  sleep?: string;
+  symptoms?: string;
+  workout?: string;
+  periodStart?: boolean;
+};
+export const habitIcons = [
+  'sprout',
+  'languages',
+  'book',
+  'walk',
+  'moon',
+  'heart',
+  'star',
+] as const;
+export type HabitIcon = (typeof habitIcons)[number];
+export const contentChannels = [
+  'Polarsteps',
+  'Instagram',
+  'Видео',
+  'Телеграм',
+] as const;
+export type ContentChannel = (typeof contentChannels)[number];
+export type Trip = {
+  id: string;
+  title: string;
+  createdOn: string;
+  notes: Partial<Record<ContentChannel, string>>;
+};
+export type Workout = {
+  id: string;
+  title: string;
+  date: string;
+  time: string;
+  minutes: number;
+};
 export type WorkoutTimer = Omit<Workout, 'minutes'> & { startedAt: number };
-export const focusCategories = ['Личное', 'Нидерландский', 'Английский', 'Контент', 'Учёба', 'Блог'] as const;
-export type FocusCategory = typeof focusCategories[number];
+export const focusCategories = [
+  'Личное',
+  'Нидерландский',
+  'Английский',
+  'Контент',
+  'Учёба',
+  'Блог',
+] as const;
+export type FocusCategory = (typeof focusCategories)[number];
 export type Language = 'Нидерландский' | 'Английский';
 export type SeasonPlan = { goals: string[]; later: string };
 export type BingoCell = { title: string; done: boolean };
@@ -54,7 +132,13 @@ export type Diary = {
   morningDays?: string[];
   rewards: Reward[];
   focus: Record<string, number>;
-  focusLog?: { id: string; date: string; minutes: number; category: FocusCategory; taskId?: string }[];
+  focusLog?: {
+    id: string;
+    date: string;
+    minutes: number;
+    category: FocusCategory;
+    taskId?: string;
+  }[];
   timerTaskId?: string;
   trips?: Trip[];
   workouts?: Workout[];
@@ -71,9 +155,22 @@ export type Diary = {
   health?: Record<string, HealthDay>;
 };
 
-export const id = () => Date.now().toString(36) + Math.random().toString(36).slice(2);
-export const initial: Diary = { version: 1, tasks: [], habits: [], days: {}, rewards: [], focus: {}, timer: null };
-export function streak(dates: string[], today: string, restDays: string[] = []) {
+export const id = () =>
+  Date.now().toString(36) + Math.random().toString(36).slice(2);
+export const initial: Diary = {
+  version: 1,
+  tasks: [],
+  habits: [],
+  days: {},
+  rewards: [],
+  focus: {},
+  timer: null,
+};
+export function streak(
+  dates: string[],
+  today: string,
+  restDays: string[] = [],
+) {
   const logged = new Set(dates);
   const rests = new Set(restDays);
   let day = logged.has(today) || rests.has(today) ? today : shift(today, -1);
@@ -86,103 +183,269 @@ export function streak(dates: string[], today: string, restDays: string[] = []) 
 }
 
 export function balance(data: Diary) {
-  return data.tasks.filter(task => task.done).length
-    + 5 * Object.values(data.days).filter(day => day.closed).length
-    - data.rewards.reduce((sum, reward) => sum + (reward.redeemed ? reward.cost : 0), 0);
+  return (
+    data.tasks.filter((task) => task.done).length +
+    5 * Object.values(data.days).filter((day) => day.closed).length -
+    data.rewards.reduce(
+      (sum, reward) => sum + (reward.redeemed ? reward.cost : 0),
+      0,
+    )
+  );
 }
 
 const record = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 const string = (value: unknown): value is string => typeof value === 'string';
-const date = (value: unknown) => string(value) && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
-  !Number.isNaN(Date.parse(value + 'T12:00:00')) && shift(value, 0) === value;
+const date = (value: unknown) =>
+  string(value) &&
+  /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+  !Number.isNaN(Date.parse(`${value}T12:00:00`)) &&
+  shift(value, 0) === value;
 const count = (value: unknown): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
-const rating = (value: unknown) => value === undefined || (count(value) && value >= 1 && value <= 5);
+const rating = (value: unknown) =>
+  value === undefined || (count(value) && value >= 1 && value <= 5);
 
-function optionalList(value: unknown, item: (entry: Record<string, unknown>) => boolean) {
-  return value === undefined || (Array.isArray(value) && value.every(entry =>
-    record(entry) && string(entry.id) && item(entry)));
+function optionalList(
+  value: unknown,
+  item: (entry: Record<string, unknown>) => boolean,
+) {
+  return (
+    value === undefined ||
+    (Array.isArray(value) &&
+      value.every((entry) => record(entry) && string(entry.id) && item(entry)))
+  );
 }
 
 function healthDay(value: unknown) {
-  return record(value) &&
+  return (
+    record(value) &&
     (value.water === undefined || count(value.water)) &&
-    (value.periodStart === undefined || typeof value.periodStart === 'boolean') &&
-    ['meals', 'sleep', 'symptoms', 'workout'].every(key => value[key] === undefined || string(value[key]));
+    (value.periodStart === undefined ||
+      typeof value.periodStart === 'boolean') &&
+    ['meals', 'sleep', 'symptoms', 'workout'].every(
+      (key) => value[key] === undefined || string(value[key]),
+    )
+  );
 }
 
 function monthRecords(value: unknown, test: (entry: unknown) => boolean) {
-  return value === undefined || (record(value) && Object.entries(value).every(([key, entry]) =>
-    date(key + '-01') && test(entry)));
+  return (
+    value === undefined ||
+    (record(value) &&
+      Object.entries(value).every(
+        ([key, entry]) => date(`${key}-01`) && test(entry),
+      ))
+  );
 }
 
 export function decode(raw: string): Diary {
   const value: unknown = JSON.parse(raw);
-  if (!record(value) || value.version !== 1 ||
-    !Array.isArray(value.tasks) || !value.tasks.every(task => record(task) && string(task.id) &&
-      string(task.title) && string(task.time) && date(task.date) && typeof task.done === 'boolean' &&
-      (task.inPlan === undefined || typeof task.inPlan === 'boolean') &&
-      (task.createdOn === undefined || date(task.createdOn)) && (task.completedOn === undefined || date(task.completedOn)) &&
-      (task.transferredTo === undefined || string(task.transferredTo)) &&
-      (task.schedule === undefined || (record(task.schedule) && date(task.schedule.date) &&
-        (task.schedule.kind === 'date' || task.schedule.kind === 'deadline'))) &&
-      (task.source === undefined || (record(task.source) && string(task.source.externalId) &&
-        (task.source.kind === 'gmail' || task.source.kind === 'google-calendar' || task.source.kind === 'content')))) ||
-    !Array.isArray(value.habits) || !value.habits.every(habit => record(habit) && string(habit.id) &&
-      string(habit.title) && Array.isArray(habit.dates) && habit.dates.every(date) && (habit.anchor === undefined || string(habit.anchor)) &&
-      (habit.icon === undefined || habitIcons.some(icon => icon === habit.icon)) &&
-      (habit.createdOn === undefined || date(habit.createdOn)) && (habit.archivedOn === undefined || date(habit.archivedOn))) ||
-    !Array.isArray(value.rewards) || !value.rewards.every(reward => record(reward) && string(reward.id) &&
-      string(reward.title) && count(reward.cost) && reward.cost > 0 && typeof reward.redeemed === 'boolean') ||
-    !record(value.days) || !Object.entries(value.days).every(([key, day]) => date(key) && record(day) &&
-      rating(day.energy) && rating(day.mood) && (day.mainTaskId === undefined || string(day.mainTaskId)) && (day.priority === undefined || string(day.priority)) &&
-      (day.reflection === undefined || string(day.reflection)) &&
-      (day.word === undefined || string(day.word)) &&
-      (day.wins === undefined || (Array.isArray(day.wins) && day.wins.length <= 3 && day.wins.every(string))) &&
-      (day.closed === undefined || typeof day.closed === 'boolean')) ||
-    !monthRecords(value.seasonPlans, entry => record(entry) && Array.isArray(entry.goals) &&
-      entry.goals.length <= 3 && entry.goals.every(string) && string(entry.later)) ||
-    !monthRecords(value.monthlyBingo, entry => Array.isArray(entry) && entry.length === 16 &&
-      entry.every(cell => record(cell) && string(cell.title) && typeof cell.done === 'boolean')) ||
-    (value.morningDays !== undefined && (!Array.isArray(value.morningDays) || !value.morningDays.every(date))) ||
-    (value.restDays !== undefined && (!Array.isArray(value.restDays) || !value.restDays.every(date))) ||
-    (value.weekGoals !== undefined && (!record(value.weekGoals) ||
-      !Object.entries(value.weekGoals).every(([key, goal]) => date(key) && startOfWeek(key) === key && string(goal)))) ||
+  if (
+    !record(value) ||
+    value.version !== 1 ||
+    !Array.isArray(value.tasks) ||
+    !value.tasks.every(
+      (task) =>
+        record(task) &&
+        string(task.id) &&
+        string(task.title) &&
+        string(task.time) &&
+        date(task.date) &&
+        typeof task.done === 'boolean' &&
+        (task.inPlan === undefined || typeof task.inPlan === 'boolean') &&
+        (task.createdOn === undefined || date(task.createdOn)) &&
+        (task.completedOn === undefined || date(task.completedOn)) &&
+        (task.transferredTo === undefined || string(task.transferredTo)) &&
+        (task.schedule === undefined ||
+          (record(task.schedule) &&
+            date(task.schedule.date) &&
+            (task.schedule.kind === 'date' ||
+              task.schedule.kind === 'deadline'))) &&
+        (task.source === undefined ||
+          (record(task.source) &&
+            string(task.source.externalId) &&
+            (task.source.kind === 'gmail' ||
+              task.source.kind === 'google-calendar' ||
+              task.source.kind === 'content'))),
+    ) ||
+    !Array.isArray(value.habits) ||
+    !value.habits.every(
+      (habit) =>
+        record(habit) &&
+        string(habit.id) &&
+        string(habit.title) &&
+        Array.isArray(habit.dates) &&
+        habit.dates.every(date) &&
+        (habit.anchor === undefined || string(habit.anchor)) &&
+        (habit.icon === undefined ||
+          habitIcons.some((icon) => icon === habit.icon)) &&
+        (habit.createdOn === undefined || date(habit.createdOn)) &&
+        (habit.archivedOn === undefined || date(habit.archivedOn)),
+    ) ||
+    !Array.isArray(value.rewards) ||
+    !value.rewards.every(
+      (reward) =>
+        record(reward) &&
+        string(reward.id) &&
+        string(reward.title) &&
+        count(reward.cost) &&
+        reward.cost > 0 &&
+        typeof reward.redeemed === 'boolean',
+    ) ||
+    !record(value.days) ||
+    !Object.entries(value.days).every(
+      ([key, day]) =>
+        date(key) &&
+        record(day) &&
+        rating(day.energy) &&
+        rating(day.mood) &&
+        (day.mainTaskId === undefined || string(day.mainTaskId)) &&
+        (day.priority === undefined || string(day.priority)) &&
+        (day.reflection === undefined || string(day.reflection)) &&
+        (day.word === undefined || string(day.word)) &&
+        (day.wins === undefined ||
+          (Array.isArray(day.wins) &&
+            day.wins.length <= 3 &&
+            day.wins.every(string))) &&
+        (day.closed === undefined || typeof day.closed === 'boolean'),
+    ) ||
+    !monthRecords(
+      value.seasonPlans,
+      (entry) =>
+        record(entry) &&
+        Array.isArray(entry.goals) &&
+        entry.goals.length <= 3 &&
+        entry.goals.every(string) &&
+        string(entry.later),
+    ) ||
+    !monthRecords(
+      value.monthlyBingo,
+      (entry) =>
+        Array.isArray(entry) &&
+        entry.length === 16 &&
+        entry.every(
+          (cell) =>
+            record(cell) &&
+            string(cell.title) &&
+            typeof cell.done === 'boolean',
+        ),
+    ) ||
+    (value.morningDays !== undefined &&
+      (!Array.isArray(value.morningDays) || !value.morningDays.every(date))) ||
+    (value.restDays !== undefined &&
+      (!Array.isArray(value.restDays) || !value.restDays.every(date))) ||
+    (value.weekGoals !== undefined &&
+      (!record(value.weekGoals) ||
+        !Object.entries(value.weekGoals).every(
+          ([key, goal]) =>
+            date(key) && startOfWeek(key) === key && string(goal),
+        ))) ||
     (value.timerTaskId !== undefined && !string(value.timerTaskId)) ||
-    !optionalList(value.trips, trip => string(trip.title) && date(trip.createdOn) && record(trip.notes) && Object.values(trip.notes).every(string)) ||
-    !optionalList(value.workouts, item => string(item.title) && date(item.date) && clockTime(item.time) && count(item.minutes) && item.minutes > 0) ||
-    (value.workoutTimer !== undefined && (!record(value.workoutTimer) || !string(value.workoutTimer.id) || !string(value.workoutTimer.title) || !date(value.workoutTimer.date) || !clockTime(value.workoutTimer.time) || !count(value.workoutTimer.startedAt))) ||
-    !optionalList(value.focusLog, item => date(item.date) && count(item.minutes) && item.minutes > 0 && focusCategories.some(category => category === item.category) && (item.taskId === undefined || string(item.taskId))) ||
-    (value.languages !== undefined && (!record(value.languages) || !Object.entries(value.languages).every(([key, item]) =>
-      (key === 'Нидерландский' || key === 'Английский') && record(item) && string(item.text) && Array.isArray(item.words) && optionalList(item.words, word => string(word.french) && string(word.translation) && string(word.emoji))))) ||
-    !record(value.focus) || !Object.entries(value.focus).every(([key, minutes]) => date(key) && count(minutes)) ||
+    !optionalList(
+      value.trips,
+      (trip) =>
+        string(trip.title) &&
+        date(trip.createdOn) &&
+        record(trip.notes) &&
+        Object.values(trip.notes).every(string),
+    ) ||
+    !optionalList(
+      value.workouts,
+      (item) =>
+        string(item.title) &&
+        date(item.date) &&
+        clockTime(item.time) &&
+        count(item.minutes) &&
+        item.minutes > 0,
+    ) ||
+    (value.workoutTimer !== undefined &&
+      (!record(value.workoutTimer) ||
+        !string(value.workoutTimer.id) ||
+        !string(value.workoutTimer.title) ||
+        !date(value.workoutTimer.date) ||
+        !clockTime(value.workoutTimer.time) ||
+        !count(value.workoutTimer.startedAt))) ||
+    !optionalList(
+      value.focusLog,
+      (item) =>
+        date(item.date) &&
+        count(item.minutes) &&
+        item.minutes > 0 &&
+        focusCategories.some((category) => category === item.category) &&
+        (item.taskId === undefined || string(item.taskId)),
+    ) ||
+    (value.languages !== undefined &&
+      (!record(value.languages) ||
+        !Object.entries(value.languages).every(
+          ([key, item]) =>
+            (key === 'Нидерландский' || key === 'Английский') &&
+            record(item) &&
+            string(item.text) &&
+            Array.isArray(item.words) &&
+            optionalList(
+              item.words,
+              (word) =>
+                string(word.french) &&
+                string(word.translation) &&
+                string(word.emoji),
+            ),
+        ))) ||
+    !record(value.focus) ||
+    !Object.entries(value.focus).every(
+      ([key, minutes]) => date(key) && count(minutes),
+    ) ||
     (value.timer !== null && !count(value.timer)) ||
-    (value.timerRemaining !== undefined && (!count(value.timerRemaining) || value.timerRemaining > 1500000)) ||
-    (value.focusCategory !== undefined && !focusCategories.some(category => category === value.focusCategory)) ||
-    (value.timerMinutes !== undefined && value.timerMinutes !== 20 && value.timerMinutes !== 25) ||
+    (value.timerRemaining !== undefined &&
+      (!count(value.timerRemaining) || value.timerRemaining > 1500000)) ||
+    (value.focusCategory !== undefined &&
+      !focusCategories.some((category) => category === value.focusCategory)) ||
+    (value.timerMinutes !== undefined &&
+      value.timerMinutes !== 20 &&
+      value.timerMinutes !== 25) ||
     (value.languageText !== undefined && !string(value.languageText)) ||
-    !optionalList(value.words, word => string(word.french) && string(word.translation) && string(word.emoji)) ||
-    !optionalList(value.publications, item => string(item.title) && date(item.date) &&
-      channels.some(channel => channel === item.channel) && typeof item.published === 'boolean') ||
-    !optionalList(value.ideas, item => string(item.title) && string(item.link) && string(item.notes)) ||
-    (value.health !== undefined && (!record(value.health) ||
-      !Object.entries(value.health).every(([key, entry]) => date(key) && healthDay(entry))))) {
+    !optionalList(
+      value.words,
+      (word) =>
+        string(word.french) && string(word.translation) && string(word.emoji),
+    ) ||
+    !optionalList(
+      value.publications,
+      (item) =>
+        string(item.title) &&
+        date(item.date) &&
+        channels.some((channel) => channel === item.channel) &&
+        typeof item.published === 'boolean',
+    ) ||
+    !optionalList(
+      value.ideas,
+      (item) => string(item.title) && string(item.link) && string(item.notes),
+    ) ||
+    (value.health !== undefined &&
+      (!record(value.health) ||
+        !Object.entries(value.health).every(
+          ([key, entry]) => date(key) && healthDay(entry),
+        )))
+  ) {
     throw new Error('Не удалось прочитать резервную копию дневника.');
   }
   return value as Diary;
 }
 
 export function startOfWeek(date: string) {
-  const weekday = new Date(date + 'T12:00:00').getDay();
+  const weekday = new Date(`${date}T12:00:00`).getDay();
   return shift(date, -((weekday + 6) % 7));
 }
 
-export function toggleHabitDate(diary: Diary, habitId: string, date: string): Diary {
-  const habits = diary.habits.map(habit => {
+export function toggleHabitDate(
+  diary: Diary,
+  habitId: string,
+  date: string,
+): Diary {
+  const habits = diary.habits.map((habit) => {
     if (habit.id !== habitId) return habit;
     const dates = habit.dates.includes(date)
-      ? habit.dates.filter(marked => marked !== date)
+      ? habit.dates.filter((marked) => marked !== date)
       : [...habit.dates, date];
     return { ...habit, dates };
   });
@@ -193,19 +456,23 @@ const pointPlural = new Intl.PluralRules('ru');
 
 export function formatPoints(points: number) {
   const category = pointPlural.select(points);
-  const unit = category === 'one' ? 'балл' : category === 'few' ? 'балла' : 'баллов';
-  return points + ' ' + unit;
+  const unit =
+    category === 'one' ? 'балл' : category === 'few' ? 'балла' : 'баллов';
+  return `${points} ${unit}`;
 }
 
 export function saveItem<T extends { id: string }>(items: T[], item: T) {
-  return items.some(existing => existing.id === item.id)
-    ? items.map(existing => existing.id === item.id ? item : existing)
+  return items.some((existing) => existing.id === item.id)
+    ? items.map((existing) => (existing.id === item.id ? item : existing))
     : [...items, item];
 }
 
-export function wordOfDay(words: readonly Word[], day: string): Word | undefined {
+export function wordOfDay(
+  words: readonly Word[],
+  day: string,
+): Word | undefined {
   if (!words.length) return;
-  const dayNumber = Math.floor(Date.parse(day + 'T00:00:00Z') / 86400000);
+  const dayNumber = Math.floor(Date.parse(`${day}T00:00:00Z`) / 86400000);
   return words[((dayNumber % words.length) + words.length) % words.length];
 }
 
@@ -214,12 +481,26 @@ export function clockTime(value: unknown): value is string {
 }
 
 export function habitsOn(data: Diary, day: string) {
-  return data.habits.filter(h => (!h.createdOn || h.createdOn <= day) && (!h.archivedOn || h.archivedOn > day));
+  return data.habits.filter(
+    (h) =>
+      (!h.createdOn || h.createdOn <= day) &&
+      (!h.archivedOn || h.archivedOn > day),
+  );
 }
 
-export function logFocus(data: Diary, entry: NonNullable<Diary['focusLog']>[number]): Diary {
-  if (data.focusLog?.some(item => item.id === entry.id)) return data;
-  return { ...data, focusLog: [...(data.focusLog ?? []), entry], focus: { ...data.focus, [entry.date]: (data.focus[entry.date] ?? 0) + entry.minutes } };
+export function logFocus(
+  data: Diary,
+  entry: NonNullable<Diary['focusLog']>[number],
+): Diary {
+  if (data.focusLog?.some((item) => item.id === entry.id)) return data;
+  return {
+    ...data,
+    focusLog: [...(data.focusLog ?? []), entry],
+    focus: {
+      ...data.focus,
+      [entry.date]: (data.focus[entry.date] ?? 0) + entry.minutes,
+    },
+  };
 }
 
 export function isDiaryDate(value: string) {
@@ -228,7 +509,8 @@ export function isDiaryDate(value: string) {
 
 export function seasonStart(date: string) {
   const month = Number(date.slice(5, 7));
-  if (month <= 2) return (Number(date.slice(0, 4)) - 1) + '-12';
-  const start = month <= 5 ? '03' : month <= 8 ? '06' : month <= 11 ? '09' : '12';
-  return date.slice(0, 4) + '-' + start;
+  if (month <= 2) return `${Number(date.slice(0, 4)) - 1}-12`;
+  const start =
+    month <= 5 ? '03' : month <= 8 ? '06' : month <= 11 ? '09' : '12';
+  return `${date.slice(0, 4)}-${start}`;
 }

@@ -14,7 +14,9 @@ const paths = {
 
 export type Destination = keyof typeof paths;
 const destinations = Object.keys(paths) as Destination[];
-const byPath = new Map<string, Destination>(destinations.map(destination => [paths[destination], destination]));
+const byPath = new Map<string, Destination>(
+  destinations.map((destination) => [paths[destination], destination]),
+);
 
 export function routeFromHash(hash: string): Destination {
   const path = hash.replace(/^#/, '').replace(/\/+$/, '') || '/';
@@ -22,5 +24,5 @@ export function routeFromHash(hash: string): Destination {
 }
 
 export function routeHash(destination: Destination) {
-  return '#' + paths[destination];
+  return `#${paths[destination]}`;
 }

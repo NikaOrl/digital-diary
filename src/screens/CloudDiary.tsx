@@ -1,28 +1,43 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useEffect, useState } from "react";
-import { ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { decode, type Diary } from "../../diary";
-import { clearCloudSession, restoreCloudSession, sendCode, signInWithPassword, verifyCode, type CloudSession } from "../data/supabase";
-import { useCloudDiary } from "../data/useCloudDiary";
-import { localDiaryKey, useLocalDiary } from "../data/useLocalDiary";
-import { Button, Card } from "../ui/components";
-import { styles } from "../ui/styles";
-import { DiaryScreen } from "./DiaryScreen";
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useEffect, useState } from 'react';
+import {
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  useWindowDimensions,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { decode, type Diary } from '../../diary';
+import {
+  clearCloudSession,
+  type CloudSession,
+  restoreCloudSession,
+  sendCode,
+  signInWithPassword,
+  verifyCode,
+} from '../data/supabase';
+import { useCloudDiary } from '../data/useCloudDiary';
+import { localDiaryKey, useLocalDiary } from '../data/useLocalDiary';
+import { Button, Card } from '../ui/components';
+import { styles } from '../ui/styles';
+import { DiaryScreen } from './DiaryScreen';
 
 function Login({ onLogin }: { onLogin: (session: CloudSession) => void }) {
   const wide = useWindowDimensions().width >= 920;
   const [passwordMode, setPasswordMode] = useState(true);
-  const [password, setPassword] = useState("");
-  const [email, setEmail] = useState("");
-  const [sentTo, setSentTo] = useState("");
-  const [code, setCode] = useState("");
+  const [password, setPassword] = useState('');
+  const [email, setEmail] = useState('');
+  const [sentTo, setSentTo] = useState('');
+  const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState('');
 
   async function submit() {
     setBusy(true);
-    setError("");
+    setError('');
     try {
       if (passwordMode) {
         onLogin(await signInWithPassword(email.trim(), password));
@@ -36,82 +51,125 @@ function Login({ onLogin }: { onLogin: (session: CloudSession) => void }) {
     } catch (failure) {
       setError(
         passwordMode
-          ? "Не удалось войти. Проверь почту и пароль пользователя дневника."
+          ? 'Не удалось войти. Проверь почту и пароль пользователя дневника.'
           : sentTo
-          ? "Не удалось войти. Проверь код или запроси новый."
-          : failure instanceof Error && failure.name !== "TypeError" && failure.name !== "AbortError"
-            ? failure.message
-            : "Не удалось связаться с Supabase. Проверь подключение и попробуй снова.",
+            ? 'Не удалось войти. Проверь код или запроси новый.'
+            : failure instanceof Error &&
+                failure.name !== 'TypeError' &&
+                failure.name !== 'AbortError'
+              ? failure.message
+              : 'Не удалось связаться с Supabase. Проверь подключение и попробуй снова.',
       );
     } finally {
       setBusy(false);
     }
   }
 
-  const valid = sentTo ? /^\d{6,10}$/.test(code.trim()) : /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) && (!passwordMode || !!password);
+  const valid = sentTo
+    ? /^\d{6,10}$/.test(code.trim())
+    : /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) &&
+      (!passwordMode || !!password);
   function chooseMode(next: boolean) {
     if (next === passwordMode) return;
     setPasswordMode(next);
-    setPassword(''); setSentTo(''); setCode(''); setError('');
+    setPassword('');
+    setSentTo('');
+    setCode('');
+    setError('');
   }
   return (
-    <Card title="Вход в дневник" journal style={auth.paper} accessory={<Text style={styles.calendarBadge}>☁ ОБЛАЧНЫЙ АККАУНТ</Text>}>
-      <Text style={styles.smallLabel}>Войди, чтобы синхронизировать записи между устройствами.</Text>
+    <Card
+      title="Вход в дневник"
+      journal
+      style={auth.paper}
+      accessory={<Text style={styles.calendarBadge}>☁ ОБЛАЧНЫЙ АККАУНТ</Text>}
+    >
+      <Text style={styles.smallLabel}>
+        Войди, чтобы синхронизировать записи между устройствами.
+      </Text>
       <View style={styles.row}>
-        <Button label="По паролю" active={passwordMode} disabled={busy} style={styles.compactButton} onPress={() => chooseMode(true)} />
-        <Button label="По коду из письма" active={!passwordMode} disabled={busy} style={styles.compactButton} onPress={() => chooseMode(false)} />
+        <Button
+          label="По паролю"
+          active={passwordMode}
+          disabled={busy}
+          style={styles.compactButton}
+          onPress={() => chooseMode(true)}
+        />
+        <Button
+          label="По коду из письма"
+          active={!passwordMode}
+          disabled={busy}
+          style={styles.compactButton}
+          onPress={() => chooseMode(false)}
+        />
       </View>
       <View style={wide ? auth.fieldsWide : styles.group}>
-      {sentTo ? (
-        <>
-          <Text style={styles.muted}>Код отправлен на {sentTo}.</Text>
+        {sentTo ? (
+          <>
+            <Text style={styles.muted}>Код отправлен на {sentTo}.</Text>
+            <TextInput
+              accessibilityLabel="Код из письма"
+              style={[styles.input, wide && auth.inputWide]}
+              placeholder="Код из письма"
+              autoComplete="one-time-code"
+              keyboardType="number-pad"
+              value={code}
+              onChangeText={setCode}
+              editable={!busy}
+            />
+          </>
+        ) : (
           <TextInput
-            accessibilityLabel="Код из письма"
+            accessibilityLabel="Почта"
+            placeholder="Электронная почта"
             style={[styles.input, wide && auth.inputWide]}
-            placeholder="Код из письма"
-            autoComplete="one-time-code"
-            keyboardType="number-pad"
-            value={code}
-            onChangeText={setCode}
+            autoComplete="email"
+            keyboardType="email-address"
+            autoCapitalize="none"
+            value={email}
+            onChangeText={setEmail}
             editable={!busy}
           />
-        </>
-      ) : (
-        <TextInput
-          accessibilityLabel="Почта"
-          placeholder="Электронная почта"
-          style={[styles.input, wide && auth.inputWide]}
-          autoComplete="email"
-          keyboardType="email-address"
-          autoCapitalize="none"
-          value={email}
-          onChangeText={setEmail}
-          editable={!busy}
+        )}
+        {passwordMode && (
+          <TextInput
+            accessibilityLabel="Пароль"
+            placeholder="Пароль"
+            style={[styles.input, wide && auth.inputWide]}
+            autoComplete="current-password"
+            secureTextEntry
+            value={password}
+            onChangeText={setPassword}
+            editable={!busy}
+          />
+        )}
+        <Button
+          active
+          label={
+            busy
+              ? 'Подожди…'
+              : passwordMode || sentTo
+                ? 'Войти'
+                : 'Получить код'
+          }
+          onPress={submit}
+          disabled={busy || !valid}
+          style={wide ? auth.submitWide : auth.submitMobile}
         />
-      )}
-      {passwordMode && (
-        <TextInput
-          accessibilityLabel="Пароль"
-          placeholder="Пароль"
-          style={[styles.input, wide && auth.inputWide]}
-          autoComplete="current-password"
-          secureTextEntry
-          value={password}
-          onChangeText={setPassword}
-          editable={!busy}
-        />
-      )}
-      <Button active label={busy ? 'Подожди…' : passwordMode || sentTo ? 'Войти' : 'Получить код'} onPress={submit} disabled={busy || !valid} style={wide ? auth.submitWide : auth.submitMobile} />
       </View>
-      {!!error && <Text accessibilityRole="alert" style={[styles.error, auth.notice]}>{error}</Text>}
+      {!!error && (
+        <Text accessibilityRole="alert" style={[styles.error, auth.notice]}>
+          {error}
+        </Text>
+      )}
       {sentTo && (
         <Button
           label="Запросить новый код"
           disabled={busy}
           onPress={() => {
-            setSentTo("");
-            setCode("");
-            setError("");
+            setSentTo('');
+            setCode('');
+            setError('');
           }}
         />
       )}
@@ -128,7 +186,7 @@ function AccountDiary({
 }) {
   const sync = useCloudDiary(session);
   const [localCopy, setLocalCopy] = useState<Diary>();
-  const [importError, setImportError] = useState("");
+  const [importError, setImportError] = useState('');
   const [signingOut, setSigningOut] = useState(false);
 
   useEffect(() => {
@@ -139,7 +197,7 @@ function AccountDiary({
       })
       .catch(() => {
         if (active)
-          setImportError("Не удалось открыть дневник с этого устройства.");
+          setImportError('Не удалось открыть дневник с этого устройства.');
       });
     return () => {
       active = false;
@@ -186,7 +244,13 @@ function AccountDiary({
       </SafeAreaView>
     );
 
-  const syncLabel = sync.pending ? 'Ожидает синхронизации' : sync.error ? 'Нет связи' : sync.ready ? 'Синхронизировано' : 'Подключение…';
+  const syncLabel = sync.pending
+    ? 'Ожидает синхронизации'
+    : sync.error
+      ? 'Нет связи'
+      : sync.ready
+        ? 'Синхронизировано'
+        : 'Подключение…';
   return (
     <DiaryScreen
       {...sync}
@@ -195,9 +259,25 @@ function AccountDiary({
       status={syncLabel}
       account={
         <>
-          <Card title="Облачный аккаунт" journal style={auth.paper} accessory={<Button label="Выйти" style={styles.compactButton} onPress={logout} disabled={signingOut} />}>
+          <Card
+            title="Облачный аккаунт"
+            journal
+            style={auth.paper}
+            accessory={
+              <Button
+                label="Выйти"
+                style={styles.compactButton}
+                onPress={logout}
+                disabled={signingOut}
+              />
+            }
+          >
             <Text style={styles.muted}>{session.email}</Text>
-            <View style={styles.row}><Text accessibilityLiveRegion="polite" style={styles.syncBadge}>☁ {syncLabel}</Text></View>
+            <View style={styles.row}>
+              <Text accessibilityLiveRegion="polite" style={styles.syncBadge}>
+                ☁ {syncLabel}
+              </Text>
+            </View>
           </Card>
           {sync.emptyCloud && localCopy && (
             <Card title="Перенос локального дневника">
@@ -232,7 +312,12 @@ function LocalWithLogin({
 
 const auth = StyleSheet.create({
   paper: { borderColor: '#D7E0CC' },
-  fieldsWide: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
+  fieldsWide: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flexWrap: 'wrap',
+  },
   inputWide: { flex: 1, minWidth: 155 },
   submitWide: { minWidth: 108 },
   submitMobile: { alignSelf: 'stretch' },
@@ -241,48 +326,70 @@ const auth = StyleSheet.create({
 
 export function CloudDiary() {
   const [session, setSession] = useState<CloudSession | null>(null);
-  const [status, setStatus] = useState<'restoring' | 'ready' | 'error'>('restoring');
+  const [status, setStatus] = useState<'restoring' | 'ready' | 'error'>(
+    'restoring',
+  );
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let active = true;
-    restoreCloudSession().then(restored => {
-      if (!active) return;
-      setSession(restored);
-      setStatus('ready');
-    }).catch(() => {
-      if (active) setStatus('error');
-    });
-    return () => { active = false; };
+    restoreCloudSession()
+      .then((restored) => {
+        if (!active) return;
+        setSession(restored);
+        setStatus('ready');
+      })
+      .catch(() => {
+        if (active) setStatus('error');
+      });
+    return () => {
+      active = false;
+    };
   }, [attempt]);
 
   if (status !== 'ready') {
-    return <SafeAreaView style={styles.shell}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <Card title="Тихий день">
-          <Text accessibilityLiveRegion="polite" style={styles.muted}>
-            {status === 'restoring' ? 'Открываю облачный дневник…' : 'Не удалось восстановить вход. Проверь подключение.'}
-          </Text>
-          {status === 'error' && <View style={styles.row}>
-            <Button label="Повторить" active onPress={() => {
-              setStatus('restoring');
-              setAttempt(value => value + 1);
-            }} />
-            <Button label="Войти заново" onPress={() => {
-              clearCloudSession();
-              setStatus('ready');
-            }} />
-          </View>}
-        </Card>
-      </ScrollView>
-    </SafeAreaView>;
+    return (
+      <SafeAreaView style={styles.shell}>
+        <ScrollView contentContainerStyle={styles.content}>
+          <Card title="Тихий день">
+            <Text accessibilityLiveRegion="polite" style={styles.muted}>
+              {status === 'restoring'
+                ? 'Открываю облачный дневник…'
+                : 'Не удалось восстановить вход. Проверь подключение.'}
+            </Text>
+            {status === 'error' && (
+              <View style={styles.row}>
+                <Button
+                  label="Повторить"
+                  active
+                  onPress={() => {
+                    setStatus('restoring');
+                    setAttempt((value) => value + 1);
+                  }}
+                />
+                <Button
+                  label="Войти заново"
+                  onPress={() => {
+                    clearCloudSession();
+                    setStatus('ready');
+                  }}
+                />
+              </View>
+            )}
+          </Card>
+        </ScrollView>
+      </SafeAreaView>
+    );
   }
 
   return session ? (
-    <AccountDiary session={session} onLogout={() => {
-      clearCloudSession();
-      setSession(null);
-    }} />
+    <AccountDiary
+      session={session}
+      onLogout={() => {
+        clearCloudSession();
+        setSession(null);
+      }}
+    />
   ) : (
     <LocalWithLogin onLogin={setSession} />
   );

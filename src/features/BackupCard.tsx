@@ -1,16 +1,24 @@
 import { useRef, useState } from 'react';
 import { Platform, Text, TextInput, View } from 'react-native';
+
 import { decode, type Diary } from '../../diary';
 import { Button, Card } from '../ui/components';
 import { styles } from '../ui/styles';
 
-export function BackupCard({ data, replace }: { data: Diary; replace: (diary: Diary) => void }) {
+export function BackupCard({
+  data,
+  replace,
+}: {
+  data: Diary;
+  replace: (diary: Diary) => void;
+}) {
   const [error, setError] = useState('');
   const [json, setJson] = useState('');
   const [show, setShow] = useState(false);
   const [restore, setRestore] = useState<Diary>();
   const importAttempt = useRef(0);
-  const filesAvailable = Platform.OS === 'web' && typeof document !== 'undefined';
+  const filesAvailable =
+    Platform.OS === 'web' && typeof document !== 'undefined';
 
   function edit(value: string) {
     importAttempt.current++;
@@ -30,7 +38,9 @@ export function BackupCard({ data, replace }: { data: Diary; replace: (diary: Di
   }
 
   function download() {
-    const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+    const url = URL.createObjectURL(
+      new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }),
+    );
     const link = document.createElement('a');
     link.href = url;
     link.download = 'digital-diary.json';
@@ -57,34 +67,65 @@ export function BackupCard({ data, replace }: { data: Diary; replace: (diary: Di
         setShow(true);
         check(raw);
       } catch {
-        if (attempt === importAttempt.current) setError('Не удалось открыть файл.');
+        if (attempt === importAttempt.current)
+          setError('Не удалось открыть файл.');
       }
     };
     input.click();
   }
 
-  return <Card title="Резервная копия">
-    <Text style={styles.muted}>Сохрани записи или восстанови их из JSON.</Text>
-    <View style={styles.row}>
-      {filesAvailable && <>
-        <Button label="Экспорт" onPress={download} />
-        <Button label="Импорт" onPress={pickFile} />
-      </>}
-      <Button label={show ? 'Скрыть JSON' : 'Показать JSON'} onPress={() => {
-        if (!show) edit(JSON.stringify(data, null, 2));
-        setShow(!show);
-      }} />
-    </View>
-    {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
-    {show && <>
-      <TextInput multiline style={[styles.input, styles.multiline]} accessibilityLabel="JSON дневника"
-        value={json} onChangeText={edit} />
-      <Button label="Проверить копию" disabled={!json.trim()} onPress={() => check(json)} />
-      {restore && <Button label="Заменить записи этой копией" active onPress={() => {
-        replace(restore);
-        edit('');
-        setShow(false);
-      }} />}
-    </>}
-  </Card>;
+  return (
+    <Card title="Резервная копия">
+      <Text style={styles.muted}>
+        Сохрани записи или восстанови их из JSON.
+      </Text>
+      <View style={styles.row}>
+        {filesAvailable && (
+          <>
+            <Button label="Экспорт" onPress={download} />
+            <Button label="Импорт" onPress={pickFile} />
+          </>
+        )}
+        <Button
+          label={show ? 'Скрыть JSON' : 'Показать JSON'}
+          onPress={() => {
+            if (!show) edit(JSON.stringify(data, null, 2));
+            setShow(!show);
+          }}
+        />
+      </View>
+      {!!error && (
+        <Text accessibilityRole="alert" style={styles.error}>
+          {error}
+        </Text>
+      )}
+      {show && (
+        <>
+          <TextInput
+            multiline
+            style={[styles.input, styles.multiline]}
+            accessibilityLabel="JSON дневника"
+            value={json}
+            onChangeText={edit}
+          />
+          <Button
+            label="Проверить копию"
+            disabled={!json.trim()}
+            onPress={() => check(json)}
+          />
+          {restore && (
+            <Button
+              label="Заменить записи этой копией"
+              active
+              onPress={() => {
+                replace(restore);
+                edit('');
+                setShow(false);
+              }}
+            />
+          )}
+        </>
+      )}
+    </Card>
+  );
 }

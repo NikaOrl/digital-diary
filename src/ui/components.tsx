@@ -1,8 +1,22 @@
 import type { ReactNode } from 'react';
-import { Pressable, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import {
+  Pressable,
+  type StyleProp,
+  Text,
+  View,
+  type ViewStyle,
+} from 'react-native';
+
 import { styles } from './styles';
 
-export function Button({ label, accessibilityLabel, onPress, active = false, disabled = false, style }: {
+export function Button({
+  label,
+  accessibilityLabel,
+  onPress,
+  active = false,
+  disabled = false,
+  style,
+}: {
   label: string;
   accessibilityLabel?: string;
   onPress: () => void;
@@ -10,21 +24,51 @@ export function Button({ label, accessibilityLabel, onPress, active = false, dis
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
-  return <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel}
-    disabled={disabled} onPress={onPress}
-    style={[styles.button, style, active && styles.active, disabled && styles.disabled]}>
-    <Text style={[styles.buttonLabel, active && styles.activeLabel]}>{label}</Text>
-  </Pressable>;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      disabled={disabled}
+      onPress={onPress}
+      style={[
+        styles.button,
+        style,
+        active && styles.active,
+        disabled && styles.disabled,
+      ]}
+    >
+      <Text style={[styles.buttonLabel, active && styles.activeLabel]}>
+        {label}
+      </Text>
+    </Pressable>
+  );
 }
 
-export function Card({ title, children, journal, accessory, style }: {
-  title: string; children: ReactNode; journal?: boolean; accessory?: ReactNode; style?: StyleProp<ViewStyle>;
+export function Card({
+  title,
+  children,
+  journal,
+  accessory,
+  style,
+}: {
+  title: string;
+  children: ReactNode;
+  journal?: boolean;
+  accessory?: ReactNode;
+  style?: StyleProp<ViewStyle>;
 }) {
-  return <View style={[styles.card, journal && styles.journalCard, style]}>
-    <View style={styles.cardHeader}>
-      <Text accessibilityRole="header" style={journal ? styles.journalHeading : styles.heading}>{title}</Text>
-      {accessory}
+  return (
+    <View style={[styles.card, journal && styles.journalCard, style]}>
+      <View style={styles.cardHeader}>
+        <Text
+          accessibilityRole="header"
+          style={journal ? styles.journalHeading : styles.heading}
+        >
+          {title}
+        </Text>
+        {accessory}
+      </View>
+      {children}
     </View>
-    {children}
-  </View>;
+  );
 }

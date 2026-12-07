@@ -7,7 +7,16 @@
     "start": "expo start",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
-    "build:web": "expo export --platform web"
+    "build:web": "expo export --platform web",
+    "lint": "eslint . --max-warnings 0",
+    "lint:errors": "eslint . --quiet",
+    "lint:fix": "npm run lint -- --fix",
+    "prettier": "prettier --write . --ignore-unknown",
+    "prettier:warnings": "prettier --check . --ignore-unknown",
+    "check": "npm run typecheck && npm run lint && npm run prettier:warnings",
+    "lint:staged": "lint-staged",
+    "knip": "knip",
+    "prepare": "husky"
   },
   "dependencies": {
     "@react-native-async-storage/async-storage": "2.2.0",
@@ -19,7 +28,18 @@
     "react-native-web": "~0.21.0"
   },
   "devDependencies": {
+    "@eslint-react/eslint-plugin": "^5.30.8",
+    "@eslint/js": "^10.0.1",
     "@types/react": "~19.1.0",
-    "typescript": "~5.9.2"
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.1.9",
+    "eslint-plugin-simple-import-sort": "^14.0.0",
+    "globals": "^17.15.0",
+    "husky": "^9.1.7",
+    "knip": "^6.53.0",
+    "lint-staged": "^16.4.0",
+    "prettier": "^3.10.2",
+    "typescript": "~5.9.2",
+    "typescript-eslint": "^8.74.0"
   }
 }
