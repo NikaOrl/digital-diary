@@ -5,6 +5,7 @@ import { CloudDiary } from './src/screens/CloudDiary';
 import { DiaryScreen } from './src/screens/DiaryScreen';
 import { cloudConfigured } from './src/data/supabase';
 import { useLocalDiary } from './src/data/useLocalDiary';
+import { DiaryRouterProvider } from './src/navigation/DiaryRouter';
 
 function LocalDiary() {
   return <DiaryScreen {...useLocalDiary()} />;
@@ -15,6 +16,7 @@ export default function App() {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return;
     const font = document.createElement('style');
     font.textContent = `
+      #diary-section-scroll { overflow-anchor: none; }
       @font-face {
         font-family: Manrope;
         src: url("./fonts/Manrope.ttf") format("truetype");
@@ -33,5 +35,7 @@ export default function App() {
     return () => { font.remove(); };
   }, []);
 
-  return <SafeAreaProvider>{cloudConfigured ? <CloudDiary /> : <LocalDiary />}</SafeAreaProvider>;
+  return <SafeAreaProvider><DiaryRouterProvider>
+    {cloudConfigured ? <CloudDiary /> : <LocalDiary />}
+  </DiaryRouterProvider></SafeAreaProvider>;
 }
