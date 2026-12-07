@@ -8,7 +8,13 @@ import {
   View,
 } from 'react-native';
 
-import { type Diary, habitsOn, id, isDiaryDate } from '../../diary';
+import {
+  type Diary,
+  habitsOn,
+  id,
+  isDiaryDate,
+  taskDoneForDay,
+} from '../../diary';
 import { useCalendarMonth } from '../data/googleCalendar';
 import type { UpdateDiary } from '../data/types';
 import { dayLimit, tasksForDay, transferTasks } from '../planning/dayPlan';
@@ -22,7 +28,7 @@ import {
   calendarMonthLabel,
 } from './CalendarMonth';
 import { CalendarSchedule } from './CalendarSchedule';
-import { dailyFocusGoal } from './FocusSummary';
+import { dailyFocusGoal } from './FocusProgress';
 
 const fullDate = new Intl.DateTimeFormat('ru', {
   weekday: 'long',
@@ -61,17 +67,28 @@ export function Calendar({
     data.workouts?.filter((item) => item.date === selected) ?? [];
   const habits = habitsOn(data, selected);
   const tasks = tasksForDay(data, selected);
-  const finished = tasks.filter((task) => task.done);
-  const remaining = tasks.filter((task) => !task.done);
-  const eligible = remaining.filter((task) => !task.transferredTo);
-  const selectedIds = eligible
-    .filter((task) => picked.includes(task.id))
-    .map((task) => task.id);
+  const finished = tasks.filter((task) => taskDoneForDay(data, task, selected));
+  const remaining = tasks.filter(
+    (task) => !taskDoneForDay(data, task, selected),
+  );
+  const eligible = remaining.filter(
+    (task) => !task.transferredTo && !task.done,
+  );
+  const selectedForTransfer = eligible.filter((task) =>
+    picked.includes(task.id),
+  );
+  const selectedIds = selectedForTransfer.map((task) => task.id);
   const day = data.days[selected];
   const mainDone = finished.some((task) => task.id === day?.mainTaskId);
   const validTarget = isDiaryDate(target) && target >= today;
-  const targetCount = validTarget ? tasksForDay(data, target).length : 0;
+  const targetTasks = validTarget ? tasksForDay(data, target) : [];
+  const targetCount = targetTasks.length;
   const overflow = validTarget && targetCount + selectedIds.length > dayLimit;
+  const contentOverflow =
+    validTarget &&
+    [...targetTasks, ...selectedForTransfer].filter(
+      (task) => task.source?.kind === 'content',
+    ).length > 1;
   const archived = selected < today;
 
   const calendarTasks = data.tasks.map((task) => ({
@@ -102,7 +119,7 @@ export function Calendar({
       mainDone: false,
     };
     entry.count++;
-    if (task.done) {
+    if (taskDoneForDay(data, task)) {
       entry.done++;
       if (data.days[task.date]?.mainTaskId === task.id) entry.mainDone = true;
     }
@@ -232,6 +249,7 @@ export function Calendar({
               </Card>
             )}
             <CalendarDayPlan
+              data={data}
               date={selected}
               tasks={selectedTasks}
               title={
@@ -280,9 +298,10 @@ export function Calendar({
                   Перенос не меняет статистику прошлого дня.
                 </Text>
                 {remaining.map((task) =>
-                  task.transferredTo ? (
+                  task.transferredTo || task.done ? (
                     <Text key={task.id} style={styles.muted}>
-                      {task.title} · перенесено
+                      {task.title} ·{' '}
+                      {task.transferredTo ? 'перенесено' : 'публикация готова'}
                     </Text>
                   ) : (
                     <Pressable
@@ -334,12 +353,20 @@ export function Calendar({
                         style={styles.input}
                       />
                     )}
-                    <Text style={overflow ? styles.error : styles.muted}>
+                    <Text
+                      style={
+                        overflow || contentOverflow
+                          ? styles.error
+                          : styles.muted
+                      }
+                    >
                       {!validTarget
                         ? 'Укажи сегодня или будущую дату.'
                         : overflow
                           ? 'На выбранную дату помещается не больше пяти дел.'
-                          : `После переноса: ${targetCount + selectedIds.length} из ${dayLimit} дел.`}
+                          : contentOverflow
+                            ? 'На день можно запланировать одно дело по контенту.'
+                            : `После переноса: ${targetCount + selectedIds.length} из ${dayLimit} дел.`}
                     </Text>
                     <Button
                       label={
@@ -348,7 +375,12 @@ export function Calendar({
                           : 'Перенести дела'
                       }
                       active
-                      disabled={!selectedIds.length || !validTarget || overflow}
+                      disabled={
+                        !selectedIds.length ||
+                        !validTarget ||
+                        overflow ||
+                        contentOverflow
+                      }
                       onPress={() => {
                         const copies = new Map(
                           selectedIds.map((taskId) => [taskId, id()]),

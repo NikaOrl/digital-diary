@@ -1,6 +1,12 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import { type Diary, startOfWeek } from '../../diary';
+import {
+  balance,
+  type Diary,
+  formatPoints,
+  startOfWeek,
+  taskDoneForDay,
+} from '../../diary';
 import { Card } from '../ui/components';
 import { SectionColumns } from '../ui/SectionColumns';
 import { styles } from '../ui/styles';
@@ -33,6 +39,7 @@ function Progress({
   );
 }
 export function Rewards({ data, today }: { data: Diary; today: string }) {
+  const points = balance(data);
   const month = today.slice(0, 7);
   const year = today.slice(0, 4);
   const week = startOfWeek(today);
@@ -50,7 +57,10 @@ export function Rewards({ data, today }: { data: Diary; today: string }) {
       date <= today &&
       day.mainTaskId &&
       data.tasks.some(
-        (task) => task.id === day.mainTaskId && task.date === date && task.done,
+        (task) =>
+          task.id === day.mainTaskId &&
+          task.date === date &&
+          taskDoneForDay(data, task, date),
       ),
   ).length;
   const workouts = (data.workouts ?? []).filter((item) =>
@@ -147,6 +157,12 @@ export function Rewards({ data, today }: { data: Diary; today: string }) {
   );
   return (
     <>
+      <Card
+        title="Баллы за всё время"
+        accessory={<Text style={styles.points}>{formatPoints(points)}</Text>}
+      >
+        <Text style={styles.muted}>Одно выполненное дело = один балл.</Text>
+      </Card>
       <Card title="Коллекция наград" journal>
         <Text style={styles.muted}>
           Награды открываются автоматически за выполненные цели.

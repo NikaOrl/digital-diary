@@ -1,7 +1,12 @@
 import { type ReactNode, useEffect } from 'react';
 import { useWindowDimensions } from 'react-native';
 
-import { dateKey, type Diary } from '../../diary';
+import {
+  dateKey,
+  type Diary,
+  taskCompletion,
+  taskTimerMinutes,
+} from '../../diary';
 import { fillContentPlan } from '../data/content';
 import { GoogleCalendar, useGoogleConnection } from '../data/googleCalendar';
 import type { CloudSession } from '../data/supabase';
@@ -39,17 +44,26 @@ export function DiaryScreen({
   const timerBusy = data.timer !== null || Boolean(data.timerRemaining);
   function openTimer(taskId: string) {
     if (timerBusy) return;
-    setData((current) =>
-      current.timer !== null || current.timerRemaining
-        ? current
-        : {
-            ...current,
-            timer: Date.now() + 25 * 60 * 1000,
-            timerMinutes: 25,
-            timerTaskId: taskId,
-            focusCategory: 'content',
-          },
-    );
+    const at = Date.now();
+    const date = dateKey(new Date(at));
+    setData((current) => {
+      if (current.timer !== null || current.timerRemaining) return current;
+      const task = current.tasks.find((item) => item.id === taskId);
+      if (!task || task.transferredTo) return current;
+      const completion = taskCompletion(task);
+      if (completion.kind !== 'focus') return current;
+      const remaining =
+        completion.minutes - taskTimerMinutes(current, taskId, date);
+      const minutes = remaining > 0 ? remaining : completion.minutes;
+      return {
+        ...current,
+        timer: at + minutes * 60_000,
+        timerMinutes: minutes,
+        timerTaskId: taskId,
+        timerDate: date,
+        focusCategory: task.source?.kind === 'content' ? 'content' : 'personal',
+      };
+    });
     navigate('today');
   }
   const hour = new Date(now).getHours();

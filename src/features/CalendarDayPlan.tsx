@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Text, View } from 'react-native';
 
-import type { Task } from '../../diary';
+import { type Diary, type Task, taskDoneForDay } from '../../diary';
 import { planned } from '../planning/dayPlan';
 import { Card } from '../ui/components';
 import { styles } from '../ui/styles';
@@ -17,12 +17,14 @@ export function calendarTaskDates(task: Task): string[] {
 }
 
 export function CalendarDayPlan({
+  data,
   date,
   tasks,
   title,
   action,
   showEmpty,
 }: {
+  data: Diary;
   date: string;
   tasks: Task[];
   title: string;
@@ -42,7 +44,7 @@ export function CalendarDayPlan({
             timing === 'date' && 'На эту дату',
             timing === 'deadline' && 'Дедлайн',
             task.time,
-            task.done && 'Выполнено',
+            taskDoneForDay(data, task, date) && 'Выполнено',
           ].filter(Boolean);
 
           return (

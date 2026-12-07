@@ -53,7 +53,7 @@ export function DailyReflection({
           onChangeText={(reflection) => update({ reflection })}
         />
         <Button
-          label={day.closed ? 'День закрыт · +5' : 'Закрыть день · +5'}
+          label={day.closed ? 'День закрыт' : 'Закрыть день'}
           active
           disabled={day.closed}
           onPress={() => update({ closed: true })}

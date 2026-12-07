@@ -1,11 +1,18 @@
 import { useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
 
-import { type Diary, id, isDiaryDate, type Task } from '../../diary';
+import {
+  type Diary,
+  id,
+  isDiaryDate,
+  type Task,
+  taskDoneForDay,
+} from '../../diary';
 import type { UpdateDiary } from '../data/types';
 import {
   addToDay,
   dayLimit,
+  hasPlanSpace,
   oldestFirst,
   planned,
   removeFromDay,
@@ -52,6 +59,7 @@ export function TaskList({
       date: today,
       createdOn: today,
       done: false,
+      completion: { kind: 'manual' },
       time: '',
       inPlan: false,
       schedule,
@@ -135,9 +143,7 @@ export function TaskList({
               ? task.schedule.date
               : undefined;
           const destination = futureDate ?? today;
-          const destinationFull = futureDate
-            ? tasksForDay(data, futureDate).length >= dayLimit
-            : full;
+          const destinationFull = !hasPlanSpace(data, task, destination);
           return (
             <View key={task.id} style={styles.task}>
               <Text style={styles.heading}>{task.title}</Text>
@@ -145,7 +151,11 @@ export function TaskList({
                 {taskDetails(task)} · Добавлено {task.createdOn ?? task.date}
               </Text>
               {task.done ? (
-                <Text style={styles.muted}>Выполнено</Text>
+                <Text style={styles.muted}>
+                  {task.source?.kind === 'content'
+                    ? 'Публикация готова'
+                    : 'Выполнено'}
+                </Text>
               ) : (
                 <View style={styles.row}>
                   {task.id === main ? (
@@ -157,7 +167,9 @@ export function TaskList({
                       disabled={
                         !!main ||
                         (!onDay &&
-                          (full || !!futureDate || task.inPlan !== false))
+                          (destinationFull ||
+                            !!futureDate ||
+                            task.inPlan !== false))
                       }
                       onPress={() =>
                         setData((current) =>
@@ -170,7 +182,9 @@ export function TaskList({
                     <Button
                       label="Убрать из дня"
                       accessibilityLabel={`Убрать из дня — ${task.title}`}
-                      disabled={task.id === main}
+                      disabled={
+                        task.id === main || taskDoneForDay(data, task, today)
+                      }
                       onPress={() =>
                         setData((current) =>
                           removeFromDay(current, task.id, today),
@@ -191,7 +205,7 @@ export function TaskList({
                       }
                     />
                   )}
-                  {task.inPlan === false && (
+                  {task.inPlan === false && task.source?.kind !== 'content' && (
                     <Button
                       label="Удалить"
                       accessibilityLabel={`Удалить — ${task.title}`}

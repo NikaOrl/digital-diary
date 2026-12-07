@@ -6,12 +6,11 @@ import {
   focusLabels,
   startOfWeek,
 } from '../../diary';
-import { Card } from '../ui/components';
 import { styles } from '../ui/styles';
 
 export const dailyFocusGoal = 60;
 
-export function FocusSummary({
+export function FocusProgress({
   focus,
   log,
   today,
@@ -38,11 +37,7 @@ export function FocusSummary({
         (categories.get(item.category) ?? 0) + item.minutes,
       );
   return (
-    <Card
-      title="Цель на сегодня"
-      journal
-      accessory={<Text style={styles.points}>◎</Text>}
-    >
+    <>
       <View style={styles.progressMeta}>
         <Text style={styles.heading}>
           {current} из {dailyFocusGoal} мин
@@ -54,6 +49,7 @@ export function FocusSummary({
       <View
         style={styles.rewardTrack}
         accessibilityRole="progressbar"
+        accessibilityLabel="Цель фокуса на сегодня"
         accessibilityValue={{ min: 0, now: progress, max: dailyFocusGoal }}
       >
         <View
@@ -77,6 +73,6 @@ export function FocusSummary({
           ))}
         </View>
       )}
-    </Card>
+    </>
   );
 }

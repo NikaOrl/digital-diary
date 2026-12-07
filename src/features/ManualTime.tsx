@@ -1,7 +1,13 @@
 import { useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
 
-import { type FocusCategory, id, isDiaryDate, logFocus } from '../../diary';
+import {
+  type FocusCategory,
+  focusLabels,
+  id,
+  isDiaryDate,
+  logFocus,
+} from '../../diary';
 import type { UpdateDiary } from '../data/types';
 import { Button, Card } from '../ui/components';
 import { styles } from '../ui/styles';
@@ -30,7 +36,7 @@ export function ManualTime({
     minutes <= 1440;
   return (
     <Card title="Внести время вручную">
-      <Text style={styles.muted}>{task?.title ?? category}</Text>
+      <Text style={styles.muted}>{task?.title ?? focusLabels[category]}</Text>
       <TextInput
         style={styles.input}
         accessibilityLabel="Дата записи фокуса"
@@ -61,6 +67,7 @@ export function ManualTime({
               minutes,
               category,
               taskId: task?.id,
+              source: 'manual' as const,
             };
             setData((current) => logFocus(current, entry));
             close();

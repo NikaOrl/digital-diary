@@ -75,7 +75,7 @@ export function DiaryRouteContent({
             timerBusy={timerBusy}
             openTimer={openTimer}
             openTasks={() => navigate('tasks')}
-            openCalendar={() => navigate('calendar')}
+            openRewards={() => navigate('rewards')}
           />
         );
       case 'tasks':

@@ -167,7 +167,6 @@ export const styles = StyleSheet.create({
     ...gradient('linear-gradient(120deg, #F1DFF1, #EBDEEE 56%, #DFEAD4)'),
     backgroundColor: '#F1DFF1',
   },
-  progressCard: { paddingTop: 11, paddingBottom: 10, gap: 2 },
   progressMeta: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -280,18 +279,15 @@ export const styles = StyleSheet.create({
   focusCard: {
     ...gradient(focusGradient),
     backgroundColor: '#38572B',
-    borderRadius: 28,
     padding: 19,
     gap: 12,
   },
-  focusTitle: { color: '#F8FAF6', flexShrink: 1 },
   focusTop: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     gap: 6,
   },
-  focusCategory: { minHeight: 32, backgroundColor: '#FFFFFF25' },
   compactButton: { minHeight: 32 },
   weatherButton: {
     minHeight: 33,

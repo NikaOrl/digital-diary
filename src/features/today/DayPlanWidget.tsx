@@ -1,0 +1,138 @@
+import { useState } from 'react';
+import { Text, View } from 'react-native';
+
+import {
+  type Diary,
+  type Task,
+  taskCompletion,
+  taskDoneForDay,
+  taskTimerMinutes,
+} from '../../../diary';
+import type { UpdateDiary } from '../../data/types';
+import { dayLimit, taskDetails } from '../../planning/dayPlan';
+import { Button, Card } from '../../ui/components';
+import { styles } from '../../ui/styles';
+
+export function DayPlanWidget({
+  data,
+  energy,
+  tasks,
+  mainId,
+  setData,
+  today,
+  openTasks,
+  openTimer,
+  timerBusy,
+}: {
+  data: Diary;
+  energy?: number;
+  tasks: Task[];
+  mainId?: string;
+  setData: UpdateDiary;
+  today: string;
+  openTasks: () => void;
+  openTimer: (taskId: string) => void;
+  timerBusy: boolean;
+}) {
+  const [showPlan, setShowPlan] = useState(false);
+
+  return (energy ?? 5) > 2 || showPlan ? (
+    <>
+      <Card
+        title="План на сегодня"
+        accessory={
+          <Text style={styles.points}>
+            {tasks.length} из {dayLimit}
+          </Text>
+        }
+      >
+        {!tasks.length && (
+          <Text style={styles.muted}>Выбери дела из общего списка.</Text>
+        )}
+        {tasks.map((task) => {
+          const done = taskDoneForDay(data, task, today);
+          const completion = taskCompletion(task);
+          const timed = completion.kind === 'focus';
+          return (
+            <View
+              key={task.id}
+              style={[
+                styles.task,
+                task.id === mainId
+                  ? { backgroundColor: '#F3E6F6' }
+                  : task.source?.kind === 'content'
+                    ? { backgroundColor: '#FFF0CE' }
+                    : undefined,
+              ]}
+            >
+              <View style={styles.row}>
+                {!timed && (
+                  <Button
+                    label={done ? '✓' : '□'}
+                    style={styles.compactButton}
+                    active={done}
+                    accessibilityLabel={
+                      (done ? 'Снять отметку: ' : 'Выполнить: ') + task.title
+                    }
+                    onPress={() =>
+                      setData((current) => ({
+                        ...current,
+                        tasks: current.tasks.map((item) =>
+                          item.id === task.id &&
+                          taskCompletion(item).kind === 'manual' &&
+                          item.inPlan !== false &&
+                          item.date === today
+                            ? {
+                                ...item,
+                                done: !item.done,
+                                completedOn: item.done ? undefined : today,
+                              }
+                            : item,
+                        ),
+                      }))
+                    }
+                  />
+                )}
+                <View style={styles.habitDetails}>
+                  <Text style={[styles.taskTitle, done && styles.crossed]}>
+                    {task.title}
+                  </Text>
+                  <Text style={styles.smallLabel}>
+                    {[
+                      task.id === mainId && 'Главное дело',
+                      task.source?.kind === 'content' && 'Контент',
+                      timed
+                        ? done
+                          ? '✓ Готово на сегодня'
+                          : `${taskTimerMinutes(data, task.id, today)} из ${completion.minutes} мин`
+                        : task.id !== mainId && taskDetails(task),
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </Text>
+                </View>
+                {timed && !done && (
+                  <Button
+                    label="Таймер"
+                    style={styles.compactButton}
+                    accessibilityLabel={`Таймер — ${task.title}`}
+                    disabled={timerBusy}
+                    onPress={() => openTimer(task.id)}
+                  />
+                )}
+              </View>
+            </View>
+          );
+        })}
+        <Button label="Открыть список дел" onPress={openTasks} />
+      </Card>
+      {(energy ?? 5) <= 2 && (
+        <Button label="Свернуть план" onPress={() => setShowPlan(false)} />
+      )}
+    </>
+  ) : (
+    <Card title="План на сегодня">
+      <Button label="Показать полный план" onPress={() => setShowPlan(true)} />
+    </Card>
+  );
+}

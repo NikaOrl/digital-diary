@@ -1,10 +1,13 @@
 import {
   type ContentChannel,
   contentChannels,
+  contentDailyMinutes,
   type Diary,
   id,
   isDiaryDate,
   type Task,
+  taskCompletion,
+  taskTimerMinutes,
   type Trip,
 } from '../../diary';
 import { dayLimit, tasksForDay } from '../planning/dayPlan';
@@ -37,6 +40,7 @@ export function createTrip(
       createdOn,
       time: '',
       done: false,
+      completion: { kind: 'focus', minutes: contentDailyMinutes },
       inPlan: false,
       source: { kind: 'content', externalId: key },
     };
@@ -74,10 +78,55 @@ export function plannedContentPriority(data: Diary) {
 }
 
 export function fillContentPlan(data: Diary, today: string): Diary {
-  const available = dayLimit - tasksForDay(data, today).length;
-  if (available <= 0) return data;
+  const planned = tasksForDay(data, today);
   const priority = plannedContentPriority(data);
-  const queued = data.tasks
+  const content = planned.filter((task) => task.source?.kind === 'content');
+
+  if (content.length) {
+    const rank = (task: Task) => {
+      if (task.id === data.timerTaskId) return 0;
+      if (taskTimerMinutes(data, task.id, today) > 0) return 1;
+      if (task.id === data.days[today]?.mainTaskId) return 2;
+      return task.done ? 4 : 3;
+    };
+    const kept = content.sort(
+      (left, right) =>
+        rank(left) - rank(right) ||
+        priority(left).localeCompare(priority(right)),
+    )[0];
+    if (content.length === 1 && kept.completion?.kind === 'focus') return data;
+
+    const removed = new Set(
+      content.filter((task) => task.id !== kept.id).map((task) => task.id),
+    );
+    const day = data.days[today];
+    return {
+      ...data,
+      tasks: data.tasks.map((task) => {
+        if (task.id === kept.id || removed.has(task.id)) {
+          return {
+            ...task,
+            inPlan: task.id === kept.id,
+            completion: {
+              kind: 'focus',
+              minutes:
+                task.completion?.kind === 'focus'
+                  ? task.completion.minutes
+                  : contentDailyMinutes,
+            },
+          };
+        }
+        return task;
+      }),
+      days:
+        day?.mainTaskId && removed.has(day.mainTaskId)
+          ? { ...data.days, [today]: { ...day, mainTaskId: undefined } }
+          : data.days,
+    };
+  }
+
+  if (planned.length >= dayLimit) return data;
+  const [next] = data.tasks
     .filter(
       (task) =>
         task.source?.kind === 'content' &&
@@ -86,28 +135,29 @@ export function fillContentPlan(data: Diary, today: string): Diary {
         (task.inPlan === false || task.date < today) &&
         (task.createdOn ?? task.date) <= today,
     )
-    .sort((left, right) => priority(left).localeCompare(priority(right)))
-    .slice(0, available);
-  if (!queued.length) return data;
-  const copies = new Map(
-    queued
-      .filter((task) => task.inPlan !== false)
-      .map((task) => [task.id, id()]),
-  );
-  const keys = new Set(queued.map((task) => task.id));
+    .sort((left, right) => priority(left).localeCompare(priority(right)));
+  if (!next) return data;
+
+  const copy = next.inPlan !== false;
+  const assignment: Task = {
+    ...next,
+    id: copy ? id() : next.id,
+    date: today,
+    inPlan: true,
+    completion: taskCompletion(next),
+  };
+
   return {
     ...data,
-    tasks: [
-      ...data.tasks.map((task) =>
-        !keys.has(task.id)
-          ? task
-          : copies.has(task.id)
-            ? { ...task, transferredTo: copies.get(task.id) }
-            : { ...task, date: today, inPlan: true },
-      ),
-      ...queued
-        .filter((task) => copies.has(task.id))
-        .map((task) => ({ ...task, id: copies.get(task.id)!, date: today })),
-    ],
+    tasks: copy
+      ? [
+          ...data.tasks.map((task) =>
+            task.id === next.id
+              ? { ...task, transferredTo: assignment.id }
+              : task,
+          ),
+          assignment,
+        ]
+      : data.tasks.map((task) => (task.id === next.id ? assignment : task)),
   };
 }

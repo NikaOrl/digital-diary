@@ -22,7 +22,7 @@ export function useClock(timer: number | null, updateDiary: UpdateDiary) {
     if (!expired) return;
     updateDiary((current) => {
       if (current.timer !== timer || timer === null) return current;
-      const key = dateKey(new Date(timer));
+      const key = current.timerDate ?? dateKey(new Date(timer));
       return {
         ...logFocus(current, {
           id: `timer:${timer}`,
@@ -30,9 +30,12 @@ export function useClock(timer: number | null, updateDiary: UpdateDiary) {
           minutes: current.timerMinutes ?? 25,
           category: current.focusCategory ?? 'personal',
           taskId: current.timerTaskId,
+          source: 'timer',
         }),
         timer: null,
         timerTaskId: undefined,
+        timerDate: undefined,
+        timerRemaining: undefined,
       };
     });
   }, [expired, timer, updateDiary]);

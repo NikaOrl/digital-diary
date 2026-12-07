@@ -11,6 +11,11 @@ export function shift(date: string, days: number) {
   return dateKey(value);
 }
 
+export type TaskCompletion =
+  { kind: 'manual' } | { kind: 'focus'; minutes: number };
+
+export const contentDailyMinutes = 25;
+
 export type Task = {
   id: string;
   title: string;
@@ -20,6 +25,7 @@ export type Task = {
   inPlan?: boolean;
   createdOn?: string;
   completedOn?: string;
+  completion?: TaskCompletion;
   schedule?: { kind: 'date' | 'deadline'; date: string };
   transferredTo?: string;
   source?: {
@@ -140,14 +146,16 @@ export type Diary = {
     minutes: number;
     category: FocusCategory;
     taskId?: string;
+    source?: 'timer' | 'manual';
   }[];
   timerTaskId?: string;
+  timerDate?: string;
   trips?: Trip[];
   workouts?: Workout[];
   workoutTimer?: WorkoutTimer;
   languages?: Partial<Record<StudyLanguage, { words: Word[]; text: string }>>;
   timer: number | null;
-  timerMinutes?: 20 | 25;
+  timerMinutes?: number;
   timerRemaining?: number;
   focusCategory?: FocusCategory;
   words?: Word[];
@@ -184,15 +192,45 @@ export function streak(
   return total;
 }
 
-export function balance(data: Diary) {
+export function taskCompletion(task: Task): TaskCompletion {
   return (
-    data.tasks.filter((task) => task.done).length +
-    5 * Object.values(data.days).filter((day) => day.closed).length -
-    data.rewards.reduce(
-      (sum, reward) => sum + (reward.redeemed ? reward.cost : 0),
-      0,
-    )
+    task.completion ??
+    (task.source?.kind === 'content'
+      ? { kind: 'focus', minutes: contentDailyMinutes }
+      : { kind: 'manual' })
   );
+}
+
+export function taskTimerMinutes(data: Diary, taskId: string, day: string) {
+  return (data.focusLog ?? []).reduce(
+    (total, entry) =>
+      entry.taskId === taskId &&
+      entry.date === day &&
+      (entry.source === 'timer' ||
+        (entry.source === undefined && entry.id.startsWith('timer:')))
+        ? total + entry.minutes
+        : total,
+    0,
+  );
+}
+
+export function taskDoneForDay(data: Diary, task: Task, day = task.date) {
+  const completion = taskCompletion(task);
+  // Older content records marked as done also served as the archived daily result.
+  if (
+    completion.kind === 'manual' ||
+    (!task.completion && task.done && task.inPlan !== false)
+  )
+    return task.done;
+  return (
+    task.inPlan !== false &&
+    task.date === day &&
+    taskTimerMinutes(data, task.id, day) >= completion.minutes
+  );
+}
+
+export function balance(data: Diary) {
+  return data.tasks.filter((task) => taskDoneForDay(data, task)).length;
 }
 
 const record = (value: unknown): value is Record<string, unknown> =>
@@ -315,6 +353,12 @@ export function decode(raw: string): Diary {
         (task.inPlan === undefined || typeof task.inPlan === 'boolean') &&
         (task.createdOn === undefined || date(task.createdOn)) &&
         (task.completedOn === undefined || date(task.completedOn)) &&
+        (task.completion === undefined ||
+          (record(task.completion) &&
+            (task.completion.kind === 'manual' ||
+              (task.completion.kind === 'focus' &&
+                count(task.completion.minutes) &&
+                task.completion.minutes > 0)))) &&
         (task.transferredTo === undefined || string(task.transferredTo)) &&
         (task.schedule === undefined ||
           (record(task.schedule) &&
@@ -401,6 +445,7 @@ export function decode(raw: string): Diary {
             date(key) && startOfWeek(key) === key && string(goal),
         ))) ||
     (value.timerTaskId !== undefined && !string(value.timerTaskId)) ||
+    (value.timerDate !== undefined && !date(value.timerDate)) ||
     !optionalList(
       value.trips,
       (trip) =>
@@ -433,7 +478,10 @@ export function decode(raw: string): Diary {
         count(item.minutes) &&
         item.minutes > 0 &&
         focusCategories.some((category) => category === item.category) &&
-        (item.taskId === undefined || string(item.taskId)),
+        (item.taskId === undefined || string(item.taskId)) &&
+        (item.source === undefined ||
+          item.source === 'manual' ||
+          item.source === 'timer'),
     ) ||
     (value.languages !== undefined &&
       (!record(value.languages) ||
@@ -456,13 +504,11 @@ export function decode(raw: string): Diary {
       ([key, minutes]) => date(key) && count(minutes),
     ) ||
     (value.timer !== null && !count(value.timer)) ||
-    (value.timerRemaining !== undefined &&
-      (!count(value.timerRemaining) || value.timerRemaining > 1500000)) ||
+    (value.timerRemaining !== undefined && !count(value.timerRemaining)) ||
     (value.focusCategory !== undefined &&
       !focusCategories.some((category) => category === value.focusCategory)) ||
     (value.timerMinutes !== undefined &&
-      value.timerMinutes !== 20 &&
-      value.timerMinutes !== 25) ||
+      (!count(value.timerMinutes) || value.timerMinutes < 1)) ||
     (value.languageText !== undefined && !string(value.languageText)) ||
     !optionalList(
       value.words,
