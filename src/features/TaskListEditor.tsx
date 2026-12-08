@@ -126,29 +126,36 @@ export function TaskListEditor({
           )}
         </>
       )}
-      <View style={[styles.row, local.footer]}>
-        <Button label="Сохранить" active disabled={!canSave} onPress={save} />
-        <Button label="Отмена" onPress={onCancel} />
-      </View>
-      {onDelete && (
-        <View style={local.deleteSection}>
+      <View style={[styles.row, local.editorActions]}>
+        {onDelete && (
           <Button
-            label="Удалить список"
-            style={local.deleteButton}
+            label="Удалить"
+            accessibilityLabel="Удалить список"
+            style={[local.compactButton, local.deleteButton]}
             onPress={onDelete}
           />
-        </View>
-      )}
+        )}
+        <Button
+          label="Отмена"
+          style={[local.compactButton, local.cancelButton]}
+          onPress={onCancel}
+        />
+        <Button
+          label="Сохранить"
+          style={local.compactButton}
+          active
+          disabled={!canSave}
+          onPress={save}
+        />
+      </View>
     </Card>
   );
 }
 
 const local = StyleSheet.create({
   footer: { justifyContent: 'flex-end' },
-  deleteSection: {
-    borderTopWidth: 1,
-    borderTopColor: '#DFE5D9',
-    paddingTop: 8,
-  },
+  editorActions: { flexWrap: 'nowrap' },
+  compactButton: { paddingHorizontal: 8 },
+  cancelButton: { marginLeft: 'auto' },
   deleteButton: { backgroundColor: '#F7E5E3' },
 });

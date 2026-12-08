@@ -116,8 +116,7 @@ export function TaskItems({
                   </Text>
                 </View>
                 <Button
-                  label="✎"
-                  style={styles.compactButton}
+                  icon="✎"
                   accessibilityLabel={`Редактировать — ${task.title}`}
                   onPress={() => setEditingId(task.id)}
                 />

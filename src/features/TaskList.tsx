@@ -51,12 +51,15 @@ export function TaskList({
         </View>
         <View style={[styles.row, local.actions]}>
           <Button
-            label="+ Список"
+            label="Список"
+            icon="+"
+            accessibilityLabel="Добавить список"
             style={local.action}
             onPress={() => setEditor('create')}
           />
           <Button
-            label="⚙ Настройки"
+            label="Настройки списка"
+            icon="⚙"
             accessibilityLabel={`Настройки списка «${selected.title}»`}
             style={local.action}
             onPress={() => setEditor('edit')}

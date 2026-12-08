@@ -82,8 +82,7 @@ export function DayPlanWidget({
               <View style={styles.row}>
                 {!timed && (
                   <Button
-                    label={done ? '✓' : '□'}
-                    style={styles.compactButton}
+                    icon={done ? '✓' : '□'}
                     active={done}
                     accessibilityLabel={
                       (done ? 'Снять отметку: ' : 'Выполнить: ') + task.title
@@ -128,8 +127,7 @@ export function DayPlanWidget({
                 </View>
                 {task.source?.kind !== 'content' && !task.transferredTo && (
                   <Button
-                    label="✎"
-                    style={styles.compactButton}
+                    icon="✎"
                     accessibilityLabel={`Редактировать — ${task.title}`}
                     onPress={() => setEditingId(task.id)}
                   />

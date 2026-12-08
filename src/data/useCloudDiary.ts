@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 
 import { decode, id, initial } from '../../diary';
 import type { CloudSession, PendingChange, Snapshot } from './supabase';
@@ -85,70 +85,95 @@ export function useCloudDiary(session: CloudSession) {
     };
   }, [storageKey]);
 
-  const sync = useCallback(async () => {
-    if (!initialized || syncing.current || conflict) return;
-    syncing.current = true;
-    try {
-      await writes.current.catch(() => {
-        if (persisted.current !== current.current) store(current.current);
-        return writes.current;
-      });
-      while (mounted.current) {
-        const before = current.current;
-        const { snapshot, changes } = before;
-        const [change] = changes;
-        if (!change) {
-          const remote = await session.load();
-          if (!mounted.current) return;
-          if (current.current === before) {
-            // Apply a pull only if no edit arrived while the request was running.
-            if (remote.revision !== snapshot.revision)
-              store({ snapshot: remote, changes: [] });
-          }
-          setReady(true);
-          break;
-        }
-
-        inFlight.current = change.id;
-        await writes.current;
-        const saved = await session.save(snapshot.revision, change);
-        if (!mounted.current) return;
-        if (!saved) {
-          const remote = await session.load();
-          if (mounted.current) setConflict(remote);
-          break;
-        }
-        store({
-          snapshot: { revision: snapshot.revision + 1, data: change.data },
-          changes: current.current.changes.slice(1),
+  const sync = useCallback(
+    async (shouldPull: boolean) => {
+      if (!initialized || syncing.current || conflict) return;
+      syncing.current = true;
+      let pull = shouldPull;
+      try {
+        await writes.current.catch(() => {
+          if (persisted.current !== current.current) store(current.current);
+          return writes.current;
         });
-        inFlight.current = undefined;
+        while (mounted.current) {
+          const before = current.current;
+          const { snapshot, changes } = before;
+          const [change] = changes;
+          if (!change) {
+            if (!pull) break;
+            pull = false;
+            const remote = await session.load();
+            if (!mounted.current) return;
+            // Keep edits made while the server response was in flight.
+            if (
+              current.current === before &&
+              remote.revision !== snapshot.revision
+            )
+              store({ snapshot: remote, changes: [] });
+            setReady(true);
+            continue;
+          }
+
+          inFlight.current = change.id;
+          await writes.current;
+          const saved = await session.save(snapshot.revision, change);
+          if (!mounted.current) return;
+          if (!saved) {
+            const remote = await session.load();
+            if (mounted.current) setConflict(remote);
+            break;
+          }
+          store({
+            snapshot: { revision: snapshot.revision + 1, data: change.data },
+            changes: current.current.changes.slice(1),
+          });
+          inFlight.current = undefined;
+          pull = false;
+          setReady(true);
+        }
+        if (mounted.current) setError('');
+      } catch {
+        if (mounted.current) {
+          setError(
+            'Нет связи с облаком или сессия истекла. Изменения ожидают синхронизации.',
+          );
+        }
+      } finally {
+        syncing.current = false;
       }
-      if (mounted.current) setError('');
-    } catch {
-      if (mounted.current) {
-        setError(
-          'Нет связи с облаком или сессия истекла. Изменения ожидают синхронизации.',
-        );
-      }
-    } finally {
-      syncing.current = false;
-    }
-  }, [conflict, initialized, session, store]);
+    },
+    [conflict, initialized, session, store],
+  );
 
   useEffect(() => {
-    void sync();
-    const timer = setInterval(() => {
-      void sync();
-    }, 4000);
+    void sync(true);
     const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') void sync();
+      if (state === 'active') void sync(true);
     });
+    const reconnect = () => {
+      void sync(true);
+    };
+    if (Platform.OS === 'web') window.addEventListener('online', reconnect);
     return () => {
-      clearInterval(timer);
       subscription.remove();
+      if (Platform.OS === 'web')
+        window.removeEventListener('online', reconnect);
     };
   }, [sync]);
+
+  const pendingId = cache.changes[0]?.id;
+  useEffect(() => {
+    if (!pendingId || conflict || !initialized) return;
+    const save = () => {
+      void sync(false);
+    };
+    const next = setTimeout(save, 250);
+    const retry = setInterval(save, 10000);
+    return () => {
+      clearTimeout(next);
+      clearInterval(retry);
+    };
+  }, [conflict, initialized, pendingId, sync]);
 
   const setData = useCallback<UpdateDiary>(
     (update) => {

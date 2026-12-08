@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import {
   Pressable,
   type StyleProp,
+  StyleSheet,
   Text,
   View,
   type ViewStyle,
@@ -11,19 +12,21 @@ import { styles } from './styles';
 
 export function Button({
   label,
+  icon,
   accessibilityLabel,
   onPress,
   active = false,
   disabled = false,
   style,
 }: {
-  label: string;
-  accessibilityLabel?: string;
   onPress: () => void;
   active?: boolean;
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
-}) {
+} & (
+  | { label: string; icon?: string; accessibilityLabel?: string }
+  | { label?: never; icon: string; accessibilityLabel: string }
+)) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -32,14 +35,26 @@ export function Button({
       onPress={onPress}
       style={[
         styles.button,
+        icon && local.iconButton,
+        icon && !label && local.iconOnly,
         style,
         active && styles.active,
         disabled && styles.disabled,
       ]}
     >
-      <Text style={[styles.buttonLabel, active && styles.activeLabel]}>
-        {label}
-      </Text>
+      {icon && (
+        <Text
+          accessible={false}
+          style={[styles.buttonLabel, local.icon, active && styles.activeLabel]}
+        >
+          {icon}
+        </Text>
+      )}
+      {label && (
+        <Text style={[styles.buttonLabel, active && styles.activeLabel]}>
+          {label}
+        </Text>
+      )}
     </Pressable>
   );
 }
@@ -72,3 +87,9 @@ export function Card({
     </View>
   );
 }
+
+const local = StyleSheet.create({
+  iconButton: { flexDirection: 'row', gap: 7 },
+  iconOnly: { minWidth: 44, paddingHorizontal: 8 },
+  icon: { fontSize: 22, lineHeight: 26 },
+});

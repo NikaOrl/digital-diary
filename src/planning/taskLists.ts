@@ -91,14 +91,46 @@ export function taskSchedule(diary: Diary, task: Task): Task['schedule'] {
 const normalizedTitle = (title: string) =>
   title.normalize('NFKC').trim().replace(/\s+/g, ' ').toLocaleLowerCase('ru');
 
+export function findShoppingItem(
+  items: readonly ShoppingItem[],
+  draft: Pick<ShoppingItem, 'listId' | 'title'>,
+  exceptId?: string,
+) {
+  const title = normalizedTitle(draft.title);
+  return items.find(
+    (item) =>
+      item.id !== exceptId &&
+      item.listId === draft.listId &&
+      normalizedTitle(item.title) === title,
+  );
+}
+
+export function renameShoppingItem(
+  diary: Diary,
+  item: ShoppingItem,
+  title: string,
+): Diary {
+  const shoppingItems = diary.shoppingItems ?? [];
+  const name = title.trim();
+  if (
+    !name ||
+    findShoppingItem(shoppingItems, { ...item, title: name }, item.id)
+  )
+    return diary;
+  return {
+    ...diary,
+    shoppingItems: shoppingItems.map((entry) =>
+      entry.id === item.id && entry.listId === item.listId
+        ? { ...entry, title: name }
+        : entry,
+    ),
+  };
+}
+
 export function addNeededItem(diary: Diary, item: ShoppingItem): Diary {
   if (!item.title.trim()) return diary;
   const items = diary.shoppingItems ?? [];
-  const existing = items.find(
-    (current) =>
-      current.listId === item.listId &&
-      normalizedTitle(current.title) === normalizedTitle(item.title),
-  );
+  const existing = findShoppingItem(items, item);
   if (!existing) return { ...diary, shoppingItems: [...items, item] };
   if (existing.needed) return diary;
   return {
