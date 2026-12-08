@@ -134,6 +134,7 @@ async function list<T>(
 export async function calendars(token: string) {
   const entries = await list<{
     id: string;
+    accessRole?: string;
     primary?: boolean;
     summary?: string;
     summaryOverride?: string;
@@ -141,7 +142,8 @@ export async function calendars(token: string) {
     'users/me/calendarList',
     {
       minAccessRole: 'reader',
-      fields: 'nextPageToken,items(id,primary,summary,summaryOverride)',
+      fields:
+        'nextPageToken,items(id,primary,summary,summaryOverride,accessRole)',
       maxResults: '250',
     },
     token,
@@ -149,6 +151,9 @@ export async function calendars(token: string) {
   return entries.map((item) => ({
     id: item.id,
     primary: Boolean(item.primary),
+    writable: ['owner', 'writer', 'writerWithoutPrivateAccess'].includes(
+      item.accessRole ?? '',
+    ),
     title: item.summaryOverride ?? item.summary ?? 'Без названия',
   }));
 }
@@ -174,6 +179,8 @@ export async function events(
       const rows = await list<{
         id: string;
         status?: string;
+        eventType?: string;
+        extendedProperties?: { private?: Record<string, string> };
         summary?: string;
         start?: Boundary;
         end?: Boundary;
@@ -186,7 +193,7 @@ export async function events(
           orderBy: 'startTime',
           maxResults: '250',
           fields:
-            'nextPageToken,items(id,status,summary,start(date,dateTime),end(date,dateTime))',
+            'nextPageToken,items(id,status,summary,eventType,extendedProperties/private,start(date,dateTime),end(date,dateTime))',
         },
         token,
       );
@@ -198,6 +205,12 @@ export async function events(
           : [
               {
                 id: `${calendar.id}:${row.id}`,
+                calendarId: calendar.id,
+                eventId: row.id,
+                writable:
+                  calendar.writable &&
+                  (!row.eventType || row.eventType === 'default'),
+                kind: row.extendedProperties?.private?.diaryKind,
                 title: row.summary ?? 'Без названия',
                 calendar: calendar.title,
                 start,
@@ -209,4 +222,41 @@ export async function events(
     }),
   );
   return groups.flat();
+}
+
+export async function saveEvent(
+  token: string,
+  calendarId: string,
+  eventId: string | undefined,
+  event: Record<string, unknown>,
+) {
+  const path = `calendars/${encodeURIComponent(calendarId)}/events`;
+  const target = eventId ? `${path}/${encodeURIComponent(eventId)}` : path;
+  const response = await fetchWithTimeout(
+    `https://www.googleapis.com/calendar/v3/${target}`,
+    {
+      method: eventId ? 'PATCH' : 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(event),
+    },
+  );
+  if (response.status === 401) throw new HttpError(409, 'reconnect');
+  if (response.status === 403) {
+    const challenge = response.headers.get('WWW-Authenticate');
+    const details = await response.text();
+    if (
+      challenge?.includes('insufficient_scope') ||
+      details.includes('ACCESS_TOKEN_SCOPE_INSUFFICIENT')
+    ) {
+      throw new HttpError(409, 'write_permission');
+    }
+    throw new HttpError(403, 'calendar_read_only');
+  }
+  if (response.status === 404 || response.status === 410)
+    throw new HttpError(404, 'event_missing');
+  if (response.status === 400) throw new HttpError(400, 'invalid_event');
+  if (!response.ok) throw new HttpError(502, 'calendar_unavailable');
 }

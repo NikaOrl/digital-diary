@@ -4,12 +4,14 @@ import {
   scopes,
   type Settings,
   settings,
+  writeScope,
 } from './config.ts';
 import {
   calendars,
   consentUrl,
   events,
   randomSecret,
+  saveEvent,
   seal,
   stateHash,
   tokens,
@@ -166,6 +168,18 @@ function dateRange(body: Record<string, unknown>) {
   return { min, max };
 }
 
+function validBoundary(value: unknown, allDay: boolean): value is string {
+  if (typeof value !== 'string') return false;
+  const format = allDay
+    ? /^\d{4}-\d{2}-\d{2}$/
+    : /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+  return (
+    format.test(value) &&
+    Number.isFinite(Date.parse(value)) &&
+    new Date(value).toISOString().slice(0, allDay ? 10 : 24) === value
+  );
+}
+
 export async function handle(request: Request) {
   if (request.method === 'OPTIONS')
     return new Response(null, { headers: cors });
@@ -188,6 +202,7 @@ export async function handle(request: Request) {
         'calendars',
         'selection',
         'events',
+        'save_event',
       ].includes(String(body.action))
     ) {
       return json({ error: 'invalid_action' }, 400);
@@ -224,12 +239,44 @@ export async function handle(request: Request) {
       });
 
     const available = await calendars(token);
+    const canWrite =
+      auth.scope === undefined || auth.scope.split(' ').includes(writeScope);
+    if (body.action === 'save_event') {
+      if (!canWrite) throw new HttpError(409, 'write_permission');
+      const calendar = available.find((entry) => entry.id === body.calendarId);
+      if (!calendar?.writable) throw new HttpError(403, 'calendar_read_only');
+      const { eventId, title, kind, start, end, allDay, keepTiming } = body;
+      if (
+        (eventId !== undefined &&
+          (typeof eventId !== 'string' || !eventId || eventId.length > 1024)) ||
+        typeof title !== 'string' ||
+        !title.trim() ||
+        title.length > 250 ||
+        typeof kind !== 'string' ||
+        !['sport', 'health', 'beauty', 'personal'].includes(kind) ||
+        typeof allDay !== 'boolean' ||
+        !validBoundary(start, allDay) ||
+        !validBoundary(end, allDay) ||
+        Date.parse(end) <= Date.parse(start)
+      )
+        throw new HttpError(400, 'invalid_event');
+      const boundary = allDay ? 'date' : 'dateTime';
+      await saveEvent(token, calendar.id, eventId, {
+        summary: title.trim(),
+        ...(!eventId || keepTiming !== true
+          ? { start: { [boundary]: start }, end: { [boundary]: end } }
+          : {}),
+        extendedProperties: { private: { diaryKind: kind } },
+      });
+      return json({ saved: true });
+    }
     if (body.action === 'calendars') {
       const selected =
         connection.calendar_ids ??
         available.filter((item) => item.primary).map((item) => item.id);
       return json({
         calendars: available,
+        canWrite,
         selected,
         connectionId: connection.connection_id,
       });

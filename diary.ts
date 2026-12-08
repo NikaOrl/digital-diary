@@ -153,6 +153,7 @@ export type Diary = {
   version: 1;
   tasks: Task[];
   lists?: DiaryList[];
+  listCatalog?: DiaryList[];
   shoppingItems?: ShoppingItem[];
   habits: Habit[];
   restDays?: string[];
@@ -358,23 +359,23 @@ function normalizeSavedDiary(value: Record<string, unknown>) {
   }
 }
 
+const validDiaryList = (list: Record<string, unknown>) =>
+  string(list.title) &&
+  (list.kind === 'shopping' ||
+    (list.kind === 'tasks' &&
+      (list.planMode === 'manual' ||
+        list.planMode === 'deadline' ||
+        list.planMode === 'off') &&
+      (list.deadline === undefined || date(list.deadline))));
+
 export function decode(raw: string): Diary {
   const value: unknown = JSON.parse(raw);
   if (record(value)) normalizeSavedDiary(value);
   if (
     !record(value) ||
     value.version !== 1 ||
-    !optionalList(
-      value.lists,
-      (list) =>
-        string(list.title) &&
-        (list.kind === 'shopping' ||
-          (list.kind === 'tasks' &&
-            (list.planMode === 'manual' ||
-              list.planMode === 'deadline' ||
-              list.planMode === 'off') &&
-            (list.deadline === undefined || date(list.deadline)))),
-    ) ||
+    !optionalList(value.lists, validDiaryList) ||
+    !optionalList(value.listCatalog, validDiaryList) ||
     !optionalList(
       value.shoppingItems,
       (item) =>

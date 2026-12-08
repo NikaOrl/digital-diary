@@ -166,6 +166,11 @@ export function CalendarSettings({ today }: { today: string }) {
         <Text accessibilityLiveRegion="polite" style={styles.muted}>
           {loading ? 'Обновляю события…' : 'Google Календарь подключён.'}
         </Text>
+        <Button
+          label="Переподключить Google Календарь"
+          disabled={connection.busy}
+          onPress={() => void connection.start()}
+        />
         <CalendarSelection
           key={connection.status.connectionId}
           connection={connection}

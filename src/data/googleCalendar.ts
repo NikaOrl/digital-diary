@@ -19,9 +19,10 @@ import type { CloudSession } from './supabase';
 type Status = { connected: boolean; connectionId?: string };
 type Availability = 'checking' | 'available' | 'unavailable';
 type Pending = { url: string; until: number; previous?: string };
-type CalendarChoice = { id: string; title: string };
+type CalendarChoice = { id: string; title: string; writable?: boolean };
 type Selection = {
   calendars: CalendarChoice[];
+  canWrite?: boolean;
   selected: string[];
   connectionId: string;
 };
@@ -35,6 +36,14 @@ export function calendarError(error: unknown) {
       return 'Сервер Google Календаря ещё не настроен.';
     case 'reconnect':
       return 'Google отозвал доступ или он истёк. Подключи календарь снова.';
+    case 'write_permission':
+      return 'Подключи Google Календарь заново во вкладке «Данные» и разреши изменение событий.';
+    case 'calendar_read_only':
+      return 'У этого аккаунта нет права редактировать событие в выбранном календаре.';
+    case 'invalid_event':
+      return 'Проверь название, дату и время события.';
+    case 'event_missing':
+      return 'Событие больше недоступно. Обнови календарь.';
     case 'invalid_selection':
       return 'Выбери до 12 доступных календарей.';
     case 'stale_selection':

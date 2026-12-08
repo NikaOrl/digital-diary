@@ -85,9 +85,9 @@ export function CalendarMonth({
     >
       <View style={local.week}>
         {weekdays.map((day) => (
-          <Text key={day} style={local.weekday}>
-            {day}
-          </Text>
+          <View key={day} style={local.column}>
+            <Text style={local.weekday}>{day}</Text>
+          </View>
         ))}
       </View>
       {rows.map((row) => (
@@ -95,7 +95,7 @@ export function CalendarMonth({
           {Array.from({ length: 7 }, (_, index) => {
             const date = shift(row, index);
             if (!date.startsWith(month))
-              return <View key={date} style={local.space} />;
+              return <View key={date} style={local.column} />;
             const history = date < today;
             const entry = history ? days.get(date) : undefined;
             const training = sport.get(date);
@@ -140,82 +140,86 @@ export function CalendarMonth({
                     ? '#A9742E'
                     : '#DFE5D9';
             return (
-              <Pressable
-                key={date}
-                accessibilityRole="button"
-                accessibilityState={{ selected: active }}
-                accessibilityLabel={[
-                  date,
-                  actual ? 'Сегодня' : '',
-                  count && `Дела ${count}`,
-                  planned && `В плане: ${planned}`,
-                  hasEvents && 'События',
-                  minutes && `Фокус ${minutes}`,
-                  training && 'Спорт',
-                  award === 'all'
-                    ? 'Все дела выполнены'
-                    : award === 'main'
-                      ? 'Главное дело выполнено'
-                      : '',
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-                onPress={() => choose(date)}
-                style={[
-                  local.cell,
-                  {
-                    height: wide ? 63 : 47,
-                    backgroundColor: back,
-                    borderColor: border,
-                    borderWidth: actual || training ? 2 : 1,
-                  },
-                ]}
-              >
-                <Text
+              <View key={date} style={local.column}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                  accessibilityLabel={[
+                    date,
+                    actual ? 'Сегодня' : '',
+                    count && `Дела ${count}`,
+                    planned && `В плане: ${planned}`,
+                    hasEvents && 'События',
+                    minutes && `Фокус ${minutes}`,
+                    training && 'Спорт',
+                    award === 'all'
+                      ? 'Все дела выполнены'
+                      : award === 'main'
+                        ? 'Главное дело выполнено'
+                        : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                  onPress={() => choose(date)}
                   style={[
-                    local.number,
-                    wide && { fontSize: 14 },
-                    active && local.inverse,
+                    local.cell,
+                    {
+                      height: wide ? 63 : 47,
+                      backgroundColor: back,
+                      borderColor: border,
+                      borderWidth: actual || training ? 2 : 1,
+                    },
                   ]}
                 >
-                  {Number(date.slice(8))}
-                </Text>
-                {award && (
-                  <Image
-                    accessible={false}
-                    source={calendarArt[award]}
-                    style={[local.award, wide && { width: 25, height: 25 }]}
-                  />
-                )}
-                {training && (
-                  <Image
-                    accessible={false}
-                    source={calendarArt[training]}
-                    style={[local.training, wide && { width: 22, height: 22 }]}
-                  />
-                )}
-                {!training && hasEvents && !award && (
-                  <View
-                    style={[local.eventMark, active && local.inverseMark]}
-                  />
-                )}
-                {(count ||
-                  planned ||
-                  actual ||
-                  (history && !minutes && !training && !hasEvents)) && (
-                  <Text style={[local.detail, active && local.inverse]}>
-                    {count ||
-                      planned ||
-                      (actual ? (wide ? 'Сегодня' : 'СЕГ') : '—')}
+                  <Text
+                    style={[
+                      local.number,
+                      wide && { fontSize: 14 },
+                      active && local.inverse,
+                    ]}
+                  >
+                    {Number(date.slice(8))}
                   </Text>
-                )}
-                {minutes && (
-                  <Text style={[local.focus, active && local.focusInverse]}>
-                    {minutes}
-                    {wide ? ' мин' : ''}
-                  </Text>
-                )}
-              </Pressable>
+                  {award && (
+                    <Image
+                      accessible={false}
+                      source={calendarArt[award]}
+                      style={[local.award, wide && { width: 25, height: 25 }]}
+                    />
+                  )}
+                  {training && (
+                    <Image
+                      accessible={false}
+                      source={calendarArt[training]}
+                      style={[
+                        local.training,
+                        wide && { width: 22, height: 22 },
+                      ]}
+                    />
+                  )}
+                  {!training && hasEvents && !award && (
+                    <View
+                      style={[local.eventMark, active && local.inverseMark]}
+                    />
+                  )}
+                  {(count ||
+                    planned ||
+                    actual ||
+                    (history && !minutes && !training && !hasEvents)) && (
+                    <Text style={[local.detail, active && local.inverse]}>
+                      {count ||
+                        planned ||
+                        (actual ? (wide ? 'Сегодня' : 'СЕГ') : '—')}
+                    </Text>
+                  )}
+                  {minutes && (
+                    <Text style={[local.focus, active && local.focusInverse]}>
+                      {minutes}
+                      {wide ? ' мин' : ''}
+                    </Text>
+                  )}
+                </Pressable>
+              </View>
             );
           })}
         </View>
@@ -256,9 +260,8 @@ export function CalendarMonth({
 const local = StyleSheet.create({
   calendar: { paddingHorizontal: 16, paddingVertical: 16, gap: 5 },
   week: { flexDirection: 'row', gap: 4 },
-  space: { flex: 1 },
+  column: { flex: 1, minWidth: 0 },
   weekday: {
-    flex: 1,
     paddingHorizontal: 4,
     paddingTop: 9,
     paddingBottom: 5,
@@ -267,8 +270,6 @@ const local = StyleSheet.create({
     fontWeight: '700',
   },
   cell: {
-    flex: 1,
-    minWidth: 0,
     borderRadius: 9,
     paddingHorizontal: 4,
     paddingTop: 2,

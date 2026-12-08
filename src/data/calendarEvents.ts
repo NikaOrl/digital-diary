@@ -11,6 +11,10 @@ export type GoogleEvent = {
   id: string;
   title: string;
   calendar: string;
+  calendarId?: string;
+  eventId?: string;
+  writable?: boolean;
+  kind?: string;
   start: string;
   end: string;
   allDay: boolean;
@@ -21,6 +25,7 @@ export type CalendarEvent = {
   date: string;
   time: string;
   kind: CalendarKind;
+  google: GoogleEvent;
 };
 const timeFormat = new Intl.DateTimeFormat('ru', {
   hour: '2-digit',
@@ -70,7 +75,10 @@ export function arrangeEvents(
     const last = event.allDay
       ? shift(event.end, -1)
       : dateKey(new Date(Math.max(startTime.getTime(), endTime.getTime() - 1)));
-    const kind = classify(event.calendar, event.title);
+    const kind =
+      event.kind && Object.hasOwn(calendarKindLabels, event.kind)
+        ? (event.kind as CalendarKind)
+        : classify(event.calendar, event.title);
     for (
       let date = starts > first ? starts : first;
       date < end && date <= last;
@@ -82,7 +90,14 @@ export function arrangeEvents(
           ? timeFormat.format(startTime)
           : 'Продолжается';
       rows.push({
-        event: { id: event.id, title: event.title, date, time, kind },
+        event: {
+          id: event.id,
+          title: event.title,
+          date,
+          time,
+          kind,
+          google: event,
+        },
         order: event.allDay ? '0' : date === starts ? `2${time}` : '1',
       });
     }

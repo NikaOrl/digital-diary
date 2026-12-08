@@ -14,18 +14,62 @@ const startingLists: readonly DiaryList[] = [
 ];
 
 export function diaryLists(diary: Diary): DiaryList[] {
-  return [...startingLists, ...(diary.lists ?? [])];
-}
-
-export function isStartingList(id: string) {
-  return startingLists.some((list) => list.id === id);
+  return diary.listCatalog ?? [...startingLists, ...(diary.lists ?? [])];
 }
 
 function taskList(diary: Diary, task: Task) {
-  return diary.lists?.find(
+  return diaryLists(diary).find(
     (list): list is Extract<DiaryList, { kind: 'tasks' }> =>
-      list.id === task.listId && list.kind === 'tasks',
+      list.id === (task.listId ?? inboxId) && list.kind === 'tasks',
   );
+}
+
+export function saveDiaryList(diary: Diary, entry: DiaryList): Diary {
+  const lists = diaryLists(diary);
+  return {
+    ...diary,
+    listCatalog: lists.some((list) => list.id === entry.id)
+      ? lists.map((list) => (list.id === entry.id ? entry : list))
+      : [...lists, entry],
+  };
+}
+
+export function removeDiaryList(diary: Diary, listId: string): Diary {
+  const lists = diaryLists(diary);
+  if (listId === inboxId || !lists.some((list) => list.id === listId))
+    return diary;
+
+  const removed = new Set(
+    diary.tasks.filter((task) => task.listId === listId).map((task) => task.id),
+  );
+  const days = Object.fromEntries(
+    Object.entries(diary.days).map(([date, day]) => [
+      date,
+      day.mainTaskId && removed.has(day.mainTaskId)
+        ? { ...day, mainTaskId: undefined }
+        : day,
+    ]),
+  );
+  const timer =
+    diary.timerTaskId && removed.has(diary.timerTaskId)
+      ? {
+          timer: null,
+          timerTaskId: undefined,
+          timerDate: undefined,
+          timerMinutes: undefined,
+          timerRemaining: undefined,
+        }
+      : {};
+  return {
+    ...diary,
+    listCatalog: lists.filter((list) => list.id !== listId),
+    tasks: diary.tasks.filter((task) => !removed.has(task.id)),
+    shoppingItems: diary.shoppingItems?.filter(
+      (item) => item.listId !== listId,
+    ),
+    days,
+    ...timer,
+  };
 }
 
 export function taskListId(diary: Diary, task: Task) {

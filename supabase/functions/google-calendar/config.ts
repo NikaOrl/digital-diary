@@ -1,5 +1,6 @@
+export const writeScope = 'https://www.googleapis.com/auth/calendar.events';
 export const scopes = [
-  'https://www.googleapis.com/auth/calendar.events.readonly',
+  writeScope,
   'https://www.googleapis.com/auth/calendar.calendarlist.readonly',
 ];
 

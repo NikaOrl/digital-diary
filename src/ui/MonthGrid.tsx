@@ -20,9 +20,13 @@ export function MonthGrid({
   move,
   select,
   decoration,
+  compact = false,
+  minDate,
   tone,
 }: {
   title: string;
+  compact?: boolean;
+  minDate?: string;
   selected: string;
   monthDate?: string;
   marks: ReadonlyMap<string, string>;
@@ -32,7 +36,7 @@ export function MonthGrid({
   move: (date: string) => void;
   select: (date: string) => void;
 }) {
-  const wide = useWindowDimensions().width >= 920;
+  const wide = useWindowDimensions().width >= 920 && !compact;
   const month = monthDate.slice(0, 7);
   const year = Number(month.slice(0, 4));
   const monthIndex = Number(month.slice(5)) - 1;
@@ -52,6 +56,7 @@ export function MonthGrid({
         label="‹"
         style={styles.compactButton}
         accessibilityLabel="Предыдущий месяц"
+        disabled={Boolean(minDate && month <= minDate.slice(0, 7))}
         onPress={() => moveMonth(-1)}
       />
       <Button
@@ -85,6 +90,7 @@ export function MonthGrid({
             {dates.slice(index * 7, index * 7 + 7).map((date) => {
               if (!date.startsWith(month))
                 return <View key={date} style={styles.calendarSpacer} />;
+              const disabled = Boolean(minDate && date < minDate);
               const mark = marks.get(date);
               const detail = details?.get(date);
               const color = tone?.(date);
@@ -95,10 +101,12 @@ export function MonthGrid({
                   accessibilityLabel={[date, detail, mark]
                     .filter(Boolean)
                     .join(' · ')}
-                  accessibilityState={{ selected: selected === date }}
+                  accessibilityState={{ selected: selected === date, disabled }}
+                  disabled={disabled}
                   onPress={() => select(date)}
                   style={[
                     styles.calendarCell,
+                    disabled && styles.disabled,
                     wide && { minHeight: 61 },
                     mark && styles.calendarMarked,
                     color && {

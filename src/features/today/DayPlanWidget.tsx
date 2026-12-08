@@ -13,6 +13,7 @@ import { dayLimit, taskDetails } from '../../planning/dayPlan';
 import { taskSchedule } from '../../planning/taskLists';
 import { Button, Card } from '../../ui/components';
 import { styles } from '../../ui/styles';
+import { TaskEditor } from '../TaskEditor';
 
 export function DayPlanWidget({
   data,
@@ -36,9 +37,21 @@ export function DayPlanWidget({
   timerBusy: boolean;
 }) {
   const [showPlan, setShowPlan] = useState(false);
+  const [editingId, setEditingId] = useState<string>();
+  const editing = tasks.find(
+    (task) => task.id === editingId && !task.transferredTo,
+  );
 
   return (energy ?? 5) > 2 || showPlan ? (
     <>
+      {editing && (
+        <TaskEditor
+          task={editing}
+          today={today}
+          setData={setData}
+          close={() => setEditingId(undefined)}
+        />
+      )}
       <Card
         title="План на сегодня"
         accessory={
@@ -113,6 +126,14 @@ export function DayPlanWidget({
                       .join(' · ')}
                   </Text>
                 </View>
+                {task.source?.kind !== 'content' && !task.transferredTo && (
+                  <Button
+                    label="✎"
+                    style={styles.compactButton}
+                    accessibilityLabel={`Редактировать — ${task.title}`}
+                    onPress={() => setEditingId(task.id)}
+                  />
+                )}
                 {timed && !done && (
                   <Button
                     label="Таймер"

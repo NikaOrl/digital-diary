@@ -1,10 +1,9 @@
 import { useState } from 'react';
-import { Text, TextInput, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import {
   type Diary,
   type DiaryList,
-  isDiaryDate,
   type Task,
   taskDoneForDay,
 } from '../../diary';
@@ -23,9 +22,8 @@ import {
 import { inboxId, taskListId, taskSchedule } from '../planning/taskLists';
 import { Button, Card } from '../ui/components';
 import { styles } from '../ui/styles';
-
-const dates = ['Без даты', 'На дату', 'Дедлайн'] as const;
-type DateMode = (typeof dates)[number];
+import { TaskEditor } from './TaskEditor';
+import { TaskForm } from './TaskForm';
 
 export function TaskItems({
   data,
@@ -38,9 +36,7 @@ export function TaskItems({
   today: string;
   list: Extract<DiaryList, { kind: 'tasks' }>;
 }) {
-  const [title, setTitle] = useState('');
-  const [dateMode, setDateMode] = useState<DateMode>('Без даты');
-  const [date, setDate] = useState(today);
+  const [editingId, setEditingId] = useState<string>();
   const [newest, setNewest] = useState(false);
   const plan = tasksForDay(data, today);
   const main = data.days[today]?.mainTaskId;
@@ -57,71 +53,29 @@ export function TaskItems({
   );
   if (newest) items.reverse();
 
-  function add() {
-    if (!title.trim() || (dateMode !== 'Без даты' && !isDiaryDate(date)))
-      return;
-    const schedule: Task['schedule'] =
-      dateMode === 'Без даты'
-        ? undefined
-        : { kind: dateMode === 'На дату' ? 'date' : 'deadline', date };
+  const editing = items.find((task) => task.id === editingId);
+
+  function add(title: string, schedule: Task['schedule']) {
     const task = {
       ...createInboxTask(title, today, schedule),
       listId: list.id === inboxId ? undefined : list.id,
     };
     setData((current) => ({ ...current, tasks: [...current.tasks, task] }));
-    setTitle('');
-    setDateMode('Без даты');
-    setDate(today);
   }
 
   return (
     <>
       <Card title="Новое дело">
-        <TextInput
-          accessibilityLabel="Название нового дела"
-          placeholder="Например, заказать корм для кота"
-          value={title}
-          onChangeText={setTitle}
-          style={styles.input}
-        />
-        <Text style={styles.muted}>Когда выполнить?</Text>
-        <View style={styles.row}>
-          {dates.map((mode) => (
-            <Button
-              key={mode}
-              label={mode}
-              active={mode === dateMode}
-              onPress={() => setDateMode(mode)}
-            />
-          ))}
-        </View>
-        {dateMode !== 'Без даты' && (
-          <>
-            <TextInput
-              accessibilityLabel={
-                dateMode === 'Дедлайн' ? 'Дата дедлайна' : 'Дата выполнения'
-              }
-              placeholder="ГГГГ-ММ-ДД"
-              value={date}
-              onChangeText={setDate}
-              style={styles.input}
-            />
-            <Text style={styles.muted}>
-              {dateMode === 'Дедлайн'
-                ? 'Выполнить не позднее указанной даты.'
-                : 'Выполнить в выбранный день.'}
-            </Text>
-          </>
-        )}
-        <Button
-          label="Добавить в список"
-          active
-          disabled={
-            !title.trim() || (dateMode !== 'Без даты' && !isDiaryDate(date))
-          }
-          onPress={add}
-        />
+        <TaskForm today={today} onSave={add} />
       </Card>
+      {editing && (
+        <TaskEditor
+          task={editing}
+          today={today}
+          setData={setData}
+          close={() => setEditingId(undefined)}
+        />
+      )}
       <Card title={list.title}>
         <View style={styles.row}>
           <Button
@@ -153,11 +107,21 @@ export function TaskItems({
           const destinationFull = !hasPlanSpace(data, task, destination);
           return (
             <View key={task.id} style={styles.task}>
-              <Text style={styles.heading}>{task.title}</Text>
-              <Text style={styles.muted}>
-                {taskDetails(task, schedule)} · Добавлено{' '}
-                {task.createdOn ?? task.date}
-              </Text>
+              <View style={styles.row}>
+                <View style={styles.habitDetails}>
+                  <Text style={styles.heading}>{task.title}</Text>
+                  <Text style={styles.muted}>
+                    {taskDetails(task, schedule)} · Добавлено{' '}
+                    {task.createdOn ?? task.date}
+                  </Text>
+                </View>
+                <Button
+                  label="✎"
+                  style={styles.compactButton}
+                  accessibilityLabel={`Редактировать — ${task.title}`}
+                  onPress={() => setEditingId(task.id)}
+                />
+              </View>
               <View style={styles.row}>
                 {task.inPlan === false && (
                   <Button

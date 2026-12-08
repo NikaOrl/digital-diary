@@ -1,10 +1,16 @@
 import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import type { Diary } from '../../diary';
 import type { UpdateDiary } from '../data/types';
-import { diaryLists, inboxId, isStartingList } from '../planning/taskLists';
+import {
+  diaryLists,
+  inboxId,
+  removeDiaryList,
+  saveDiaryList,
+} from '../planning/taskLists';
 import { Button } from '../ui/components';
+import { EditorDialog } from '../ui/EditorDialog';
 import { styles } from '../ui/styles';
 import { ShoppingList } from './ShoppingList';
 import { TaskItems } from './TaskItems';
@@ -21,47 +27,68 @@ export function TaskList({
 }) {
   const [selectedId, setSelectedId] = useState(inboxId);
   const [editor, setEditor] = useState<'create' | 'edit'>();
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const lists = diaryLists(data);
   const selected = lists.find((list) => list.id === selectedId) ?? lists[0];
 
+  function closeEditor() {
+    setEditor(undefined);
+    setConfirmDelete(false);
+  }
+
   return (
     <>
-      <View style={styles.row}>
-        {lists.map((list) => (
+      <View style={[styles.row, local.toolbar]}>
+        <View style={[styles.row, local.tabs]}>
+          {lists.map((list) => (
+            <Button
+              key={list.id}
+              label={list.title}
+              active={selected.id === list.id}
+              onPress={() => setSelectedId(list.id)}
+            />
+          ))}
+        </View>
+        <View style={[styles.row, local.actions]}>
           <Button
-            key={list.id}
-            label={list.title}
-            active={selected.id === list.id}
-            onPress={() => {
-              setSelectedId(list.id);
-              setEditor(undefined);
-            }}
+            label="+ Список"
+            style={local.action}
+            onPress={() => setEditor('create')}
           />
-        ))}
-        <Button label="+ Список" onPress={() => setEditor('create')} />
-        {!isStartingList(selected.id) && (
-          <Button label="Настройки списка" onPress={() => setEditor('edit')} />
-        )}
+          <Button
+            label="⚙ Настройки"
+            accessibilityLabel={`Настройки списка «${selected.title}»`}
+            style={local.action}
+            onPress={() => setEditor('edit')}
+          />
+        </View>
       </View>
       {editor && (
-        <TaskListEditor
-          key={editor === 'edit' ? selected.id : 'new-list'}
-          list={editor === 'edit' ? selected : undefined}
-          onCancel={() => setEditor(undefined)}
-          onSave={(list) => {
-            setData((current) => ({
-              ...current,
-              lists:
-                editor === 'edit'
-                  ? (current.lists ?? []).map((item) =>
-                      item.id === list.id ? list : item,
-                    )
-                  : [...(current.lists ?? []), list],
-            }));
-            setSelectedId(list.id);
-            setEditor(undefined);
-          }}
-        />
+        <EditorDialog onClose={closeEditor}>
+          <TaskListEditor
+            key={editor === 'edit' ? selected.id : 'new-list'}
+            list={editor === 'edit' ? selected : undefined}
+            today={today}
+            onCancel={closeEditor}
+            onSave={(list) => {
+              setData((current) => saveDiaryList(current, list));
+              setSelectedId(list.id);
+              closeEditor();
+            }}
+            onDelete={
+              editor === 'edit' && selected.id !== inboxId
+                ? () => setConfirmDelete(true)
+                : undefined
+            }
+            confirmingDelete={editor === 'edit' && confirmDelete}
+            onCancelDelete={() => setConfirmDelete(false)}
+            onConfirmDelete={() => {
+              setData((current) => removeDiaryList(current, selected.id));
+              setSelectedId(inboxId);
+              closeEditor();
+            }}
+          />
+        </EditorDialog>
       )}
       {selected.kind === 'shopping' ? (
         <ShoppingList
@@ -87,3 +114,14 @@ export function TaskList({
     </>
   );
 }
+
+const local = StyleSheet.create({
+  toolbar: { justifyContent: 'space-between', columnGap: 20, rowGap: 8 },
+  tabs: { maxWidth: '100%' },
+  actions: { marginLeft: 'auto' },
+  action: {
+    backgroundColor: 'transparent',
+    borderWidth: 1,
+    borderColor: '#DFE5D9',
+  },
+});

@@ -10,7 +10,7 @@ import {
   taskTimerMinutes,
   type Trip,
 } from '../../diary';
-import { dayLimit, tasksForDay } from '../planning/dayPlan';
+import { automaticTaskId, dayLimit, tasksForDay } from '../planning/dayPlan';
 
 export const cellKey = (tripId: string, channel: ContentChannel) =>
   `${tripId}:${channel}`;
@@ -61,25 +61,39 @@ export function liveCell(data: Diary, key: string) {
   );
 }
 
-export function plannedContentPriority(data: Diary) {
-  const tripDates = new Map(
+function byContentPriority(data: Diary) {
+  const cells = new Map(
     (data.trips ?? []).flatMap((trip) =>
       contentChannels.map(
-        (channel) => [cellKey(trip.id, channel), tripDateOf(trip)] as const,
+        (channel, column) =>
+          [
+            cellKey(trip.id, channel),
+            { date: tripDateOf(trip), column },
+          ] as const,
       ),
     ),
   );
-  return (task: Task) =>
-    (task.source?.kind === 'content'
-      ? tripDates.get(task.source.externalId)
-      : undefined) ??
-    task.createdOn ??
-    task.date;
+  function priority(task: Task) {
+    const cell = task.source && cells.get(task.source.externalId);
+    return (
+      cell ?? {
+        date: task.createdOn ?? task.date,
+        column: contentChannels.length,
+      }
+    );
+  }
+  return (left: Task, right: Task) => {
+    const first = priority(left);
+    const second = priority(right);
+    return (
+      first.date.localeCompare(second.date) || first.column - second.column
+    );
+  };
 }
 
 export function fillContentPlan(data: Diary, today: string): Diary {
   const planned = tasksForDay(data, today);
-  const priority = plannedContentPriority(data);
+  const priority = byContentPriority(data);
   const content = planned.filter((task) => task.source?.kind === 'content');
 
   if (content.length) {
@@ -90,9 +104,7 @@ export function fillContentPlan(data: Diary, today: string): Diary {
       return task.done ? 4 : 3;
     };
     const kept = content.sort(
-      (left, right) =>
-        rank(left) - rank(right) ||
-        priority(left).localeCompare(priority(right)),
+      (left, right) => rank(left) - rank(right) || priority(left, right),
     )[0];
     if (content.length === 1 && kept.completion?.kind === 'focus') return data;
 
@@ -132,16 +144,18 @@ export function fillContentPlan(data: Diary, today: string): Diary {
         task.source?.kind === 'content' &&
         !task.done &&
         !task.transferredTo &&
+        task.skipAutoPlanOn !== today &&
         (task.inPlan === false || task.date < today) &&
         (task.createdOn ?? task.date) <= today,
     )
-    .sort((left, right) => priority(left).localeCompare(priority(right)));
+    .sort(priority);
   if (!next) return data;
 
   const copy = next.inPlan !== false;
   const assignment: Task = {
     ...next,
-    id: copy ? id() : next.id,
+    id: copy ? automaticTaskId(next.id, today) : next.id,
+    createdOn: next.createdOn ?? next.date,
     date: today,
     inPlan: true,
     completion: taskCompletion(next),

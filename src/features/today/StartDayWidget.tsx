@@ -1,17 +1,11 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import {
-  type Day,
-  type Diary,
-  type Task,
-  taskDoneForDay,
-} from '../../../diary';
-import { plannedContentPriority } from '../../data/content';
+import { type Day, type Diary, type Task } from '../../../diary';
 import type { UpdateDiary } from '../../data/types';
 import {
   addToDay,
-  availableForToday,
   clearMainTask,
+  mainTaskSuggestions,
 } from '../../planning/dayPlan';
 import { Button, Card } from '../../ui/components';
 import { styles } from '../../ui/styles';
@@ -36,12 +30,7 @@ export function StartDayWidget({
   openTasks: () => void;
 }) {
   const startComplete = steps === 3;
-  const candidates = [
-    ...availableForToday(data, date, plannedContentPriority(data)),
-    ...tasks.filter(
-      (task) => taskDoneForDay(data, task, date) && !task.transferredTo,
-    ),
-  ].slice(0, 3);
+  const candidates = mainTaskSuggestions(data, date, tasks);
   const updateDay = (delta: Day) =>
     setData((current) => ({
       ...current,
@@ -100,8 +89,8 @@ export function StartDayWidget({
         <>
           <Text style={styles.muted}>
             {candidates.length
-              ? 'Выбери дело из списка.'
-              : 'Добавь дело в общий список.'}
+              ? 'Выбери одно из дел на сегодня.'
+              : 'Добавь дело в один из списков.'}
           </Text>
           {candidates.map((task) => (
             <Button

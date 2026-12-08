@@ -13,7 +13,7 @@ import type { CloudSession } from '../data/supabase';
 import type { UpdateDiary } from '../data/types';
 import { useClock } from '../data/useClock';
 import { useDiaryRouter } from '../navigation/DiaryRouter';
-import { fillDeadlinePlan } from '../planning/dayPlan';
+import { fillTaskPlan } from '../planning/dayPlan';
 import { DiaryLayout } from './DiaryLayout';
 import { DiaryRouteContent } from './DiaryRouteContent';
 
@@ -40,7 +40,7 @@ export function DiaryScreen({
   const connection = useGoogleConnection(session);
   useEffect(() => {
     const fillPlan = (diary: Diary) =>
-      fillContentPlan(fillDeadlinePlan(diary, today), today);
+      fillTaskPlan(fillContentPlan(diary, today), today);
     if (ready && fillPlan(data) !== data) setData(fillPlan);
   }, [data, ready, today, setData]);
   const timerBusy = data.timer !== null || Boolean(data.timerRemaining);

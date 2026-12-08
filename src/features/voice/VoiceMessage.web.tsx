@@ -1,15 +1,9 @@
 import { useState } from 'react';
-import {
-  Linking,
-  Modal,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { Linking, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { id } from '../../../diary';
 import { Button } from '../../ui/components';
+import { EditorDialog } from '../../ui/EditorDialog';
 import { styles } from '../../ui/styles';
 import { localChatError, sendLocalMessage } from './localChatGPT.web';
 import { useDictation } from './useDictation.web';
@@ -256,11 +250,7 @@ export function VoiceMessage({
     return (
       <>
         {trigger}
-        {expanded && (
-          <Modal transparent animationType="fade" onRequestClose={close}>
-            <View style={local.backdrop}>{composer}</View>
-          </Modal>
-        )}
+        {expanded && <EditorDialog onClose={close}>{composer}</EditorDialog>}
       </>
     );
   }
@@ -275,14 +265,7 @@ export function VoiceMessage({
 }
 
 const local = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: '#25352555',
-    padding: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  dialog: { width: '100%', maxWidth: 520, marginTop: 0, padding: 16 },
+  dialog: { marginTop: 0, padding: 16 },
   trigger: { minHeight: 36, paddingHorizontal: 14 },
   panel: {
     backgroundColor: '#EDF2E6',

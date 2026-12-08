@@ -1,25 +1,30 @@
 import { useState } from 'react';
-import { TextInput, View } from 'react-native';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { type DiaryList, id, isDiaryDate, type PlanMode } from '../../diary';
 import { Button, Card } from '../ui/components';
+import { DatePicker } from '../ui/DatePicker';
 import { styles } from '../ui/styles';
 
 const listTypes = { tasks: 'Дела', shopping: 'Покупки' } as const;
-const planModes = {
-  manual: 'Добавлять вручную',
-  deadline: 'Автоматически по дате',
-  off: 'Без плана дня',
-} satisfies Record<PlanMode, string>;
-
 export function TaskListEditor({
   list,
+  today,
   onSave,
   onCancel,
+  onDelete,
+  confirmingDelete,
+  onCancelDelete,
+  onConfirmDelete,
 }: {
   list?: DiaryList;
+  today: string;
   onSave: (list: DiaryList) => void;
   onCancel: () => void;
+  onDelete?: () => void;
+  confirmingDelete: boolean;
+  onCancelDelete: () => void;
+  onConfirmDelete: () => void;
 }) {
   const [title, setTitle] = useState(list?.title ?? '');
   const [kind, setKind] = useState<DiaryList['kind']>(list?.kind ?? 'tasks');
@@ -29,8 +34,11 @@ export function TaskListEditor({
   const [deadline, setDeadline] = useState(
     list?.kind === 'tasks' ? (list.deadline ?? '') : '',
   );
+  const pastDeadline =
+    !list && kind === 'tasks' && Boolean(deadline) && deadline < today;
   const canSave =
     !!title.trim() &&
+    !pastDeadline &&
     (kind === 'shopping' || !deadline || isDiaryDate(deadline));
 
   function save() {
@@ -40,6 +48,26 @@ export function TaskListEditor({
       kind === 'shopping'
         ? { ...entry, kind }
         : { ...entry, kind, planMode, deadline: deadline || undefined },
+    );
+  }
+
+  if (confirmingDelete && list) {
+    return (
+      <Card title={`Удалить «${list.title}»?`}>
+        <Text style={styles.muted}>
+          {list.kind === 'tasks'
+            ? 'Все дела этого списка также будут удалены, включая дела в плане дня.'
+            : 'Все покупки этого списка также будут удалены.'}
+        </Text>
+        <View style={styles.row}>
+          <Button
+            label="Удалить список и записи"
+            active
+            onPress={onConfirmDelete}
+          />
+          <Button label="Отмена" onPress={onCancelDelete} />
+        </View>
+      </Card>
     );
   }
 
@@ -67,28 +95,60 @@ export function TaskListEditor({
       {kind === 'tasks' && (
         <>
           <View style={styles.row}>
-            {(['manual', 'deadline', 'off'] as const).map((option) => (
-              <Button
-                key={option}
-                label={planModes[option]}
-                active={planMode === option}
-                onPress={() => setPlanMode(option)}
-              />
-            ))}
+            <Button
+              label="Участвует в плане дня"
+              active={planMode !== 'off'}
+              onPress={() =>
+                setPlanMode((current) =>
+                  current === 'off' ? 'manual' : current,
+                )
+              }
+            />
+            <Button
+              label="Без плана дня"
+              active={planMode === 'off'}
+              onPress={() => setPlanMode('off')}
+            />
           </View>
-          <TextInput
-            accessibilityLabel="Общий дедлайн списка"
-            placeholder="Общий дедлайн · ГГГГ-ММ-ДД"
+          <Text style={styles.smallLabel}>Общий дедлайн</Text>
+          <DatePicker
+            label="Общий дедлайн списка"
             value={deadline}
-            onChangeText={setDeadline}
-            style={styles.input}
+            today={today}
+            minDate={list ? undefined : today}
+            onChange={setDeadline}
+            clearable
           />
+          {pastDeadline && (
+            <Text style={styles.error}>
+              Выбери сегодняшний дедлайн или позже.
+            </Text>
+          )}
         </>
       )}
-      <View style={styles.row}>
+      <View style={[styles.row, local.footer]}>
         <Button label="Сохранить" active disabled={!canSave} onPress={save} />
         <Button label="Отмена" onPress={onCancel} />
       </View>
+      {onDelete && (
+        <View style={local.deleteSection}>
+          <Button
+            label="Удалить список"
+            style={local.deleteButton}
+            onPress={onDelete}
+          />
+        </View>
+      )}
     </Card>
   );
 }
+
+const local = StyleSheet.create({
+  footer: { justifyContent: 'flex-end' },
+  deleteSection: {
+    borderTopWidth: 1,
+    borderTopColor: '#DFE5D9',
+    paddingTop: 8,
+  },
+  deleteButton: { backgroundColor: '#F7E5E3' },
+});

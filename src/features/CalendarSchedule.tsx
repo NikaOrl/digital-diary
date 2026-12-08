@@ -1,9 +1,12 @@
+import { useState } from 'react';
 import { Text, View } from 'react-native';
 
-import { calendarKindLabels } from '../data/calendarEvents';
+import { type CalendarEvent, calendarKindLabels } from '../data/calendarEvents';
 import type { useCalendarMonth } from '../data/googleCalendar';
-import { Card } from '../ui/components';
+import { Button, Card } from '../ui/components';
+import { EditorDialog } from '../ui/EditorDialog';
 import { styles } from '../ui/styles';
+import { CalendarEventEditor } from './CalendarEventEditor';
 
 type Calendar = ReturnType<typeof useCalendarMonth>;
 const colors = {
@@ -22,12 +25,18 @@ export function CalendarSchedule({
   date: string;
   mode: 'today' | 'calendar' | 'health';
 }) {
+  const [editor, setEditor] = useState<{
+    date: string;
+    event?: CalendarEvent;
+  }>();
   const { connection, loading, error, needsReconnect } = calendar;
   const events = calendar.events.filter(
     (event) =>
       event.date === date && (mode !== 'health' || event.kind !== 'personal'),
   );
   const connected = connection?.status.connected;
+  const activeEditor = editor?.date === date ? editor : undefined;
+  const canEdit = mode !== 'health' && connected && !needsReconnect;
   const glyph = { sport: '◇', health: '♡', beauty: '✧', personal: '▦' };
   return (
     <Card
@@ -59,6 +68,20 @@ export function CalendarSchedule({
       {connected && !loading && !error && !events.length && (
         <Text style={styles.muted}>Нет событий на выбранный день.</Text>
       )}
+      {canEdit && !activeEditor && (
+        <Button label="+ Событие" onPress={() => setEditor({ date })} />
+      )}
+      {activeEditor && canEdit && connection && (
+        <EditorDialog maxWidth={620} onClose={() => setEditor(undefined)}>
+          <CalendarEventEditor
+            key={activeEditor.event?.id ?? date}
+            connection={connection}
+            date={date}
+            event={activeEditor.event}
+            onClose={() => setEditor(undefined)}
+          />
+        </EditorDialog>
+      )}
       {events.map((event) => (
         <View key={event.id} style={[styles.row, styles.sportEvent]}>
           <Text style={styles.smallLabel}>{event.time}</Text>
@@ -72,15 +95,22 @@ export function CalendarSchedule({
           <Text style={styles.smallLabel}>
             {calendarKindLabels[event.kind]}
           </Text>
+          {canEdit && (
+            <Button
+              label="Редактировать"
+              accessibilityLabel={`Редактировать ${event.title}`}
+              onPress={() => setEditor({ date, event })}
+            />
+          )}
         </View>
       ))}
-      <Text style={styles.muted}>
-        {mode === 'today'
-          ? 'События не занимают места в плане из 5 дел.'
-          : mode === 'calendar'
-            ? 'Только просмотр.'
+      {mode !== 'calendar' && (
+        <Text style={styles.muted}>
+          {mode === 'today'
+            ? 'События не занимают места в плане из 5 дел.'
             : 'Спорт, здоровье и красота.'}
-      </Text>
+        </Text>
+      )}
     </Card>
   );
 }
