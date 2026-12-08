@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
-import { Pressable, Text, useWindowDimensions, View } from 'react-native';
+import { Text, useWindowDimensions, View } from 'react-native';
 
 import { dateKey, shift, startOfWeek } from '../../diary';
 import { Button, Card } from './components';
 import { styles } from './styles';
+import { TouchPressable } from './TouchPressable';
 
 const weekdays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 const monthFormat = new Intl.DateTimeFormat('ru', {
@@ -22,11 +23,13 @@ export function MonthGrid({
   decoration,
   compact = false,
   minDate,
+  maxDate,
   tone,
 }: {
   title: string;
   compact?: boolean;
   minDate?: string;
+  maxDate?: string;
   selected: string;
   monthDate?: string;
   marks: ReadonlyMap<string, string>;
@@ -63,6 +66,7 @@ export function MonthGrid({
         label="›"
         style={styles.compactButton}
         accessibilityLabel="Следующий месяц"
+        disabled={Boolean(maxDate && month >= maxDate.slice(0, 7))}
         onPress={() => moveMonth(1)}
       />
     </View>
@@ -90,12 +94,15 @@ export function MonthGrid({
             {dates.slice(index * 7, index * 7 + 7).map((date) => {
               if (!date.startsWith(month))
                 return <View key={date} style={styles.calendarSpacer} />;
-              const disabled = Boolean(minDate && date < minDate);
+              const disabled = Boolean(
+                (minDate && date < minDate) || (maxDate && date > maxDate),
+              );
               const mark = marks.get(date);
               const detail = details?.get(date);
               const color = tone?.(date);
               return (
-                <Pressable
+                <TouchPressable
+                  dense
                   key={date}
                   accessibilityRole="button"
                   accessibilityLabel={[date, detail, mark]
@@ -156,7 +163,7 @@ export function MonthGrid({
                               : '•'}
                         </Text>
                       )}
-                </Pressable>
+                </TouchPressable>
               );
             })}
           </View>

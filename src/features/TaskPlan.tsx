@@ -4,6 +4,7 @@ import { Text, TextInput, View } from 'react-native';
 import { type Diary, id, shift, type Task } from '../../diary';
 import type { UpdateDiary } from '../data/types';
 import { dayLimit, tasksForDay } from '../planning/dayPlan';
+import { Checkbox } from '../ui/Checkbox';
 import { Button, Card } from '../ui/components';
 import { styles } from '../ui/styles';
 
@@ -82,13 +83,10 @@ export function TaskPlan({
     return (
       <View key={task.id} style={styles.task}>
         <View style={styles.row}>
-          <Button
-            label={task.done ? '✓' : '○'}
-            active={task.done}
-            accessibilityLabel={
-              (task.done ? 'Снять отметку: ' : 'Выполнить: ') + task.title
-            }
-            onPress={() => updateTask(task.id, { done: !task.done })}
+          <Checkbox
+            checked={task.done}
+            label={(task.done ? 'Снять отметку: ' : 'Выполнить: ') + task.title}
+            onToggle={() => updateTask(task.id, { done: !task.done })}
           />
           <Text style={[styles.taskTitle, task.done && styles.crossed]}>
             {task.time ? `${task.time}  ` : ''}

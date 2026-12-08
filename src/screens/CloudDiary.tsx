@@ -351,7 +351,7 @@ export function CloudDiary() {
     return (
       <SafeAreaView style={styles.shell}>
         <ScrollView contentContainerStyle={styles.content}>
-          <Card title="Тихий день">
+          <Card title="digital diary">
             <Text accessibilityLiveRegion="polite" style={styles.muted}>
               {status === 'restoring'
                 ? 'Открываю облачный дневник…'

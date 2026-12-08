@@ -1,13 +1,5 @@
 import { useState } from 'react';
-import {
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import {
   type ContentChannel,
@@ -18,10 +10,12 @@ import {
 } from '../../diary';
 import { cellKey, createTrip, liveCell, tripDateOf } from '../data/content';
 import type { UpdateDiary } from '../data/types';
+import { Checkbox } from '../ui/Checkbox';
 import { Button, Card } from '../ui/components';
+import { DatePicker } from '../ui/DatePicker';
 import { styles } from '../ui/styles';
+import { TouchPressable } from '../ui/TouchPressable';
 import { ManualTime } from './ManualTime';
-import { TripDateField } from './TripDateField';
 
 const dateFormat = new Intl.DateTimeFormat('ru', {
   day: 'numeric',
@@ -123,7 +117,9 @@ export function Content({
               maxLength={80}
               onChangeText={setTitle}
             />
-            <TripDateField
+            <Text style={styles.smallLabel}>Дата поездки</Text>
+            <DatePicker
+              label="Дата поездки"
               value={tripDate}
               today={today}
               onChange={setTripDate}
@@ -146,7 +142,9 @@ export function Content({
         {editingDate && dateEditTrip && (
           <View style={[styles.group, local.form]}>
             <Text style={styles.journalHeading}>{dateEditTrip.title}</Text>
-            <TripDateField
+            <Text style={styles.smallLabel}>Дата поездки</Text>
+            <DatePicker
+              label="Дата поездки"
               key={editingDate.id}
               value={editingDate.date}
               today={today}
@@ -206,7 +204,7 @@ export function Content({
                   <Text numberOfLines={2} style={[styles.heading, local.label]}>
                     {trip.title}
                   </Text>
-                  <Pressable
+                  <TouchPressable
                     accessibilityRole="button"
                     accessibilityLabel={`Изменить дату поездки: ${trip.title}`}
                     style={local.tripDate}
@@ -218,7 +216,7 @@ export function Content({
                     <Text style={[styles.muted, local.dateLabel]}>
                       {formatTripDate(trip)}
                     </Text>
-                  </Pressable>
+                  </TouchPressable>
                 </View>
                 {contentChannels.map((channel) => {
                   const key = cellKey(trip.id, channel);
@@ -235,31 +233,13 @@ export function Content({
                         active && local.selected,
                       ]}
                     >
-                      <Pressable
-                        accessibilityRole="checkbox"
-                        aria-checked={!!item?.done}
-                        accessibilityLabel={`${trip.title}, ${channel}`}
-                        onPress={() => toggle(key)}
-                        {...(Platform.OS === 'web' && {
-                          onKeyDown: (event: React.KeyboardEvent) => {
-                            if (event.key !== ' ') return;
-                            event.preventDefault();
-                            if (!event.repeat) toggle(key);
-                          },
-                        })}
+                      <Checkbox
+                        checked={Boolean(item?.done)}
+                        label={`${trip.title}, ${channel}`}
+                        onToggle={() => toggle(key)}
                         style={local.checkTarget}
-                      >
-                        <View
-                          aria-hidden
-                          style={[
-                            local.checkBox,
-                            item?.done && local.checkBoxDone,
-                          ]}
-                        >
-                          {item?.done && <View style={local.checkMark} />}
-                        </View>
-                      </Pressable>
-                      <Pressable
+                      />
+                      <TouchPressable
                         accessibilityRole="button"
                         accessibilityLabel={`Заметка: ${trip.title}, ${channel}`}
                         onPress={() => {
@@ -275,7 +255,7 @@ export function Content({
                         >
                           {trip.notes[channel] || '+ Заметка'}
                         </Text>
-                      </Pressable>
+                      </TouchPressable>
                     </View>
                   );
                 })}
@@ -427,29 +407,6 @@ const local = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     minHeight: 48,
-  },
-  checkBox: {
-    width: 36,
-    height: 36,
-    borderWidth: 2,
-    borderRadius: 9,
-    borderColor: '#55714C',
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  checkBoxDone: {
-    backgroundColor: '#31572B',
-    borderColor: '#31572B',
-  },
-  checkMark: {
-    width: 10,
-    height: 18,
-    borderBottomWidth: 3,
-    borderRightWidth: 3,
-    borderColor: '#FFFFFF',
-    marginTop: -4,
-    transform: [{ rotate: '45deg' }],
   },
   noteTarget: {
     alignItems: 'center',

@@ -7,6 +7,7 @@ import { useLocalDiary } from './src/data/useLocalDiary';
 import { DiaryRouterProvider } from './src/navigation/DiaryRouter';
 import { CloudDiary } from './src/screens/CloudDiary';
 import { DiaryScreen } from './src/screens/DiaryScreen';
+import { TabletControlsProvider } from './src/ui/TouchPressable';
 
 function LocalDiary() {
   return <DiaryScreen {...useLocalDiary()} />;
@@ -41,9 +42,11 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
-      <DiaryRouterProvider>
-        {cloudConfigured ? <CloudDiary /> : <LocalDiary />}
-      </DiaryRouterProvider>
+      <TabletControlsProvider>
+        <DiaryRouterProvider>
+          {cloudConfigured ? <CloudDiary /> : <LocalDiary />}
+        </DiaryRouterProvider>
+      </TabletControlsProvider>
     </SafeAreaProvider>
   );
 }

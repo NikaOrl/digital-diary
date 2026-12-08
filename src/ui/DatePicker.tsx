@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { isDiaryDate } from '../../diary';
 import { Button } from './components';
 import { EditorDialog } from './EditorDialog';
 import { MonthGrid } from './MonthGrid';
 import { styles } from './styles';
+import { TouchPressable } from './TouchPressable';
 
 const noMarks = new Map<string, string>();
 const dateFormat = new Intl.DateTimeFormat('ru', {
@@ -21,6 +22,7 @@ export function DatePicker({
   onChange,
   clearable = false,
   minDate,
+  maxDate,
 }: {
   label: string;
   value: string;
@@ -28,12 +30,16 @@ export function DatePicker({
   onChange: (date: string) => void;
   clearable?: boolean;
   minDate?: string;
+  maxDate?: string;
 }) {
   const [month, setMonth] = useState<string>();
+  const currentDate = isDiaryDate(value) ? value : today;
   const firstMonth =
-    isDiaryDate(value) && (!minDate || value >= minDate)
-      ? value
-      : (minDate ?? today);
+    minDate && currentDate < minDate
+      ? minDate
+      : maxDate && currentDate > maxDate
+        ? maxDate
+        : currentDate;
   const caption = isDiaryDate(value)
     ? dateFormat.format(new Date(`${value}T12:00:00`))
     : 'Выбрать дату';
@@ -41,7 +47,7 @@ export function DatePicker({
   return (
     <>
       <View style={styles.row}>
-        <Pressable
+        <TouchPressable
           accessibilityRole="button"
           accessibilityLabel={`${label}: ${caption}`}
           accessibilityState={{ expanded: Boolean(month) }}
@@ -49,7 +55,7 @@ export function DatePicker({
           style={[styles.button, local.trigger]}
         >
           <Text style={styles.buttonLabel}>▦ {caption}</Text>
-        </Pressable>
+        </TouchPressable>
         {clearable && value && (
           <Button
             label="Сбросить"
@@ -67,6 +73,7 @@ export function DatePicker({
             title="Месячный календарь"
             compact
             minDate={minDate}
+            maxDate={maxDate}
             monthDate={month}
             marks={noMarks}
             selected={value}

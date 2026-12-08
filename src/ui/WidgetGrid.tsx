@@ -9,7 +9,7 @@ export type Widget = {
 
 type Size = { width: number; height: number };
 
-const gap = 14;
+const gap = 8;
 const minColumnWidth = 280;
 
 export function WidgetGrid({

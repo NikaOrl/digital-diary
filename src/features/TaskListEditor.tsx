@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { type DiaryList, id, isDiaryDate, type PlanMode } from '../../diary';
-import { Button, Card } from '../ui/components';
+import { Button } from '../ui/components';
 import { DatePicker } from '../ui/DatePicker';
+import { DialogPanel } from '../ui/EditorDialog';
 import { styles } from '../ui/styles';
 
 const listTypes = { tasks: 'Дела', shopping: 'Покупки' } as const;
@@ -53,7 +54,7 @@ export function TaskListEditor({
 
   if (confirmingDelete && list) {
     return (
-      <Card title={`Удалить «${list.title}»?`}>
+      <DialogPanel title={`Удалить «${list.title}»?`} onClose={onCancel}>
         <Text style={styles.muted}>
           {list.kind === 'tasks'
             ? 'Все дела этого списка также будут удалены, включая дела в плане дня.'
@@ -67,12 +68,15 @@ export function TaskListEditor({
           />
           <Button label="Отмена" onPress={onCancelDelete} />
         </View>
-      </Card>
+      </DialogPanel>
     );
   }
 
   return (
-    <Card title={list ? 'Настройки списка' : 'Новый список'}>
+    <DialogPanel
+      title={list ? 'Настройки списка' : 'Новый список'}
+      onClose={onCancel}
+    >
       <TextInput
         accessibilityLabel="Название списка"
         placeholder="Например, поездка в Казахстан"
@@ -148,7 +152,7 @@ export function TaskListEditor({
           onPress={save}
         />
       </View>
-    </Card>
+    </DialogPanel>
   );
 }
 

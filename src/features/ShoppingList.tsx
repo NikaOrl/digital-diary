@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { type Diary, type DiaryList, id } from '../../diary';
 import type { UpdateDiary } from '../data/types';
 import { addNeededItem } from '../planning/taskLists';
+import { Checkbox } from '../ui/Checkbox';
 import { Button, Card } from '../ui/components';
 import { styles } from '../ui/styles';
 import { ShoppingItemEditor } from './ShoppingItemEditor';
@@ -91,15 +92,11 @@ export function ShoppingList({
                 key={item.id}
                 style={[local.item, !needed && local.boughtItem]}
               >
-                <Pressable
-                  accessibilityRole="checkbox"
-                  accessibilityLabel={item.title}
-                  accessibilityState={{ checked: !item.needed }}
-                  style={({ pressed }) => [
-                    local.checkArea,
-                    pressed && local.pressed,
-                  ]}
-                  onPress={() =>
+                <Checkbox
+                  label={item.title}
+                  checked={!item.needed}
+                  style={local.checkArea}
+                  onToggle={() =>
                     setData((current) => ({
                       ...current,
                       shoppingItems: (current.shoppingItems ?? []).map(
@@ -111,12 +108,6 @@ export function ShoppingList({
                     }))
                   }
                 >
-                  <View
-                    accessible={false}
-                    style={[local.checkbox, !needed && local.checked]}
-                  >
-                    {!needed && <Text style={local.checkmark}>✓</Text>}
-                  </View>
                   <Text
                     style={[
                       styles.taskTitle,
@@ -126,7 +117,7 @@ export function ShoppingList({
                   >
                     {item.title}
                   </Text>
-                </Pressable>
+                </Checkbox>
                 <Button
                   icon="✎"
                   accessibilityLabel={`Редактировать покупку — ${item.title}`}
@@ -172,24 +163,6 @@ const local = StyleSheet.create({
     minWidth: 44,
   },
   boughtItem: { backgroundColor: '#F7F8F4' },
-  pressed: { opacity: 0.72 },
-  checkbox: {
-    width: 30,
-    height: 30,
-    borderRadius: 8,
-    borderWidth: 2,
-    borderColor: '#708366',
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  checked: { borderColor: '#37582B', backgroundColor: '#37582B' },
-  checkmark: {
-    color: '#FFFFFF',
-    fontSize: 21,
-    lineHeight: 24,
-    fontWeight: '700',
-  },
   itemTitle: { fontSize: 17, lineHeight: 23, fontWeight: '600' },
   empty: { fontSize: 15, paddingVertical: 8 },
 });

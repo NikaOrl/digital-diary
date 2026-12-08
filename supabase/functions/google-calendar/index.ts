@@ -41,8 +41,8 @@ function json(body: unknown, status = 200) {
 function confirmation(success: boolean) {
   return new Response(
     success
-      ? 'Google Календарь подключён. Вернись в «Тихий день».'
-      : 'Подключение не завершилось. Вернись в «Тихий день» и повтори попытку.',
+      ? 'Google Календарь подключён. Вернись в «digital diary».'
+      : 'Подключение не завершилось. Вернись в «digital diary» и повтори попытку.',
     {
       status: success ? 200 : 400,
       headers: {

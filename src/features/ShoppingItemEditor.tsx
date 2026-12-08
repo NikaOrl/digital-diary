@@ -4,8 +4,8 @@ import { StyleSheet, Text, TextInput, View } from 'react-native';
 import type { ShoppingItem } from '../../diary';
 import type { UpdateDiary } from '../data/types';
 import { findShoppingItem, renameShoppingItem } from '../planning/taskLists';
-import { Button, Card } from '../ui/components';
-import { EditorDialog } from '../ui/EditorDialog';
+import { Button } from '../ui/components';
+import { DialogPanel, EditorDialog } from '../ui/EditorDialog';
 import { styles } from '../ui/styles';
 
 export function ShoppingItemEditor({
@@ -35,7 +35,7 @@ export function ShoppingItemEditor({
   return (
     <EditorDialog onClose={close}>
       {confirmDelete ? (
-        <Card title="Удалить покупку?">
+        <DialogPanel title="Удалить покупку?" onClose={close}>
           <Text style={styles.taskTitle}>{item.title}</Text>
           <View style={[styles.row, local.actions]}>
             <Button label="Назад" onPress={() => setConfirmDelete(false)} />
@@ -54,9 +54,9 @@ export function ShoppingItemEditor({
               }}
             />
           </View>
-        </Card>
+        </DialogPanel>
       ) : (
-        <Card title="Редактировать покупку">
+        <DialogPanel title="Редактировать покупку" onClose={close}>
           <TextInput
             accessibilityLabel="Новое название покупки"
             style={styles.input}
@@ -89,7 +89,7 @@ export function ShoppingItemEditor({
               onPress={save}
             />
           </View>
-        </Card>
+        </DialogPanel>
       )}
     </EditorDialog>
   );

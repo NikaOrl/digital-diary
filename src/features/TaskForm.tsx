@@ -1,17 +1,11 @@
 import { useState } from 'react';
-import {
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { isDiaryDate, type Task } from '../../diary';
 import { Button } from '../ui/components';
 import { DatePicker } from '../ui/DatePicker';
 import { styles } from '../ui/styles';
+import { TouchPressable } from '../ui/TouchPressable';
 
 type Schedule = Task['schedule'];
 const dateModes = [
@@ -75,10 +69,10 @@ export function TaskForm({
   const timing = (
     <View style={[styles.row, inline && local.timing]}>
       {inline && timingLabel}
-      <View style={[styles.row, inline && local.dateModes]}>
+      <View style={[styles.row, (inline || task) && local.dateModes]}>
         {dateModes.map(({ key, label }) =>
-          inline ? (
-            <Pressable
+          inline || task ? (
+            <TouchPressable
               key={key}
               accessibilityRole="button"
               accessibilityState={{ selected: key === mode }}
@@ -90,7 +84,7 @@ export function TaskForm({
               onPress={() => setMode(key)}
             >
               <Text style={styles.buttonLabel}>{label}</Text>
-            </Pressable>
+            </TouchPressable>
           ) : (
             <Button
               key={key}
@@ -107,13 +101,16 @@ export function TaskForm({
 
   return (
     <>
+      {task && <Text style={styles.smallLabel}>Название дела</Text>}
       <TextInput
         accessibilityLabel={task ? 'Название дела' : 'Название нового дела'}
         placeholder="Например, заказать корм для кота"
         value={title}
-        onChangeText={setTitle}
+        multiline={Boolean(task)}
+        submitBehavior="submit"
+        onChangeText={(text) => setTitle(text.replace(/[\r\n]+/g, ' '))}
         onSubmitEditing={submit}
-        style={styles.input}
+        style={[styles.input, task && local.editTitle]}
       />
       {pastDate && (
         <Text style={styles.error}>Выбери сегодняшнюю дату или позже.</Text>
@@ -128,9 +125,9 @@ export function TaskForm({
           {timingLabel}
           {timing}
           {dateInput}
-          <View style={styles.row}>
-            {submitButton}
+          <View style={[styles.row, local.submit]}>
             {onCancel && <Button label="Отмена" onPress={onCancel} />}
+            {submitButton}
           </View>
         </>
       )}
@@ -139,6 +136,7 @@ export function TaskForm({
 }
 
 const local = StyleSheet.create({
+  editTitle: { minHeight: 62, textAlignVertical: 'top' },
   toolbar: { justifyContent: 'space-between', columnGap: 20, rowGap: 10 },
   timing: { maxWidth: '100%', columnGap: 10 },
   dateModes: {

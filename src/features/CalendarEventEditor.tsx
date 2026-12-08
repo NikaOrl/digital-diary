@@ -11,7 +11,9 @@ import {
   calendarError,
   type useGoogleConnection,
 } from '../data/googleCalendar';
-import { Button, Card } from '../ui/components';
+import { Button } from '../ui/components';
+import { DatePicker } from '../ui/DatePicker';
+import { DialogPanel } from '../ui/EditorDialog';
 import { styles } from '../ui/styles';
 
 type Connection = ReturnType<typeof useGoogleConnection>;
@@ -217,7 +219,10 @@ export function CalendarEventEditor({
   );
 
   return (
-    <Card title={event ? 'Редактировать событие' : 'Новое событие'}>
+    <DialogPanel
+      title={event ? 'Редактировать событие' : 'Новое событие'}
+      onClose={onClose}
+    >
       {event ? (
         <Text style={styles.muted}>{original?.calendar}</Text>
       ) : (
@@ -293,17 +298,25 @@ export function CalendarEventEditor({
         active={allDay}
         onPress={() => setAllDay(!allDay)}
       />
-      {input(
-        'Начало · дата',
-        startDate,
-        (value) => {
+      <Text style={styles.smallLabel}>Начало · дата</Text>
+      <DatePicker
+        label="Дата начала события"
+        today={date}
+        value={startDate}
+        onChange={(value) => {
           setStartDate(value);
-          if (startDate === endDate) setEndDate(value);
-        },
-        'ГГГГ-ММ-ДД',
-      )}
+          if (startDate === endDate || value > endDate) setEndDate(value);
+        }}
+      />
       {!allDay && input('Начало · время', startTime, setStartTime, 'ЧЧ:ММ')}
-      {input('Окончание · дата', endDate, setEndDate, 'ГГГГ-ММ-ДД')}
+      <Text style={styles.smallLabel}>Окончание · дата</Text>
+      <DatePicker
+        label="Дата окончания события"
+        today={date}
+        value={endDate}
+        minDate={startDate}
+        onChange={setEndDate}
+      />
       {!allDay && input('Окончание · время', endTime, setEndTime, 'ЧЧ:ММ')}
       {!!error && (
         <Text accessibilityRole="alert" style={styles.error}>
@@ -319,6 +332,6 @@ export function CalendarEventEditor({
         />
         <Button label="Отмена" disabled={saving} onPress={onClose} />
       </View>
-    </Card>
+    </DialogPanel>
   );
 }

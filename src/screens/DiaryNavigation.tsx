@@ -1,8 +1,9 @@
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 
 import { type Destination, routeLabel } from '../navigation/routes';
 import { Card } from '../ui/components';
 import { styles } from '../ui/styles';
+import { TouchPressable } from '../ui/TouchPressable';
 
 const groups = [
   {
@@ -48,7 +49,6 @@ export function DiaryNavigation({
     return (
       <View style={styles.sideNav}>
         <ScrollView contentContainerStyle={styles.sideNavContent}>
-          <Text style={styles.brand}>☀ Тихий день</Text>
           {groups.map((group) => (
             <View key={group.label} style={styles.sideNavGroup}>
               <Text style={styles.sectionLabel}>
@@ -57,7 +57,7 @@ export function DiaryNavigation({
               {group.sections.map((section) => {
                 const selected = current === section;
                 return (
-                  <Pressable
+                  <TouchPressable
                     key={section}
                     accessibilityRole="button"
                     accessibilityLabel={routeLabel(section)}
@@ -82,13 +82,13 @@ export function DiaryNavigation({
                     >
                       {routeLabel(section)}
                     </Text>
-                  </Pressable>
+                  </TouchPressable>
                 );
               })}
             </View>
           ))}
           {showAccount ? (
-            <Pressable
+            <TouchPressable
               accessibilityRole="button"
               accessibilityLabel="Облачный аккаунт"
               onPress={() => navigate('account')}
@@ -100,7 +100,7 @@ export function DiaryNavigation({
               <Text accessibilityLiveRegion="polite" style={styles.smallLabel}>
                 {status}
               </Text>
-            </Pressable>
+            </TouchPressable>
           ) : (
             <Text accessibilityLiveRegion="polite" style={styles.syncBadge}>
               {status}
@@ -118,7 +118,7 @@ export function DiaryNavigation({
           (section === 'sections' &&
             !mobileDestinations.some((destination) => destination === current));
         return (
-          <Pressable
+          <TouchPressable
             key={section}
             accessibilityRole="button"
             accessibilityLabel={routeLabel(section)}
@@ -137,7 +137,7 @@ export function DiaryNavigation({
             >
               {routeLabel(section)}
             </Text>
-          </Pressable>
+          </TouchPressable>
         );
       })}
     </View>
@@ -152,7 +152,7 @@ export function SectionsMenu({
   return (
     <Card title="Дневник">
       {sections.map((section) => (
-        <Pressable
+        <TouchPressable
           key={section}
           accessibilityRole="button"
           accessibilityLabel={routeLabel(section)}
@@ -166,7 +166,7 @@ export function SectionsMenu({
           <Text accessible={false} style={styles.mobileTabIcon}>
             ›
           </Text>
-        </Pressable>
+        </TouchPressable>
       ))}
     </Card>
   );

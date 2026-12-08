@@ -120,12 +120,6 @@ export const styles = StyleSheet.create({
     paddingVertical: 6,
     paddingHorizontal: 8,
   },
-  brand: {
-    fontFamily: sans,
-    color: palette.forest,
-    fontSize: 20,
-    fontWeight: '800',
-  },
   hero: {
     ...gradient(heroGradient),
     backgroundColor: '#EBF0E4',
@@ -321,13 +315,6 @@ export const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
     fontWeight: '700',
   },
-  focusAction: { alignSelf: 'center' },
-  focusActions: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
   cardHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -372,6 +359,7 @@ export const styles = StyleSheet.create({
     gap: 9,
     boxShadow: '0 2px 8px rgba(31, 58, 18, 0.05)',
   },
+  dashboardCard: { padding: 11, gap: 6, borderRadius: 18 },
   group: { gap: 8 },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
   habitDetails: { flex: 1, gap: 2 },

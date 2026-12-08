@@ -1,7 +1,8 @@
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, Text, View } from 'react-native';
 
 import { formatPoints } from '../../diary';
 import { styles } from '../ui/styles';
+import { TouchPressable } from '../ui/TouchPressable';
 import { VoiceMessage } from './voice/VoiceMessage';
 
 export function DailyProgress({
@@ -31,14 +32,14 @@ export function DailyProgress({
         <Text accessibilityRole="header" style={styles.journalHeading}>
           У Клубочка важная миссия
         </Text>
-        <Pressable
+        <TouchPressable
           accessibilityRole="button"
           accessibilityLabel={`Баллы за всё время: ${formatPoints(points)}`}
           onPress={openRewards}
           style={local.points}
         >
           <Text style={styles.points}>{formatPoints(points)} за всё время</Text>
-        </Pressable>
+        </TouchPressable>
       </View>
       <View style={wide && local.progressWide}>
         <View
@@ -77,12 +78,12 @@ export function DailyProgress({
 }
 
 const local = StyleSheet.create({
-  card: { paddingVertical: 11, gap: 6 },
+  card: { paddingHorizontal: 12, paddingVertical: 6, gap: 4, borderRadius: 18 },
   wide: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 9,
-    gap: 20,
+    paddingVertical: 6,
+    gap: 12,
   },
   identity: {
     flexDirection: 'row',

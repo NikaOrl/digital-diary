@@ -251,6 +251,31 @@ export function updateTask(
   };
 }
 
+export function deleteTask(diary: Diary, taskId: string): Diary {
+  const task = diary.tasks.find((item) => item.id === taskId);
+  if (!task || task.transferredTo || task.source?.kind === 'content')
+    return diary;
+
+  const day = diary.days[task.date];
+  const next =
+    day?.mainTaskId === taskId ? clearMainTask(diary, task.date) : diary;
+  const timer =
+    diary.timerTaskId === taskId
+      ? {
+          timer: null,
+          timerTaskId: undefined,
+          timerDate: undefined,
+          timerMinutes: undefined,
+          timerRemaining: undefined,
+        }
+      : {};
+  return {
+    ...next,
+    ...timer,
+    tasks: next.tasks.filter((item) => item.id !== taskId),
+  };
+}
+
 export function clearMainTask(diary: Diary, date: string): Diary {
   const day = diary.days[date];
   return day?.mainTaskId

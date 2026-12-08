@@ -14,6 +14,7 @@ import {
 } from '../../diary';
 import type { UpdateDiary } from '../data/types';
 import { Button, Card } from '../ui/components';
+import { DatePicker } from '../ui/DatePicker';
 import { SectionColumns } from '../ui/SectionColumns';
 import { SectionHeader } from '../ui/SectionHeader';
 import { styles } from '../ui/styles';
@@ -204,12 +205,11 @@ export function Blog({
                       setDraft((current) => ({ ...current, title }))
                     }
                   />
-                  <TextInput
-                    accessibilityLabel="Дата публикации"
-                    placeholder="ГГГГ-ММ-ДД"
-                    style={styles.input}
+                  <DatePicker
+                    label="Дата публикации"
                     value={draft.date}
-                    onChangeText={(date) =>
+                    today={today}
+                    onChange={(date) =>
                       setDraft((current) => ({ ...current, date }))
                     }
                   />

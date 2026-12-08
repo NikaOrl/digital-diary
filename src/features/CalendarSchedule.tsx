@@ -41,6 +41,7 @@ export function CalendarSchedule({
   return (
     <Card
       journal
+      style={mode === 'today' ? styles.dashboardCard : undefined}
       title={
         mode === 'health'
           ? 'Календарь здоровья'

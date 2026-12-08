@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Pressable, StatusBar, StyleSheet, Text, View } from 'react-native';
+import { StatusBar, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useDiaryRouter } from '../navigation/DiaryRouter';
@@ -7,6 +7,7 @@ import { type Destination, routeLabel } from '../navigation/routes';
 import { SectionScrollView } from '../navigation/SectionScrollView';
 import { SectionHeader } from '../ui/SectionHeader';
 import { styles } from '../ui/styles';
+import { TouchPressable } from '../ui/TouchPressable';
 import { DiaryNavigation } from './DiaryNavigation';
 
 const headings: Record<Destination, { title?: string; subtitle: string }> = {
@@ -84,7 +85,7 @@ export function DiaryLayout({
                   !wide &&
                   showAccount &&
                   destination !== 'account' && (
-                    <Pressable
+                    <TouchPressable
                       accessibilityRole="button"
                       accessibilityLabel="Облачный аккаунт"
                       accessibilityHint={
@@ -102,7 +103,7 @@ export function DiaryLayout({
                       >
                         ☁
                       </Text>
-                    </Pressable>
+                    </TouchPressable>
                   )
                 }
               />
@@ -114,7 +115,11 @@ export function DiaryLayout({
             ready={ready}
             style={layout.scroll}
             keyboardShouldPersistTaps="handled"
-            contentContainerStyle={[...frameStyle, layout.body]}
+            contentContainerStyle={[
+              ...frameStyle,
+              layout.body,
+              destination === 'today' && layout.todayBody,
+            ]}
           >
             {children}
           </SectionScrollView>
@@ -143,6 +148,7 @@ const layout = StyleSheet.create({
   frameWide: { paddingLeft: 20, paddingRight: 24 },
   headerFrame: { paddingTop: 12 },
   headerFrameWide: { paddingTop: 24 },
+  todayBody: { paddingTop: 8, paddingBottom: 8, gap: 8 },
   account: {
     width: 36,
     minHeight: 36,

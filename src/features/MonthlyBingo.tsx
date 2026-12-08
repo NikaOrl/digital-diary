@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Text, TextInput, View } from 'react-native';
 
 import type { BingoCell, Diary } from '../../diary';
 import type { UpdateDiary } from '../data/types';
 import { Button, Card } from '../ui/components';
 import { styles } from '../ui/styles';
+import { TouchPressable } from '../ui/TouchPressable';
 
 const empty = Array.from({ length: 16 }, (): BingoCell => ({
   title: '',
@@ -44,7 +45,8 @@ export function MonthlyBingo({
       </Text>
       <View style={styles.calendarGrid}>
         {cells.map((cell, index) => (
-          <Pressable
+          <TouchPressable
+            dense
             key={index}
             accessibilityRole="button"
             accessibilityLabel={`Клетка бинго ${index + 1}${cell.title ? ` — ${cell.title}` : ''}`}
@@ -59,7 +61,7 @@ export function MonthlyBingo({
             <Text numberOfLines={2} style={styles.muted}>
               {cell.title || String(index + 1)}
             </Text>
-          </Pressable>
+          </TouchPressable>
         ))}
       </View>
       {active !== undefined && selected && (

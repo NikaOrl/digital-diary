@@ -4,6 +4,7 @@ import { Text, TextInput, View } from 'react-native';
 import { clockTime, dateKey, type Diary, id, isDiaryDate } from '../../diary';
 import type { UpdateDiary } from '../data/types';
 import { Button, Card } from '../ui/components';
+import { DatePicker } from '../ui/DatePicker';
 import { styles } from '../ui/styles';
 
 export function WorkoutCard({
@@ -123,12 +124,12 @@ export function WorkoutCard({
           </View>
           {manual && (
             <>
-              <TextInput
-                accessibilityLabel="Дата тренировки"
-                style={styles.input}
+              <DatePicker
+                label="Дата тренировки"
                 value={date}
-                onChangeText={setDate}
-                placeholder="ГГГГ-ММ-ДД"
+                today={today}
+                onChange={setDate}
+                maxDate={today}
               />
               <TextInput
                 accessibilityLabel="Длительность тренировки"

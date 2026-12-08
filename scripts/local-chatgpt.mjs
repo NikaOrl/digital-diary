@@ -19,7 +19,7 @@ const { createChatGPT } = await import(
 const storageDir = join(localData, 'chatgpt');
 const encryption = createKeychainEncryption(storageDir);
 const chatgpt = createChatGPT({
-  appName: 'Тихий день',
+  appName: 'digital diary',
   appId: 'digital-diary',
   redirectPort: 0,
   storageDir,

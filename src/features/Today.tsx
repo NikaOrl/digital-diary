@@ -1,4 +1,4 @@
-import { Switch, Text, View } from 'react-native';
+import { Text, useWindowDimensions, View } from 'react-native';
 
 import {
   balance,
@@ -12,6 +12,7 @@ import {
 import { useCalendarMonth } from '../data/googleCalendar';
 import type { UpdateDiary } from '../data/types';
 import { createInboxTask, tasksForDay } from '../planning/dayPlan';
+import { Checkbox } from '../ui/Checkbox';
 import { Button, Card } from '../ui/components';
 import { HabitBadge } from '../ui/HabitBadge';
 import { styles } from '../ui/styles';
@@ -21,8 +22,6 @@ import { DailyProgress } from './DailyProgress';
 import { FocusCard } from './FocusCard';
 import { DayPlanWidget } from './today/DayPlanWidget';
 import { StartDayWidget } from './today/StartDayWidget';
-
-const desktopColumns = 2;
 
 export function Today({
   data,
@@ -47,6 +46,8 @@ export function Today({
   openTimer: (taskId: string) => void;
   timerBusy: boolean;
 }) {
+  const { width } = useWindowDimensions();
+  const columns = width >= 1200 ? 3 : width >= 640 ? 2 : 1;
   const calendar = useCalendarMonth(today);
   const habits = habitsOn(data, today);
   const day = data.days[today] ?? {};
@@ -109,7 +110,7 @@ export function Today({
     {
       id: 'word-of-day',
       content: (
-        <Card title="Слово дня" journal>
+        <Card title="Слово дня" journal style={styles.dashboardCard}>
           {dailyWord ? (
             <>
               <Text style={styles.heading}>
@@ -134,7 +135,7 @@ export function Today({
     {
       id: 'habits',
       content: (
-        <Card title="Привычки сегодня">
+        <Card title="Привычки сегодня" style={styles.dashboardCard}>
           {!habits.length && (
             <Button label="Добавить привычку" onPress={openHabits} />
           )}
@@ -157,12 +158,10 @@ export function Today({
                   Серия · {streak(habit.dates, today, data.restDays)} дн.
                 </Text>
               </View>
-              <Switch
-                accessibilityLabel={habit.title}
-                value={habit.dates.includes(today)}
-                thumbColor="#FFFEFC"
-                trackColor={{ false: '#DDE5D8', true: '#1F3A12' }}
-                onValueChange={() =>
+              <Checkbox
+                label={habit.title}
+                checked={habit.dates.includes(today)}
+                onToggle={() =>
                   setData((current) =>
                     toggleHabitDate(current, habit.id, today),
                   )
@@ -208,7 +207,7 @@ export function Today({
           .join('\n')
           .slice(0, 3000)}
       />
-      <WidgetGrid widgets={widgets} columns={wide ? desktopColumns : 1} />
+      <WidgetGrid widgets={widgets} columns={columns} />
     </>
   );
 }

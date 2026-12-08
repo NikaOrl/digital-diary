@@ -1,6 +1,5 @@
 import {
   Image,
-  Pressable,
   StyleSheet,
   Text,
   useWindowDimensions,
@@ -10,6 +9,7 @@ import {
 import { dateKey, shift, startOfWeek } from '../../diary';
 import { Button, Card } from '../ui/components';
 import { styles } from '../ui/styles';
+import { TouchPressable } from '../ui/TouchPressable';
 
 export const calendarArt = {
   main: require('../ui/assets/sUhjj.png'),
@@ -141,7 +141,8 @@ export function CalendarMonth({
                     : '#DFE5D9';
             return (
               <View key={date} style={local.column}>
-                <Pressable
+                <TouchPressable
+                  dense
                   accessibilityRole="button"
                   accessibilityState={{ selected: active }}
                   accessibilityLabel={[
@@ -218,7 +219,7 @@ export function CalendarMonth({
                       {wide ? ' мин' : ''}
                     </Text>
                   )}
-                </Pressable>
+                </TouchPressable>
               </View>
             );
           })}

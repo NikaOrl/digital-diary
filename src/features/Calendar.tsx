@@ -1,12 +1,5 @@
 import { useState } from 'react';
-import {
-  Image,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { Image, StyleSheet, Text, View } from 'react-native';
 
 import {
   type Diary,
@@ -19,7 +12,9 @@ import { useCalendarMonth } from '../data/googleCalendar';
 import type { UpdateDiary } from '../data/types';
 import { dayLimit, tasksForDay, transferTasks } from '../planning/dayPlan';
 import { taskPlanMode } from '../planning/taskLists';
+import { Checkbox } from '../ui/Checkbox';
 import { Button, Card } from '../ui/components';
+import { DatePicker } from '../ui/DatePicker';
 import { SectionColumns } from '../ui/SectionColumns';
 import { styles } from '../ui/styles';
 import { CalendarDayPlan, calendarTaskDates } from './CalendarDayPlan';
@@ -54,7 +49,6 @@ export function Calendar({
 }) {
   const [selected, setSelected] = useState(today);
   const [target, setTarget] = useState(today);
-  const [changingDate, setChangingDate] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
   const calendar = useCalendarMonth(selected);
   const eventDates = new Set(calendar.events.map((event) => event.date));
@@ -306,13 +300,12 @@ export function Calendar({
                       {task.transferredTo ? 'перенесено' : 'публикация готова'}
                     </Text>
                   ) : (
-                    <Pressable
+                    <Checkbox
                       key={task.id}
-                      accessibilityRole="checkbox"
-                      accessibilityLabel={`Выбрать для переноса — ${task.title}`}
-                      accessibilityState={{ checked: picked.includes(task.id) }}
-                      style={local.transferRow}
-                      onPress={() =>
+                      label={`Выбрать для переноса — ${task.title}`}
+                      checked={picked.includes(task.id)}
+                      style={[local.transferRow, local.transferCheckbox]}
+                      onToggle={() =>
                         setPicked((current) =>
                           current.includes(task.id)
                             ? current.filter((id) => id !== task.id)
@@ -320,41 +313,20 @@ export function Calendar({
                         )
                       }
                     >
-                      <Text style={styles.smallLabel}>
-                        {picked.includes(task.id) ? '☑' : '□'} {task.title}
-                      </Text>
-                    </Pressable>
+                      <Text style={styles.smallLabel}>{task.title}</Text>
+                    </Checkbox>
                   ),
                 )}
                 {!!eligible.length && (
                   <>
                     <Text style={styles.smallLabel}>Куда перенести</Text>
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel="Выбрать дату переноса"
-                      accessibilityState={{ expanded: changingDate }}
-                      onPress={() => setChangingDate(!changingDate)}
-                      style={[local.transferRow, styles.progressMeta]}
-                    >
-                      <Text style={styles.buttonLabel}>
-                        ▦{' '}
-                        {target === today
-                          ? 'Сегодня'
-                          : isDiaryDate(target)
-                            ? dateLabel(target)
-                            : 'Указать дату'}
-                      </Text>
-                      <Text style={styles.smallLabel}>⌄</Text>
-                    </Pressable>
-                    {changingDate && (
-                      <TextInput
-                        accessibilityLabel="Куда перенести"
-                        placeholder="ГГГГ-ММ-ДД"
-                        value={target}
-                        onChangeText={setTarget}
-                        style={styles.input}
-                      />
-                    )}
+                    <DatePicker
+                      label="Дата переноса"
+                      value={target}
+                      today={today}
+                      minDate={today}
+                      onChange={setTarget}
+                    />
                     <Text
                       style={
                         overflow || contentOverflow
@@ -445,6 +417,7 @@ const local = StyleSheet.create({
     gap: 3,
   },
   sportIcon: { width: 37, height: 37, resizeMode: 'contain' },
+  transferCheckbox: { justifyContent: 'flex-start', minHeight: 44 },
   transferRow: {
     minHeight: 32,
     justifyContent: 'center',

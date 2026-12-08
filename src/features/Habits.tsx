@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Switch, Text, TextInput, View } from 'react-native';
+import { Text, TextInput, View } from 'react-native';
 
 import {
   type Diary,
@@ -12,6 +12,7 @@ import {
   toggleHabitDate,
 } from '../../diary';
 import type { UpdateDiary } from '../data/types';
+import { Checkbox } from '../ui/Checkbox';
 import { Button, Card } from '../ui/components';
 import { HabitBadge, stickers } from '../ui/HabitBadge';
 import { MonthGrid } from '../ui/MonthGrid';
@@ -180,12 +181,10 @@ export function Habits({
                         />
                       </>
                     ) : (
-                      <Switch
-                        accessibilityLabel={`Отметить сегодня — ${item.title}`}
-                        value={item.dates.includes(today)}
-                        trackColor={{ false: '#DDE5D8', true: '#1F3A12' }}
-                        thumbColor="#F3E6F6"
-                        onValueChange={() =>
+                      <Checkbox
+                        label={`Отметить сегодня — ${item.title}`}
+                        checked={item.dates.includes(today)}
+                        onToggle={() =>
                           setData((current) =>
                             toggleHabitDate(current, item.id, today),
                           )

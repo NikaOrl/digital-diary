@@ -5,6 +5,7 @@ import { id } from '../../../diary';
 import { Button } from '../../ui/components';
 import { EditorDialog } from '../../ui/EditorDialog';
 import { styles } from '../../ui/styles';
+import { TouchPressable } from '../../ui/TouchPressable';
 import { localChatError, sendLocalMessage } from './localChatGPT.web';
 import { useDictation } from './useDictation.web';
 import { useLocalChatSession } from './useLocalChatSession.web';
@@ -87,12 +88,22 @@ export function VoiceMessage({
   }
 
   const trigger = (
-    <Button
-      label={compact ? 'Диктовка' : 'Продиктовать'}
-      active
-      style={compact ? local.trigger : undefined}
+    <TouchPressable
+      accessibilityRole="button"
+      accessibilityLabel={compact ? 'Диктовка' : 'Продиктовать'}
       onPress={() => setExpanded(true)}
-    />
+      style={({ pressed }) => [local.trigger, pressed && local.triggerPressed]}
+    >
+      <View aria-hidden style={local.microphone}>
+        <View style={local.micCapsule} />
+        <View style={local.micCradle} />
+        <View style={local.micStem} />
+        <View style={local.micBase} />
+      </View>
+      <Text style={[styles.buttonLabel, local.triggerLabel]}>
+        {compact ? 'Диктовка' : 'Продиктовать'}
+      </Text>
+    </TouchPressable>
   );
 
   function close() {
@@ -266,7 +277,62 @@ export function VoiceMessage({
 
 const local = StyleSheet.create({
   dialog: { marginTop: 0, padding: 16 },
-  trigger: { minHeight: 36, paddingHorizontal: 14 },
+  trigger: {
+    minHeight: 42,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    alignSelf: 'center',
+    paddingLeft: 6,
+    paddingRight: 13,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: '#DED0E3',
+    backgroundColor: '#F6EDF7',
+  },
+  triggerPressed: { backgroundColor: '#EADBF0' },
+  triggerLabel: { color: '#563761' },
+  microphone: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: '#E8D8ED',
+    alignItems: 'center',
+    position: 'relative',
+  },
+  micCapsule: {
+    position: 'absolute',
+    top: 5,
+    width: 7,
+    height: 11,
+    borderRadius: 4,
+    backgroundColor: '#684374',
+  },
+  micCradle: {
+    position: 'absolute',
+    top: 10,
+    width: 13,
+    height: 10,
+    borderWidth: 1.5,
+    borderTopWidth: 0,
+    borderColor: '#684374',
+    borderBottomLeftRadius: 7,
+    borderBottomRightRadius: 7,
+  },
+  micStem: {
+    position: 'absolute',
+    top: 19,
+    width: 1.5,
+    height: 4,
+    backgroundColor: '#684374',
+  },
+  micBase: {
+    position: 'absolute',
+    top: 22,
+    width: 7,
+    height: 1.5,
+    backgroundColor: '#684374',
+  },
   panel: {
     backgroundColor: '#EDF2E6',
     borderColor: '#DBE5D4',

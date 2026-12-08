@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
 
 import {
   type FocusCategory,
@@ -9,7 +9,9 @@ import {
   logFocus,
 } from '../../diary';
 import type { UpdateDiary } from '../data/types';
-import { Button, Card } from '../ui/components';
+import { Button } from '../ui/components';
+import { DatePicker } from '../ui/DatePicker';
+import { DialogPanel, EditorDialog } from '../ui/EditorDialog';
 import { styles } from '../ui/styles';
 
 export function ManualTime({
@@ -35,45 +37,51 @@ export function ManualTime({
     minutes >= 1 &&
     minutes <= 1440;
   return (
-    <Card title="Внести время вручную">
-      <Text style={styles.muted}>{task?.title ?? focusLabels[category]}</Text>
-      <TextInput
-        style={styles.input}
-        accessibilityLabel="Дата записи фокуса"
-        placeholder="ГГГГ-ММ-ДД"
-        value={date}
-        onChangeText={setDate}
-      />
-      <TextInput
-        style={styles.input}
-        accessibilityLabel="Длительность фокуса в минутах"
-        placeholder="Минуты"
-        keyboardType="number-pad"
-        value={duration}
-        onChangeText={setDuration}
-      />
-      <Text style={styles.muted}>Запись добавится в фокус выбранного дня.</Text>
-      <View style={styles.row}>
-        <Button label="Отмена" onPress={close} />
-        <Button
-          active
-          disabled={!valid}
-          label="Сохранить"
-          onPress={() => {
-            if (!valid) return;
-            const entry = {
-              id: id(),
-              date,
-              minutes,
-              category,
-              taskId: task?.id,
-              source: 'manual' as const,
-            };
-            setData((current) => logFocus(current, entry));
-            close();
-          }}
+    <EditorDialog maxWidth={420} onClose={close}>
+      <DialogPanel title="Внести время вручную" onClose={close}>
+        <Text style={styles.muted}>{task?.title ?? focusLabels[category]}</Text>
+        <DatePicker
+          label="Дата записи фокуса"
+          value={date}
+          today={today}
+          onChange={setDate}
+          maxDate={today}
         />
-      </View>
-    </Card>
+        <TextInput
+          style={styles.input}
+          accessibilityLabel="Длительность фокуса в минутах"
+          placeholder="Минуты"
+          keyboardType="number-pad"
+          value={duration}
+          onChangeText={setDuration}
+        />
+        <Text style={styles.muted}>
+          Запись добавится в фокус выбранного дня.
+        </Text>
+        <View style={[styles.row, local.actions]}>
+          <Button label="Отмена" onPress={close} />
+          <Button
+            active
+            disabled={!valid}
+            label="Сохранить"
+            onPress={() => {
+              if (!valid) return;
+              const entry = {
+                id: id(),
+                date,
+                minutes,
+                category,
+                taskId: task?.id,
+                source: 'manual' as const,
+              };
+              setData((current) => logFocus(current, entry));
+              close();
+            }}
+          />
+        </View>
+      </DialogPanel>
+    </EditorDialog>
   );
 }
+
+const local = StyleSheet.create({ actions: { justifyContent: 'flex-end' } });

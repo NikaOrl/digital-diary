@@ -1,14 +1,15 @@
 import type { ReactNode } from 'react';
 import {
-  Pressable,
   type StyleProp,
   StyleSheet,
   Text,
+  type TextStyle,
   View,
   type ViewStyle,
 } from 'react-native';
 
 import { styles } from './styles';
+import { TouchPressable } from './TouchPressable';
 
 export function Button({
   label,
@@ -18,17 +19,19 @@ export function Button({
   active = false,
   disabled = false,
   style,
+  labelStyle,
 }: {
   onPress: () => void;
   active?: boolean;
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
+  labelStyle?: StyleProp<TextStyle>;
 } & (
   | { label: string; icon?: string; accessibilityLabel?: string }
   | { label?: never; icon: string; accessibilityLabel: string }
 )) {
   return (
-    <Pressable
+    <TouchPressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       disabled={disabled}
@@ -51,11 +54,13 @@ export function Button({
         </Text>
       )}
       {label && (
-        <Text style={[styles.buttonLabel, active && styles.activeLabel]}>
+        <Text
+          style={[styles.buttonLabel, active && styles.activeLabel, labelStyle]}
+        >
           {label}
         </Text>
       )}
-    </Pressable>
+    </TouchPressable>
   );
 }
 

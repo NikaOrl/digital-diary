@@ -1,8 +1,7 @@
 import type { Task } from '../../diary';
 import type { UpdateDiary } from '../data/types';
 import { updateTask } from '../planning/dayPlan';
-import { Card } from '../ui/components';
-import { EditorDialog } from '../ui/EditorDialog';
+import { DialogPanel, EditorDialog } from '../ui/EditorDialog';
 import { TaskForm } from './TaskForm';
 
 export function TaskEditor({
@@ -18,7 +17,7 @@ export function TaskEditor({
 }) {
   return (
     <EditorDialog onClose={close}>
-      <Card title="Редактировать дело">
+      <DialogPanel title="Редактировать дело" onClose={close}>
         <TaskForm
           key={task.id}
           task={task}
@@ -31,7 +30,7 @@ export function TaskEditor({
             close();
           }}
         />
-      </Card>
+      </DialogPanel>
     </EditorDialog>
   );
 }

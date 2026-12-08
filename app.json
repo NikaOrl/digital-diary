@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Тихий день",
+    "name": "digital diary",
     "slug": "digital-diary",
     "version": "0.1.0",
     "ios": { "bundleIdentifier": "com.nikaorl.digitaldiary" },

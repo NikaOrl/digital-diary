@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import {
   type Diary,
@@ -11,6 +11,7 @@ import {
 import type { UpdateDiary } from '../../data/types';
 import { dayLimit, taskDetails } from '../../planning/dayPlan';
 import { taskSchedule } from '../../planning/taskLists';
+import { Checkbox } from '../../ui/Checkbox';
 import { Button, Card } from '../../ui/components';
 import { styles } from '../../ui/styles';
 import { TaskEditor } from '../TaskEditor';
@@ -54,6 +55,7 @@ export function DayPlanWidget({
       )}
       <Card
         title="План на сегодня"
+        style={styles.dashboardCard}
         accessory={
           <Text style={styles.points}>
             {tasks.length} из {dayLimit}
@@ -72,6 +74,7 @@ export function DayPlanWidget({
               key={task.id}
               style={[
                 styles.task,
+                local.task,
                 task.id === mainId
                   ? { backgroundColor: '#F3E6F6' }
                   : task.source?.kind === 'content'
@@ -81,13 +84,12 @@ export function DayPlanWidget({
             >
               <View style={styles.row}>
                 {!timed && (
-                  <Button
-                    icon={done ? '✓' : '□'}
-                    active={done}
-                    accessibilityLabel={
+                  <Checkbox
+                    checked={done}
+                    label={
                       (done ? 'Снять отметку: ' : 'Выполнить: ') + task.title
                     }
-                    onPress={() =>
+                    onToggle={() =>
                       setData((current) => ({
                         ...current,
                         tasks: current.tasks.map((item) =>
@@ -152,8 +154,12 @@ export function DayPlanWidget({
       )}
     </>
   ) : (
-    <Card title="План на сегодня">
+    <Card title="План на сегодня" style={styles.dashboardCard}>
       <Button label="Показать полный план" onPress={() => setShowPlan(true)} />
     </Card>
   );
 }
+
+const local = StyleSheet.create({
+  task: { paddingHorizontal: 5, paddingVertical: 1 },
+});

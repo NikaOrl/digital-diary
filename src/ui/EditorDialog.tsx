@@ -1,5 +1,15 @@
 import type { ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import {
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+
+import { Button } from './components';
+import { styles } from './styles';
 
 export function EditorDialog({
   children,
@@ -11,7 +21,7 @@ export function EditorDialog({
   maxWidth?: number;
 }) {
   return (
-    <Modal animationType="fade" transparent onRequestClose={onClose}>
+    <Modal animationType="none" transparent onRequestClose={onClose}>
       <ScrollView
         contentContainerStyle={local.overlay}
         keyboardShouldPersistTaps="handled"
@@ -32,13 +42,59 @@ export function EditorDialog({
   );
 }
 
+export function DialogPanel({
+  title,
+  children,
+  onClose,
+}: {
+  title: string;
+  children: ReactNode;
+  onClose: () => void;
+}) {
+  return (
+    <View style={local.panel}>
+      <View style={local.header}>
+        <Text accessibilityRole="header" style={[styles.heading, local.title]}>
+          {title}
+        </Text>
+        <Button
+          icon="×"
+          accessibilityLabel="Закрыть окно"
+          style={local.close}
+          onPress={onClose}
+        />
+      </View>
+      <View style={local.body}>{children}</View>
+    </View>
+  );
+}
+
 const local = StyleSheet.create({
   overlay: {
     flexGrow: 1,
     alignItems: 'center',
     justifyContent: 'center',
     padding: 16,
-    backgroundColor: 'rgba(32, 27, 24, 0.4)',
+    backgroundColor: 'rgba(27, 38, 25, 0.50)',
   },
   dialog: { width: '100%', zIndex: 1 },
+  panel: {
+    backgroundColor: '#FFFEFB',
+    borderColor: '#E1E7DA',
+    borderWidth: 1,
+    borderRadius: 20,
+    boxShadow: '0 20px 70px rgba(13, 30, 12, 0.24)',
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 18,
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E7EBE2',
+  },
+  title: { flex: 1, fontSize: 19, lineHeight: 25 },
+  close: { backgroundColor: 'transparent' },
+  body: { padding: 18, gap: 12 },
 });
