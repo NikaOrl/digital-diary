@@ -20,6 +20,7 @@
     "prestart": "npm run build:whisper",
     "preweb": "npm run build:whisper",
     "prebuild:web": "npm run build:whisper",
+    "postbuild:web": "node scripts/add-web-manifest.mjs",
     "build:whisper": "node scripts/build-whisper.mjs",
     "chatgpt:setup": "node scripts/setup-chatgpt.mjs",
     "chatgpt:local": "node scripts/local-chatgpt.mjs"
