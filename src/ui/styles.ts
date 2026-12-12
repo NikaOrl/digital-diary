@@ -69,11 +69,6 @@ export const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
   },
-  sideNavButton: {
-    alignSelf: 'stretch',
-    alignItems: 'flex-start',
-    backgroundColor: 'transparent',
-  },
   mobileNav: {
     flexDirection: 'row',
     justifyContent: 'space-evenly',
@@ -172,13 +167,6 @@ export const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  date: {
-    fontFamily: sans,
-    color: palette.muted,
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 0.8,
-  },
   headline: {
     fontFamily: serif,
     fontStyle: 'italic',
@@ -206,12 +194,6 @@ export const styles = StyleSheet.create({
     color: palette.muted,
     fontSize: 14,
     lineHeight: 20,
-  },
-  progress: {
-    backgroundColor: palette.paper,
-    padding: 12,
-    borderRadius: 20,
-    gap: 7,
   },
   rewardTrack: {
     height: 9,
@@ -243,9 +225,6 @@ export const styles = StyleSheet.create({
     fontWeight: '700',
     letterSpacing: 0.6,
   },
-  section: { gap: 8 },
-  weekDays: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  weekDay: { minWidth: 66 },
   columns: { gap: 14 },
   wideColumns: { flexDirection: 'row', gap: 16 },
   column: { gap: 14, minWidth: 0 },
@@ -355,7 +334,6 @@ export const styles = StyleSheet.create({
     color: palette.ink,
     fontSize: 15,
   },
-  time: { width: 85 },
   multiline: { minHeight: 95, textAlignVertical: 'top' },
   button: {
     minHeight: 44,
@@ -367,7 +345,6 @@ export const styles = StyleSheet.create({
     backgroundColor: palette.field,
   },
   wordChip: { backgroundColor: '#F3E6F6' },
-  navButton: { backgroundColor: 'transparent' },
   active: { backgroundColor: palette.forest },
   buttonLabel: {
     fontFamily: sans,
@@ -377,28 +354,6 @@ export const styles = StyleSheet.create({
   },
   activeLabel: { color: '#FFFFFF' },
   disabled: { opacity: 0.55 },
-  cell: {
-    width: 31,
-    height: 32,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: palette.border,
-    backgroundColor: palette.field,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  bingoCell: {
-    width: '25%',
-    minHeight: 49,
-    padding: 5,
-    backgroundColor: palette.field,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: palette.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  calendarGrid: { flexDirection: 'row', flexWrap: 'wrap' },
   calendarWeek: { flexDirection: 'row', gap: 4 },
   calendarSpacer: { flex: 1, borderWidth: 1, borderColor: 'transparent' },
   calendarNumber: {
@@ -438,7 +393,5 @@ export const styles = StyleSheet.create({
   calendarMarked: { backgroundColor: '#D9E8CB' },
   calendarDetail: { color: palette.muted, fontSize: 9, textAlign: 'center' },
   calendarMark: { color: palette.forest, fontSize: 11, fontWeight: '800' },
-  calendarOutside: { opacity: 0.55 },
-  checkedCell: { backgroundColor: palette.lime },
   error: { fontFamily: sans, color: '#922C33' },
 });

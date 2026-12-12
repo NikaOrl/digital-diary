@@ -1,4 +1,4 @@
-import { createContext, useCallback, useEffect, useState } from 'react';
+import { createContext, useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 
 import type { Diary, Task } from '../../diary';
@@ -15,15 +15,25 @@ export function useHousehold(session?: CloudSession) {
     Awaited<ReturnType<CloudSession['assignedRecurringTasks']>>
   >([]);
   const [error, setError] = useState(false);
+  const assignedRequest = useRef<Promise<void> | undefined>(undefined);
+  const refreshAssigned = useCallback(async () => {
+    if (!session) return;
+    if (assignedRequest.current) return assignedRequest.current;
+    const pending = session.assignedRecurringTasks().then(setAssignedRecurring);
+    assignedRequest.current = pending;
+    try {
+      await pending;
+    } finally {
+      if (assignedRequest.current === pending)
+        assignedRequest.current = undefined;
+    }
+  }, [session]);
   const refresh = useCallback(async () => {
     if (!session) return;
     try {
       const people = await session.householdMembers();
       setTasks(people.length ? await session.householdTasks() : []);
-      if (people.length)
-        setAssignedRecurring(
-          await session.assignedRecurringTasks().catch(() => []),
-        );
+      if (people.length) await refreshAssigned().catch(() => {});
       else setAssignedRecurring([]);
       setMembers(people);
       setError(false);
@@ -31,7 +41,7 @@ export function useHousehold(session?: CloudSession) {
       setMembers([]);
       setError(true);
     }
-  }, [session]);
+  }, [refreshAssigned, session]);
   useEffect(() => {
     if (!session) return;
     void refresh();
@@ -47,7 +57,15 @@ export function useHousehold(session?: CloudSession) {
       if (Platform.OS === 'web') window.removeEventListener('online', update);
     };
   }, [refresh, session]);
-  return { members, tasks, assignedRecurring, session, refresh, error };
+  return {
+    members,
+    tasks,
+    assignedRecurring,
+    session,
+    refresh,
+    refreshAssigned,
+    error,
+  };
 }
 
 export const Household = createContext<ReturnType<typeof useHousehold> | null>(

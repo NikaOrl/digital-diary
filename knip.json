@@ -1,5 +1,10 @@
 {
-  "entry": ["supabase/functions/*/index.ts"],
-  "project": ["*.{ts,tsx}", "src/**/*.{ts,tsx}", "supabase/functions/**/*.ts"],
+  "entry": ["supabase/functions/*/index.ts", "scripts/*.mjs"],
+  "project": [
+    "*.{ts,tsx}",
+    "src/**/*.{ts,tsx}",
+    "scripts/*.mjs",
+    "supabase/functions/**/*.ts"
+  ],
   "ignoreDependencies": ["react-dom", "react-native-web", "expo-updates"]
 }

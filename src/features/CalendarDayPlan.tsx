@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import { Text, View } from 'react-native';
 
 import { type Diary, type Task, taskDoneForDay } from '../../diary';
@@ -23,20 +22,18 @@ export function CalendarDayPlan({
   date,
   tasks,
   title,
-  action,
   showEmpty,
 }: {
   data: Diary;
   date: string;
   tasks: Task[];
   title: string;
-  action?: ReactNode;
   showEmpty: boolean;
 }) {
   if (!tasks.length && !showEmpty) return null;
 
   return (
-    <Card title={title} accessory={action}>
+    <Card title={title}>
       {tasks.length ? (
         tasks.map((task) => {
           const schedule = taskSchedule(data, task);

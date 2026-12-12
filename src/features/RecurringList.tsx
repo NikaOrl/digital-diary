@@ -4,7 +4,11 @@ import { StyleSheet, Text, View } from 'react-native';
 import { type Diary, type DiaryList, type RecurringTask } from '../../diary';
 import type { UpdateDiary } from '../data/types';
 import { Household } from '../data/useHousehold';
-import { addRecurringToDay, dayLimit, tasksForDay } from '../planning/dayPlan';
+import {
+  addAvailableRecurringToDay,
+  dayLimit,
+  tasksForDay,
+} from '../planning/dayPlan';
 import { nextOccurrence } from '../planning/recurrence';
 import {
   markRecurringPlanTask,
@@ -230,16 +234,14 @@ export function RecurringList({
                 tone: 'primary',
                 disabled: tasksForDay(data, today).length >= dayLimit,
                 onPress: () => {
-                  setData((current) => {
-                    const available = recurringPlanCandidates(
+                  setData((current) =>
+                    addAvailableRecurringToDay(
                       current,
+                      candidate.id,
                       today,
                       household?.session?.ownerId,
-                    ).find((task) => task.id === candidate.id);
-                    return available
-                      ? addRecurringToDay(current, available, today)
-                      : current;
-                  });
+                    ),
+                  );
                   close();
                 },
               },

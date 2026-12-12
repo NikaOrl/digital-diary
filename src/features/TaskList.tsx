@@ -1,8 +1,7 @@
-import { useCallback, useContext, useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import type { Diary } from '../../diary';
-import type { CloudSession } from '../data/supabase';
 import type { UpdateDiary } from '../data/types';
 import { Household } from '../data/useHousehold';
 import {
@@ -32,19 +31,15 @@ export function TaskList({
 }) {
   const household = useContext(Household);
   const session = household?.session;
+  const assigned = household?.assignedRecurring ?? [];
+  const refreshAssigned = household?.refreshAssigned;
   const hasHousehold = Boolean(household?.members?.length);
-  const [assigned, setAssigned] = useState<
-    Awaited<ReturnType<CloudSession['assignedRecurringTasks']>>
-  >([]);
   const [showAssigned, setShowAssigned] = useState(false);
-  const refreshAssigned = useCallback(async () => {
-    if (session && hasHousehold)
-      setAssigned(await session.assignedRecurringTasks());
-  }, [session, hasHousehold]);
   useEffect(() => {
-    void refreshAssigned().catch(() => setAssigned([]));
-  }, [refreshAssigned]);
-  const assignedOpen = showAssigned && assigned.length > 0 && session;
+    if (hasHousehold) void refreshAssigned?.().catch(() => {});
+  }, [hasHousehold, refreshAssigned]);
+  const assignedOpen =
+    showAssigned && assigned.length > 0 && refreshAssigned && session;
   const [selectedId, setSelectedId] = useState<string>();
   const [editor, setEditor] = useState<'create' | 'edit'>();
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -77,7 +72,7 @@ export function TaskList({
               active={Boolean(assignedOpen)}
               onPress={() => {
                 setShowAssigned(true);
-                void refreshAssigned().catch(() => {});
+                void refreshAssigned?.().catch(() => {});
               }}
             />
           )}
@@ -142,7 +137,7 @@ export function TaskList({
           />
         </EditorDialog>
       )}
-      {assignedOpen ? (
+      {assignedOpen && refreshAssigned ? (
         <AssignedRecurringTasks
           tasks={assigned}
           data={data}

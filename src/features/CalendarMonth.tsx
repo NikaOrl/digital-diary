@@ -6,8 +6,9 @@ import {
   View,
 } from 'react-native';
 
-import { dateKey, shift, startOfWeek } from '../../diary';
+import { dateKey } from '../../diary';
 import { Button, Card } from '../ui/components';
+import { calendarMonth, MonthWeeks } from '../ui/MonthWeeks';
 import { styles } from '../ui/styles';
 import { TouchPressable } from '../ui/TouchPressable';
 
@@ -22,8 +23,6 @@ export const calendarMonthLabel = (date: string) => {
   const month = new Intl.DateTimeFormat('ru', { month: 'long' }).format(value);
   return `${month[0].toUpperCase() + month.slice(1)} ${value.getFullYear()}`;
 };
-const weekdays = ['ПН', 'ВТ', 'СР', 'ЧТ', 'ПТ', 'СБ', 'ВС'];
-
 const noCounts = new Map<string, number>();
 const noDays = new Map<
   string,
@@ -60,15 +59,8 @@ export function CalendarMonth({
   choose: (date: string) => void;
 }) {
   const wide = useWindowDimensions().width >= 920;
-  const month = selected.slice(0, 7);
-  const first = new Date(`${month}-01T12:00:00`);
-  const start = startOfWeek(dateKey(first));
-  const last = dateKey(new Date(first.getFullYear(), first.getMonth() + 1, 0));
-  const rows = Array.from({ length: 6 }, (_, index) =>
-    shift(start, index * 7),
-  ).filter((day) => day <= last);
-  const move = (by: number) =>
-    choose(dateKey(new Date(first.getFullYear(), first.getMonth() + by, 1)));
+  const move = (offset: number) =>
+    choose(dateKey(calendarMonth(selected, offset)));
   return (
     <Card
       title={calendarMonthLabel(selected)}
@@ -96,160 +88,154 @@ export function CalendarMonth({
         </View>
       }
     >
-      <View style={local.week}>
-        {weekdays.map((day) => (
-          <View key={day} style={local.column}>
+      <MonthWeeks
+        date={selected}
+        weekStyle={local.week}
+        renderWeekday={(day) => (
+          <View style={local.column}>
             <Text style={local.weekday}>{day}</Text>
           </View>
-        ))}
-      </View>
-      {rows.map((row) => (
-        <View key={row} style={local.week}>
-          {Array.from({ length: 7 }, (_, index) => {
-            const date = shift(row, index);
-            if (!date.startsWith(month))
-              return <View key={date} style={local.column} />;
-            const habitDay = habitCounts?.get(date);
-            const habitComplete = habitDay && habitDay.done === habitDay.count;
-            const history = date < today;
-            const entry = days.get(date);
-            const training = sport.get(date);
-            const planned = !history ? plannedCounts.get(date) : undefined;
-            const hasEvents = eventDates.has(date);
-            const award =
-              history && entry
-                ? entry.done === entry.count
-                  ? 'all'
-                  : entry.mainDone
-                    ? 'main'
-                    : undefined
+        )}
+        renderDay={(date, inMonth) => {
+          if (!inMonth) return <View style={local.column} />;
+          const habitDay = habitCounts?.get(date);
+          const habitComplete = habitDay && habitDay.done === habitDay.count;
+          const history = date < today;
+          const showProgress = date <= today;
+          const entry = days.get(date);
+          const training = sport.get(date);
+          const planned = !history ? plannedCounts.get(date) : undefined;
+          const hasEvents = eventDates.has(date);
+          const award =
+            showProgress && entry
+              ? entry.done === entry.count
+                ? 'all'
+                : entry.mainDone
+                  ? 'main'
+                  : undefined
+              : undefined;
+          const count = habitDay
+            ? `${habitDay.done}/${habitDay.count}`
+            : entry
+              ? `${entry.done}/${entry.count}`
+              : planned
+                ? `0/${planned}`
                 : undefined;
-            const count = habitDay
-              ? `${habitDay.done}/${habitDay.count}`
-              : entry
-                ? `${entry.done}/${entry.count}`
-                : planned
-                  ? `0/${planned}`
-                  : undefined;
-            const minutes =
-              goal !== undefined &&
-              history &&
-              (entry || focus[date] !== undefined)
-                ? `${focus[date] ?? 0}/${goal}`
-                : undefined;
-            const active = selected === date;
-            const actual = date === today;
-            const back = active
-              ? training
-                ? '#2F5645'
-                : '#1F3A12'
-              : habitComplete
-                ? '#F5E7CA'
-                : habitDay?.done
-                  ? '#F2EAF4'
-                  : training === 'mint'
-                    ? '#D6ECD7'
-                    : training === 'gold'
-                      ? '#F5E7CA'
-                      : award === 'all'
-                        ? '#F2EAF4'
-                        : award === 'main'
-                          ? '#FBF3E4'
-                          : entry || planned || hasEvents
-                            ? '#F0F3EB'
-                            : '#FFFFFF';
-            const border = actual
-              ? '#C98FD3'
-              : active
-                ? back
+          const minutes =
+            goal !== undefined &&
+            showProgress &&
+            (entry || focus[date] !== undefined)
+              ? `${focus[date] ?? 0}/${goal}`
+              : undefined;
+          const active = selected === date;
+          const actual = date === today;
+          const back = active
+            ? training
+              ? '#2F5645'
+              : '#1F3A12'
+            : habitComplete
+              ? '#F5E7CA'
+              : habitDay?.done
+                ? '#F2EAF4'
                 : training === 'mint'
-                  ? '#73A881'
+                  ? '#D6ECD7'
                   : training === 'gold'
-                    ? '#A9742E'
-                    : '#DFE5D9';
-            return (
-              <View key={date} style={local.column}>
-                <TouchPressable
-                  dense
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: active }}
-                  accessibilityLabel={[
-                    date,
-                    actual ? 'Сегодня' : '',
-                    count && `${habitCounts ? 'Привычки' : 'Дела'} ${count}`,
-                    !entry && planned && `Запланировано: ${planned}`,
-                    hasEvents && 'События',
-                    minutes && `Фокус ${minutes}`,
-                    training && 'Спорт',
-                    award === 'all'
-                      ? 'Все дела выполнены'
+                    ? '#F5E7CA'
+                    : award === 'all'
+                      ? '#F2EAF4'
                       : award === 'main'
-                        ? 'Главное дело выполнено'
-                        : '',
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                  onPress={() => choose(date)}
+                        ? '#FBF3E4'
+                        : entry || planned || hasEvents
+                          ? '#F0F3EB'
+                          : '#FFFFFF';
+          const border = actual
+            ? '#C98FD3'
+            : active
+              ? back
+              : training === 'mint'
+                ? '#73A881'
+                : training === 'gold'
+                  ? '#A9742E'
+                  : '#DFE5D9';
+          return (
+            <View style={local.column}>
+              <TouchPressable
+                dense
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                accessibilityLabel={[
+                  date,
+                  actual ? 'Сегодня' : '',
+                  count && `${habitCounts ? 'Привычки' : 'Дела'} ${count}`,
+                  !entry && planned && `Запланировано: ${planned}`,
+                  hasEvents && 'События',
+                  minutes && `Фокус ${minutes}`,
+                  training && 'Спорт',
+                  award === 'all'
+                    ? 'Все дела выполнены'
+                    : award === 'main'
+                      ? 'Главное дело выполнено'
+                      : '',
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+                onPress={() => choose(date)}
+                style={[
+                  local.cell,
+                  {
+                    height: wide ? 63 : 47,
+                    backgroundColor: back,
+                    borderColor: border,
+                    borderWidth: actual || training ? 2 : 1,
+                  },
+                ]}
+              >
+                <Text
                   style={[
-                    local.cell,
-                    {
-                      height: wide ? 63 : 47,
-                      backgroundColor: back,
-                      borderColor: border,
-                      borderWidth: actual || training ? 2 : 1,
-                    },
+                    local.number,
+                    wide && { fontSize: 14 },
+                    active && local.inverse,
                   ]}
                 >
-                  <Text
-                    style={[
-                      local.number,
-                      wide && { fontSize: 14 },
-                      active && local.inverse,
-                    ]}
-                  >
-                    {Number(date.slice(8))}
+                  {Number(date.slice(8))}
+                </Text>
+                {award && (
+                  <Image
+                    accessible={false}
+                    source={calendarArt[award]}
+                    style={[local.award, wide && { width: 25, height: 25 }]}
+                  />
+                )}
+                {training && (
+                  <Image
+                    accessible={false}
+                    source={calendarArt[training]}
+                    style={[local.training, wide && { width: 22, height: 22 }]}
+                  />
+                )}
+                {!training && hasEvents && !award && (
+                  <View
+                    style={[local.eventMark, active && local.inverseMark]}
+                  />
+                )}
+                {(count ||
+                  actual ||
+                  (history && !minutes && !training && !hasEvents)) && (
+                  <Text style={[local.detail, active && local.inverse]}>
+                    {count || (actual ? (wide ? 'Сегодня' : 'СЕГ') : '—')}
                   </Text>
-                  {award && (
-                    <Image
-                      accessible={false}
-                      source={calendarArt[award]}
-                      style={[local.award, wide && { width: 25, height: 25 }]}
-                    />
-                  )}
-                  {training && (
-                    <Image
-                      accessible={false}
-                      source={calendarArt[training]}
-                      style={[
-                        local.training,
-                        wide && { width: 22, height: 22 },
-                      ]}
-                    />
-                  )}
-                  {!training && hasEvents && !award && (
-                    <View
-                      style={[local.eventMark, active && local.inverseMark]}
-                    />
-                  )}
-                  {(count ||
-                    actual ||
-                    (history && !minutes && !training && !hasEvents)) && (
-                    <Text style={[local.detail, active && local.inverse]}>
-                      {count || (actual ? (wide ? 'Сегодня' : 'СЕГ') : '—')}
-                    </Text>
-                  )}
-                  {minutes && (
-                    <Text style={[local.focus, active && local.focusInverse]}>
-                      {minutes}
-                      {wide ? ' мин' : ''}
-                    </Text>
-                  )}
-                </TouchPressable>
-              </View>
-            );
-          })}
-        </View>
-      ))}
+                )}
+                {minutes && (
+                  <Text style={[local.focus, active && local.focusInverse]}>
+                    {minutes}
+                    {wide ? ' мин' : ''}
+                  </Text>
+                )}
+              </TouchPressable>
+            </View>
+          );
+        }}
+      />
       {habitCounts ? (
         <Text style={styles.smallLabel}>
           Золотая ячейка — все привычки отмечены.

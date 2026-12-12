@@ -8,7 +8,11 @@ import {
 } from '../../diary';
 import { timedPlacementOrigin } from '../data/focusReference';
 import { householdTaskId } from '../data/household';
-import { recurringPlacement } from './recurringPlan';
+import {
+  type AssignedRecurringTask,
+  recurringPlacement,
+  recurringPlanCandidates,
+} from './recurringPlan';
 import { taskPlanMode, taskSchedule } from './taskLists';
 
 export const dayLimit = 5;
@@ -47,15 +51,6 @@ export function hasPlanSpace(diary: Diary, task: Task, date: string) {
     plan.length < dayLimit &&
     (task.source?.kind !== 'content' ||
       !plan.some((item) => item.source?.kind === 'content'))
-  );
-}
-
-export function oldestFirst(
-  tasks: Task[],
-  priority = (task: Task) => task.createdOn ?? task.date,
-) {
-  return [...tasks].sort((left, right) =>
-    priority(left).localeCompare(priority(right)),
   );
 }
 
@@ -289,6 +284,20 @@ export function addRecurringToDay(
     ? diary.tasks
     : [...diary.tasks, task];
   return addToDay({ ...diary, tasks }, task.id, date, asMain);
+}
+
+export function addAvailableRecurringToDay(
+  diary: Diary,
+  taskId: string,
+  today: string,
+  ownerId?: string,
+  assigned?: AssignedRecurringTask[],
+): Diary {
+  if (!diary.days[today]?.planGenerated) return diary;
+  const task = recurringPlanCandidates(diary, today, ownerId, assigned).find(
+    (candidate) => candidate.id === taskId,
+  );
+  return task ? addRecurringToDay(diary, task, today) : diary;
 }
 
 export function automaticTaskId(taskId: string, date: string) {

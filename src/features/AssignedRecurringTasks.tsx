@@ -4,12 +4,15 @@ import { Text } from 'react-native';
 import type { Diary, RecurringTask } from '../../diary';
 import type { CloudSession } from '../data/supabase';
 import type { UpdateDiary } from '../data/types';
-import { addRecurringToDay, dayLimit, tasksForDay } from '../planning/dayPlan';
+import {
+  addAvailableRecurringToDay,
+  dayLimit,
+  tasksForDay,
+} from '../planning/dayPlan';
 import { nextOccurrence } from '../planning/recurrence';
 import {
   markRecurringPlanTask,
   recurringPlacementId,
-  recurringPlanCandidates,
 } from '../planning/recurringPlan';
 import { Button, Card } from '../ui/components';
 import { styles } from '../ui/styles';
@@ -101,17 +104,15 @@ export function AssignedRecurringTasks({
                 <Button
                   label="В сегодня"
                   onPress={() =>
-                    setData((current) => {
-                      const candidate = recurringPlanCandidates(
+                    setData((current) =>
+                      addAvailableRecurringToDay(
                         current,
+                        id,
                         today,
                         session.ownerId,
                         tasks,
-                      ).find((entry) => entry.id === id);
-                      return candidate
-                        ? addRecurringToDay(current, candidate, today)
-                        : current;
-                    })
+                      ),
+                    )
                   }
                 />
               )

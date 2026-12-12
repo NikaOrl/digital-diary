@@ -1,5 +1,5 @@
 import { useContext, useState } from 'react';
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { type Diary, habitsOn, id, isDiaryDate } from '../../diary';
 import { focusEntryTitles, hasFocusTarget } from '../data/focusHistory';
@@ -9,12 +9,13 @@ import type { UpdateDiary } from '../data/types';
 import { Household } from '../data/useHousehold';
 import {
   additionalCompletions,
+  completeArchivedTask,
   finishedInCalendar,
+  sharedTaskFor,
 } from '../planning/calendarCompletion';
 import { dayLimit, tasksForDay, transferTasks } from '../planning/dayPlan';
 import { recurringPlacement } from '../planning/recurringPlan';
 import { taskPlanMode } from '../planning/taskLists';
-import { Checkbox } from '../ui/Checkbox';
 import { Button, Card } from '../ui/components';
 import { DatePicker } from '../ui/DatePicker';
 import { SectionColumns } from '../ui/SectionColumns';
@@ -58,6 +59,8 @@ export function Calendar({
   const [selected, setSelected] = useState(today);
   const [target, setTarget] = useState(today);
   const [focusHistoryOpen, setFocusHistoryOpen] = useState(false);
+  const [completionSaving, setCompletionSaving] = useState(false);
+  const [completionError, setCompletionError] = useState<string>();
   const [picked, setPicked] = useState<string[]>([]);
   const calendar = useCalendarMonth(selected);
   const eventDates = new Set(calendar.events.map((event) => event.date));
@@ -108,6 +111,7 @@ export function Calendar({
       (task) => task.source?.kind === 'content',
     ).length > 1;
   const archived = selected < today;
+  const showDaySummary = selected <= today;
 
   const calendarTasks = data.tasks.map((task) => ({
     task:
@@ -127,7 +131,7 @@ export function Calendar({
     .filter(
       ({ task, dates }) =>
         dates.includes(selected) &&
-        (!archived || !tasks.some((item) => item.id === task.id)),
+        (!showDaySummary || !tasks.some((item) => item.id === task.id)),
     )
     .map(({ task }) => task);
   const month = selected.slice(0, 7);
@@ -174,8 +178,74 @@ export function Calendar({
         ? 'main'
         : undefined;
 
+  async function completePastTask(task: (typeof tasks)[number]) {
+    if (!archived || completionSaving) return;
+    const date = selected;
+    const shared = sharedTaskFor(task, sharedRows, ownerId);
+    if (shared?.deleted_at || shared?.completed_on) return;
+    setCompletionError(undefined);
+    setCompletionSaving(true);
+    try {
+      if (shared || householdTaskId(task.id)) {
+        const session = household?.session;
+        if (
+          !shared ||
+          !session ||
+          !(await session.finishHouseholdTask(shared.id, date, true))
+        )
+          throw new Error('Shared task unavailable');
+        await household.refresh();
+      } else {
+        const recurrence = recurringPlacement(task.id);
+        const assignment =
+          recurrence?.ownerId &&
+          household?.assignedRecurring.find(
+            (entry) =>
+              entry.id === recurrence.taskId &&
+              entry.ownerId === recurrence.ownerId,
+          );
+        if (
+          assignment &&
+          (!assignment.completedOn || assignment.completedOn < date)
+        ) {
+          if (
+            !household?.session ||
+            !(await household.session.checkAssignedRecurringTask(
+              assignment,
+              date,
+            ))
+          )
+            throw new Error('Recurring task unavailable');
+          await household.refresh();
+        }
+        setData((current) => {
+          const updated = completeArchivedTask(current, task.id, date, today);
+          if (!recurrence || recurrence.ownerId || updated === current)
+            return updated;
+          return {
+            ...updated,
+            recurringTasks: updated.recurringTasks?.map((entry) =>
+              entry.id === recurrence.taskId &&
+              (!entry.completedOn || entry.completedOn < date)
+                ? { ...entry, completedOn: date }
+                : entry,
+            ),
+          };
+        });
+      }
+      setPicked((current) => current.filter((id) => id !== task.id));
+    } catch {
+      setCompletionError(
+        'Не удалось сохранить отметку за этот день. Попробуй ещё раз.',
+      );
+    } finally {
+      setCompletionSaving(false);
+    }
+  }
+
   function choose(date: string) {
     setSelected(date);
+    setCompletionError(undefined);
     setPicked([]);
     setFocusHistoryOpen(false);
   }
@@ -204,14 +274,21 @@ export function Calendar({
         }
         secondary={
           <>
-            {archived && (
+            {showDaySummary && (
               <Card
                 title={dateLabel(selected)}
-                accessory={<Text style={local.archived}>АРХИВ</Text>}
+                accessory={
+                  archived ? (
+                    <Text style={local.archived}>АРХИВ</Text>
+                  ) : (
+                    <Button
+                      label="Открыть сегодня"
+                      style={styles.compactButton}
+                      onPress={openToday}
+                    />
+                  )
+                }
               >
-                <Text style={styles.smallLabel}>
-                  ♙ Записи этого дня нельзя изменить
-                </Text>
                 <View style={styles.metricRow}>
                   {[
                     [
@@ -265,11 +342,13 @@ export function Calendar({
                           ? 'Все дела сделаны!'
                           : 'Главное сделано!'}
                       </Text>
-                      <Text style={styles.smallLabel}>
-                        {award === 'all'
-                          ? 'Цветок уже в календаре'
-                          : 'Звезда уже в календаре'}
-                      </Text>
+                      {archived && (
+                        <Text style={styles.smallLabel}>
+                          {award === 'all'
+                            ? 'Цветок уже в календаре'
+                            : 'Звезда уже в календаре'}
+                        </Text>
+                      )}
                     </View>
                   </View>
                 )}
@@ -285,36 +364,170 @@ export function Calendar({
                     <Text style={styles.smallLabel}>Нет выполненных дел</Text>
                   )}
                 </View>
-              </Card>
-            )}
-            {!archived && completed.some((task) => task.inPlan === false) && (
-              <Card title="Выполнено вне плана">
-                {completed
-                  .filter((task) => task.inPlan === false)
-                  .map((task) => (
-                    <Text key={task.id} style={styles.taskTitle}>
-                      ✓ {task.title}
+                {remaining.length > 0 && (
+                  <View style={local.finished}>
+                    <Text style={local.metric}>
+                      Не выполнено · {remaining.length}
                     </Text>
-                  ))}
+                    {completionError && (
+                      <Text accessibilityRole="alert" style={styles.error}>
+                        {completionError}
+                      </Text>
+                    )}
+                    {remaining.map((task) => {
+                      const shared = sharedTaskFor(task, sharedRows, ownerId);
+                      const canComplete = shared
+                        ? !shared.deleted_at && !shared.completed_on
+                        : !householdTaskId(task.id);
+                      const transferable = eligible.some(
+                        (entry) => entry.id === task.id,
+                      );
+                      return (
+                        <View
+                          key={task.id}
+                          style={[styles.row, local.archiveTask]}
+                        >
+                          <Text
+                            accessible={false}
+                            style={[styles.smallLabel, local.taskMark]}
+                          >
+                            ×
+                          </Text>
+                          <Text
+                            style={[styles.smallLabel, local.archiveTaskTitle]}
+                          >
+                            {task.title}
+                            {task.transferredTo ? ' · перенесено' : ''}
+                          </Text>
+                          {archived && canComplete && (
+                            <Pressable
+                              accessibilityRole="button"
+                              accessibilityLabel={`Отметить выполненным — ${task.title}`}
+                              disabled={completionSaving}
+                              style={({ pressed }) => [
+                                local.completeAction,
+                                (pressed || completionSaving) &&
+                                  styles.disabled,
+                              ]}
+                              onPress={() => void completePastTask(task)}
+                            >
+                              <Text
+                                style={[styles.smallLabel, local.completeLabel]}
+                              >
+                                Выполнено
+                              </Text>
+                            </Pressable>
+                          )}
+                          {archived && transferable ? (
+                            <Pressable
+                              accessibilityRole="button"
+                              accessibilityLabel={`Выбрать для переноса — ${task.title}`}
+                              accessibilityState={{
+                                selected: picked.includes(task.id),
+                              }}
+                              style={[
+                                local.transferAction,
+                                picked.includes(task.id) &&
+                                  local.transferSelected,
+                              ]}
+                              onPress={() =>
+                                setPicked((current) =>
+                                  current.includes(task.id)
+                                    ? current.filter((id) => id !== task.id)
+                                    : [...current, task.id],
+                                )
+                              }
+                            >
+                              <Text style={styles.smallLabel}>↪</Text>
+                            </Pressable>
+                          ) : null}
+                        </View>
+                      );
+                    })}
+                    {archived && !!selectedIds.length && (
+                      <>
+                        <Text style={styles.smallLabel}>Куда перенести</Text>
+                        <DatePicker
+                          label="Дата переноса"
+                          value={target}
+                          today={today}
+                          minDate={today}
+                          onChange={setTarget}
+                        />
+                        <Text
+                          style={
+                            overflow || contentOverflow
+                              ? styles.error
+                              : styles.muted
+                          }
+                        >
+                          {waitingForStart
+                            ? 'Сначала заполни «Старт дня».'
+                            : !validTarget
+                              ? 'Укажи сегодня или будущую дату.'
+                              : overflow
+                                ? 'На выбранную дату помещается не больше пяти дел.'
+                                : contentOverflow
+                                  ? 'На день можно запланировать одно дело по контенту.'
+                                  : `После переноса: ${targetCount + selectedIds.length} из ${dayLimit} дел.`}
+                        </Text>
+                        <Button
+                          label={
+                            selectedIds.length
+                              ? `Перенести · ${selectedIds.length}`
+                              : 'Перенести дела'
+                          }
+                          active
+                          disabled={
+                            !selectedIds.length ||
+                            !validTarget ||
+                            overflow ||
+                            contentOverflow
+                          }
+                          onPress={() => {
+                            const copies = new Map(
+                              selectedIds.map((taskId) => [taskId, id()]),
+                            );
+                            setData((current) =>
+                              transferTasks(
+                                current,
+                                selected,
+                                target,
+                                today,
+                                copies,
+                              ),
+                            );
+                            setPicked([]);
+                          }}
+                        />
+                      </>
+                    )}
+                  </View>
+                )}
               </Card>
             )}
+            {!showDaySummary &&
+              completed.some((task) => task.inPlan === false) && (
+                <Card title="Выполнено вне плана">
+                  {completed
+                    .filter((task) => task.inPlan === false)
+                    .map((task) => (
+                      <Text key={task.id} style={styles.taskTitle}>
+                        ✓ {task.title}
+                      </Text>
+                    ))}
+                </Card>
+              )}
             <CalendarDayPlan
               data={data}
               date={selected}
               tasks={selectedTasks}
               title={
-                archived ? 'Задачи на дату и дедлайны' : dateLabel(selected)
+                showDaySummary
+                  ? 'Задачи на дату и дедлайны'
+                  : dateLabel(selected)
               }
-              showEmpty={!archived}
-              action={
-                selected === today ? (
-                  <Button
-                    label="Открыть «Сегодня»"
-                    style={styles.compactButton}
-                    onPress={openToday}
-                  />
-                ) : undefined
-              }
+              showEmpty={!showDaySummary}
             />
             {focusEntries.length > 0 && (
               <Card
@@ -366,107 +579,6 @@ export function Calendar({
               date={selected}
               mode="calendar"
             />
-            {archived && remaining.length > 0 && (
-              <Card title={`Не выполнено · ${remaining.length}`}>
-                <Text style={styles.muted}>
-                  Перенос не меняет статистику прошлого дня.
-                </Text>
-                {remaining.map((task) =>
-                  task.transferredTo ||
-                  task.done ||
-                  householdTaskId(task.id) ||
-                  task.id.startsWith('timed:') ||
-                  recurringPlacement(task.id) ? (
-                    <Text key={task.id} style={styles.muted}>
-                      {task.title} ·{' '}
-                      {task.transferredTo
-                        ? 'перенесено'
-                        : householdTaskId(task.id)
-                          ? 'семейное дело'
-                          : task.id.startsWith('timed:')
-                            ? 'дело по таймеру'
-                            : recurringPlacement(task.id)
-                              ? 'повторяющееся дело'
-                              : 'публикация готова'}
-                    </Text>
-                  ) : (
-                    <Checkbox
-                      key={task.id}
-                      label={`Выбрать для переноса — ${task.title}`}
-                      checked={picked.includes(task.id)}
-                      style={[local.transferRow, local.transferCheckbox]}
-                      onToggle={() =>
-                        setPicked((current) =>
-                          current.includes(task.id)
-                            ? current.filter((id) => id !== task.id)
-                            : [...current, task.id],
-                        )
-                      }
-                    >
-                      <Text style={styles.smallLabel}>{task.title}</Text>
-                    </Checkbox>
-                  ),
-                )}
-                {!!eligible.length && (
-                  <>
-                    <Text style={styles.smallLabel}>Куда перенести</Text>
-                    <DatePicker
-                      label="Дата переноса"
-                      value={target}
-                      today={today}
-                      minDate={today}
-                      onChange={setTarget}
-                    />
-                    <Text
-                      style={
-                        overflow || contentOverflow
-                          ? styles.error
-                          : styles.muted
-                      }
-                    >
-                      {waitingForStart
-                        ? 'Сначала заполни «Старт дня».'
-                        : !validTarget
-                          ? 'Укажи сегодня или будущую дату.'
-                          : overflow
-                            ? 'На выбранную дату помещается не больше пяти дел.'
-                            : contentOverflow
-                              ? 'На день можно запланировать одно дело по контенту.'
-                              : `После переноса: ${targetCount + selectedIds.length} из ${dayLimit} дел.`}
-                    </Text>
-                    <Button
-                      label={
-                        selectedIds.length
-                          ? `Перенести · ${selectedIds.length}`
-                          : 'Перенести дела'
-                      }
-                      active
-                      disabled={
-                        !selectedIds.length ||
-                        !validTarget ||
-                        overflow ||
-                        contentOverflow
-                      }
-                      onPress={() => {
-                        const copies = new Map(
-                          selectedIds.map((taskId) => [taskId, id()]),
-                        );
-                        setData((current) =>
-                          transferTasks(
-                            current,
-                            selected,
-                            target,
-                            today,
-                            copies,
-                          ),
-                        );
-                        setPicked([]);
-                      }}
-                    />
-                  </>
-                )}
-              </Card>
-            )}
           </>
         }
       />
@@ -508,13 +620,22 @@ const local = StyleSheet.create({
     paddingTop: 9,
     gap: 3,
   },
-  sportIcon: { width: 37, height: 37, resizeMode: 'contain' },
-  transferCheckbox: { justifyContent: 'flex-start', minHeight: 44 },
-  transferRow: {
-    minHeight: 32,
+  archiveTask: { flexWrap: 'nowrap', minHeight: 20, gap: 5 },
+  archiveTaskTitle: { flexShrink: 1, minWidth: 0 },
+  taskMark: { width: 12, fontSize: 17, lineHeight: 19, textAlign: 'left' },
+  transferAction: {
+    minWidth: 20,
+    minHeight: 20,
+    alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 9,
-    borderRadius: 8,
-    backgroundColor: '#F0F3EB',
+    borderRadius: 6,
   },
+  transferSelected: { backgroundColor: '#DFEAD6' },
+  completeAction: {
+    minHeight: 20,
+    paddingHorizontal: 2,
+    justifyContent: 'center',
+  },
+  completeLabel: { textDecorationLine: 'underline', color: '#36542D' },
+  sportIcon: { width: 37, height: 37, resizeMode: 'contain' },
 });

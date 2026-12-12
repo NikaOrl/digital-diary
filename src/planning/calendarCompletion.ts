@@ -10,7 +10,7 @@ import {
   householdTaskId,
 } from '../data/household';
 
-function sharedTaskFor(
+export function sharedTaskFor(
   task: Task,
   rows: ReadonlyMap<string, HouseholdTask>,
   ownerId?: string,
@@ -30,12 +30,36 @@ export function finishedInCalendar(
   rows: ReadonlyMap<string, HouseholdTask>,
   ownerId?: string,
 ) {
-  if (taskCompletion(task).kind === 'focus')
-    return taskDoneForDay(diary, task, date);
   const row = sharedTaskFor(task, rows, ownerId);
+  if (
+    taskCompletion(task).kind === 'focus' &&
+    (task.completedOn === date || taskDoneForDay(diary, task, date))
+  )
+    return true;
   if (row && ownerId)
     return row.completed_by === ownerId && row.completed_on === date;
+  if (taskCompletion(task).kind === 'focus') return false;
   return task.done && (task.completedOn ?? task.date) === date;
+}
+
+export function completeArchivedTask(
+  diary: Diary,
+  taskId: string,
+  date: string,
+  today: string,
+): Diary {
+  if (date >= today) return diary;
+  const task = diary.tasks.find(
+    (item) => item.id === taskId && item.date === date && item.inPlan !== false,
+  );
+  if (!task || task.completedOn === date) return diary;
+  const done = taskCompletion(task).kind === 'manual' || task.done;
+  return {
+    ...diary,
+    tasks: diary.tasks.map((item) =>
+      item.id === taskId ? { ...item, done, completedOn: date } : item,
+    ),
+  };
 }
 
 export function additionalCompletions(

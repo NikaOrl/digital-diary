@@ -36,7 +36,7 @@ export type DiaryList =
   | { id: string; title: string; kind: 'recurring' };
 
 export const recurrenceUnits = ['days', 'weeks', 'months', 'years'] as const;
-export type RecurrenceUnit = (typeof recurrenceUnits)[number];
+type RecurrenceUnit = (typeof recurrenceUnits)[number];
 export const maxRecurrenceInterval = 999;
 export type RecurringTask = {
   id: string;
@@ -94,7 +94,7 @@ export type Day = {
   wins?: string[];
   closed?: boolean;
 };
-export type Reward = {
+type Reward = {
   id: string;
   title: string;
   cost: number;
@@ -106,16 +106,16 @@ export type Word = {
   translation: string;
   emoji: string;
 };
-export const channels = ['Instagram', 'YouTube', 'Telegram'] as const;
-export type Channel = (typeof channels)[number];
-export type Publication = {
+const channels = ['Instagram', 'YouTube', 'Telegram'] as const;
+type Channel = (typeof channels)[number];
+type Publication = {
   id: string;
   title: string;
   channel: Channel;
   date: string;
   published: boolean;
 };
-export type Idea = { id: string; title: string; link: string; notes: string };
+type Idea = { id: string; title: string; link: string; notes: string };
 export type HealthDay = {
   water?: number;
   meals?: string;
@@ -161,14 +161,14 @@ export type Trip = {
   tripDate?: string;
   notes: Partial<Record<ContentChannel, string>>;
 };
-export type Workout = {
+type Workout = {
   id: string;
   title: string;
   date: string;
   time: string;
   minutes: number;
 };
-export type WorkoutTimer = Omit<Workout, 'minutes'> & { startedAt: number };
+type WorkoutTimer = Omit<Workout, 'minutes'> & { startedAt: number };
 export const focusLabels = {
   personal: 'Личное',
   dutch: 'Нидерландский',
@@ -178,10 +178,10 @@ export const focusLabels = {
   blog: 'Блог',
 } as const;
 export type FocusCategory = keyof typeof focusLabels;
-export const focusCategories = Object.keys(focusLabels) as FocusCategory[];
+const focusCategories = Object.keys(focusLabels) as FocusCategory[];
 export type StudyLanguage = 'dutch' | 'english';
-export type SeasonPlan = { goals: string[]; later: string };
-export type BingoCell = { title: string; done: boolean };
+type SeasonPlan = { goals: string[]; later: string };
+type BingoCell = { title: string; done: boolean };
 
 export type Diary = {
   version: 1;
@@ -746,12 +746,4 @@ function updateFocusEntryMinutes(
 
 export function isDiaryDate(value: string) {
   return date(value);
-}
-
-export function seasonStart(date: string) {
-  const month = Number(date.slice(5, 7));
-  if (month <= 2) return `${Number(date.slice(0, 4)) - 1}-12`;
-  const start =
-    month <= 5 ? '03' : month <= 8 ? '06' : month <= 11 ? '09' : '12';
-  return `${date.slice(0, 4)}-${start}`;
 }
