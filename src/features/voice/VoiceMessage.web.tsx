@@ -3,7 +3,7 @@ import { Linking, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { id } from '../../../diary';
 import { Button } from '../../ui/components';
-import { EditorDialog } from '../../ui/EditorDialog';
+import { DialogPanel, EditorDialog } from '../../ui/EditorDialog';
 import { styles } from '../../ui/styles';
 import { TouchPressable } from '../../ui/TouchPressable';
 import { localChatError, sendLocalMessage } from './localChatGPT.web';
@@ -112,26 +112,16 @@ export function VoiceMessage({
     setExpanded(false);
   }
 
+  const connectionStatus = (
+    <Text
+      accessibilityLiveRegion="polite"
+      style={[local.connection, connected && local.connected]}
+    >
+      {connectionLabel}
+    </Text>
+  );
   const composer = (
-    <View style={[local.panel, compact && local.dialog, styles.group]}>
-      <View style={styles.row}>
-        <View style={local.titleGroup}>
-          <Text style={[styles.heading, local.heading]}>
-            Сообщение помощнику
-          </Text>
-          <Text
-            accessibilityLiveRegion="polite"
-            style={[local.connection, connected && local.connected]}
-          >
-            {connectionLabel}
-          </Text>
-        </View>
-        <Button
-          label={compact ? 'Закрыть' : 'Свернуть'}
-          disabled={busy}
-          onPress={close}
-        />
-      </View>
+    <>
       <TextInput
         accessibilityLabel="Черновик сообщения"
         multiline
@@ -257,19 +247,37 @@ export function VoiceMessage({
           {feedback}
         </Text>
       )}
-    </View>
+    </>
   );
 
   if (compact) {
     return (
       <>
         {trigger}
-        {expanded && <EditorDialog onClose={close}>{composer}</EditorDialog>}
+        {expanded && (
+          <EditorDialog onClose={close}>
+            <DialogPanel title="Сообщение помощнику" journal onClose={close}>
+              <View style={styles.row}>{connectionStatus}</View>
+              {composer}
+            </DialogPanel>
+          </EditorDialog>
+        )}
       </>
     );
   }
   return expanded ? (
-    composer
+    <View style={[local.panel, styles.group]}>
+      <View style={styles.row}>
+        <View style={local.titleGroup}>
+          <Text style={[styles.journalHeading, local.heading]}>
+            Сообщение помощнику
+          </Text>
+          {connectionStatus}
+        </View>
+        <Button label="Свернуть" disabled={busy} onPress={close} />
+      </View>
+      {composer}
+    </View>
   ) : (
     <View style={[local.panel, local.summary]}>
       <Text style={[styles.heading, local.title]}>Сообщение помощнику</Text>
@@ -279,7 +287,6 @@ export function VoiceMessage({
 }
 
 const local = StyleSheet.create({
-  dialog: { marginTop: 0, padding: 16 },
   trigger: {
     minHeight: 42,
     flexDirection: 'row',

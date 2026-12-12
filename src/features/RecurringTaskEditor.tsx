@@ -8,6 +8,7 @@ import {
   type RecurringTask,
 } from '../../diary';
 import { Button } from '../ui/components';
+import { DialogActionButton, DialogActions } from '../ui/DialogActions';
 import { DialogPanel, EditorDialog } from '../ui/EditorDialog';
 import { styles } from '../ui/styles';
 
@@ -39,6 +40,7 @@ export function RecurringTaskEditor({
   return (
     <EditorDialog onClose={onClose}>
       <DialogPanel
+        journal
         title={task ? 'Редактировать дело' : 'Новое повторяющееся дело'}
         onClose={onClose}
       >
@@ -68,11 +70,11 @@ export function RecurringTaskEditor({
             />
           ))}
         </View>
-        <View style={styles.row}>
-          <Button label="Отмена" onPress={onClose} />
-          <Button
+        <DialogActions>
+          <DialogActionButton label="Отмена" onPress={onClose} />
+          <DialogActionButton
             label="Сохранить"
-            active
+            tone="primary"
             disabled={!canSave}
             onPress={() => {
               if (canSave)
@@ -86,7 +88,7 @@ export function RecurringTaskEditor({
                 });
             }}
           />
-        </View>
+        </DialogActions>
       </DialogPanel>
     </EditorDialog>
   );

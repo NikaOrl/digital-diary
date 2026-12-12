@@ -4,6 +4,7 @@ import { Text, View } from 'react-native';
 import { type CalendarEvent, calendarKindLabels } from '../data/calendarEvents';
 import type { useCalendarMonth } from '../data/googleCalendar';
 import { Button, Card } from '../ui/components';
+import { DashboardCard } from '../ui/DashboardCard';
 import { EditorDialog } from '../ui/EditorDialog';
 import { styles } from '../ui/styles';
 import { CalendarEventEditor } from './CalendarEventEditor';
@@ -38,10 +39,9 @@ export function CalendarSchedule({
   const activeEditor = editor?.date === date ? editor : undefined;
   const canEdit = mode !== 'health' && connected && !needsReconnect;
   const glyph = { sport: '◇', health: '♡', beauty: '✧', personal: '▦' };
+  const ScheduleCard = mode === 'today' ? DashboardCard : Card;
   return (
-    <Card
-      journal
-      style={mode === 'today' ? styles.dashboardCard : undefined}
+    <ScheduleCard
       title={
         mode === 'health'
           ? 'Календарь здоровья'
@@ -112,6 +112,6 @@ export function CalendarSchedule({
             : 'Спорт, здоровье и красота.'}
         </Text>
       )}
-    </Card>
+    </ScheduleCard>
   );
 }

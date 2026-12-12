@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { Text, TextInput } from 'react-native';
 
 import type { ShoppingItem } from '../../diary';
 import type { UpdateDiary } from '../data/types';
 import { findShoppingItem, renameShoppingItem } from '../planning/taskLists';
-import { Button } from '../ui/components';
+import { DialogActionButton, DialogActions } from '../ui/DialogActions';
 import { DialogPanel, EditorDialog } from '../ui/EditorDialog';
 import { styles } from '../ui/styles';
 
@@ -35,13 +35,16 @@ export function ShoppingItemEditor({
   return (
     <EditorDialog onClose={close}>
       {confirmDelete ? (
-        <DialogPanel title="Удалить покупку?" onClose={close}>
+        <DialogPanel journal title="Удалить покупку?" onClose={close}>
           <Text style={styles.taskTitle}>{item.title}</Text>
-          <View style={[styles.row, local.actions]}>
-            <Button label="Назад" onPress={() => setConfirmDelete(false)} />
-            <Button
+          <DialogActions>
+            <DialogActionButton
+              label="Назад"
+              onPress={() => setConfirmDelete(false)}
+            />
+            <DialogActionButton
               label="Удалить"
-              active
+              tone="danger"
               onPress={() => {
                 setData((current) => ({
                   ...current,
@@ -53,10 +56,10 @@ export function ShoppingItemEditor({
                 close();
               }}
             />
-          </View>
+          </DialogActions>
         </DialogPanel>
       ) : (
-        <DialogPanel title="Редактировать покупку" onClose={close}>
+        <DialogPanel journal title="Редактировать покупку" onClose={close}>
           <TextInput
             accessibilityLabel="Новое название покупки"
             style={styles.input}
@@ -69,36 +72,22 @@ export function ShoppingItemEditor({
               Такая покупка уже есть в этом списке.
             </Text>
           )}
-          <View style={[styles.row, local.editorActions]}>
-            <Button
+          <DialogActions>
+            <DialogActionButton
               label="Удалить"
-              accessibilityLabel="Удалить покупку"
-              style={[local.compactButton, local.deleteButton]}
+              tone="danger"
               onPress={() => setConfirmDelete(true)}
             />
-            <Button
-              label="Отмена"
-              style={[local.compactButton, local.cancelButton]}
-              onPress={close}
-            />
-            <Button
+            <DialogActionButton label="Отмена" onPress={close} />
+            <DialogActionButton
               label="Сохранить"
-              style={local.compactButton}
-              active
+              tone="primary"
               disabled={!canSave}
               onPress={save}
             />
-          </View>
+          </DialogActions>
         </DialogPanel>
       )}
     </EditorDialog>
   );
 }
-
-const local = StyleSheet.create({
-  actions: { justifyContent: 'flex-end' },
-  editorActions: { flexWrap: 'nowrap' },
-  compactButton: { paddingHorizontal: 8 },
-  cancelButton: { marginLeft: 'auto' },
-  deleteButton: { backgroundColor: '#F7E5E3' },
-});

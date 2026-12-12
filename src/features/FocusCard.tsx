@@ -1,21 +1,28 @@
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import {
   type Diary,
-  focusCategories,
   type FocusCategory,
   focusLabels,
   taskCompletion,
   taskTimerMinutes,
 } from '../../diary';
+import {
+  focusEntryTitles,
+  focusTaskChoices,
+  hasFocusTarget,
+} from '../data/focusHistory';
+import { focusReference } from '../data/focusReference';
 import type { UpdateDiary } from '../data/types';
-import { tasksForDay } from '../planning/dayPlan';
+import { Household } from '../data/useHousehold';
 import { Button } from '../ui/components';
-import { DialogPanel, EditorDialog } from '../ui/EditorDialog';
+import { DashboardCard } from '../ui/DashboardCard';
 import { styles } from '../ui/styles';
 import { TouchPressable } from '../ui/TouchPressable';
+import { FocusHistory } from './FocusHistory';
 import { FocusProgress } from './FocusProgress';
+import { type FocusTarget, FocusTargetDialog } from './FocusTargetDialog';
 import { ManualTime } from './ManualTime';
 
 export function FocusCard({
@@ -35,25 +42,52 @@ export function FocusCard({
 }) {
   const running = data.timer !== null;
   const paused = !running && (data.timerRemaining ?? 0) > 0;
-  const [taskId, setTaskId] = useState<string>();
-  const [chooseTask, setChooseTask] = useState(false);
-  const timedTasks = !preferred
-    ? tasksForDay(data, today).filter(
-        (task) => !task.transferredTo && taskCompletion(task).kind === 'focus',
-      )
-    : [];
-  const selected = timedTasks.find((item) => item.id === taskId);
+  const household = useContext(Household);
+  const [target, setTarget] = useState<FocusTarget>();
+  const [chooseTarget, setChooseTarget] = useState(false);
   const [manual, setManual] = useState(false);
-  const [chooseCategory, setChooseCategory] = useState(false);
+  const [history, setHistory] = useState(false);
+  const shared = household?.tasks ?? [];
+  const timedTasks = preferred
+    ? []
+    : focusTaskChoices(data, today, shared, household?.session?.ownerId);
+  const taskId = target && 'taskId' in target ? target.taskId : undefined;
+  const selected = timedTasks.find(
+    (item) =>
+      item.id === taskId ||
+      (taskId && focusReference(item.id, item) === taskId),
+  );
+  const language =
+    target && 'language' in target
+      ? target.language
+      : !target &&
+          (data.focusCategory === 'dutch' || data.focusCategory === 'english')
+        ? data.focusCategory
+        : undefined;
   const canChoose = !preferred && !running && !paused;
   const category =
-    (running || paused
-      ? data.focusCategory
-      : (preferred ?? data.focusCategory)) ?? 'personal';
+    running || paused
+      ? (data.focusCategory ?? 'personal')
+      : selected
+        ? selected.source?.kind === 'content'
+          ? 'content'
+          : 'personal'
+        : (preferred ?? language);
   const task =
     running || paused
-      ? data.tasks.find((item) => item.id === data.timerTaskId)
+      ? (data.tasks.find((item) => item.id === data.timerTaskId) ??
+        timedTasks.find((item) => item.id === data.timerTaskId))
       : selected;
+  const label =
+    task?.title ??
+    (category && category !== 'personal' && category !== 'content'
+      ? focusLabels[category]
+      : undefined);
+  const titleForEntry = focusEntryTitles(data, shared);
+  const visibleEntries = (data.focusLog ?? []).filter(hasFocusTarget);
+  const todayEntries = (data.focusLog ?? []).filter(
+    (entry) => entry.date === today,
+  );
   const completion = selected && taskCompletion(selected);
   const outstanding =
     selected && completion?.kind === 'focus'
@@ -79,88 +113,55 @@ export function FocusCard({
         return { ...current, timer: null, timerRemaining: current.timer - at };
       }
       const duration = current.timerRemaining;
+      if (!duration && !category) return current;
       return {
         ...current,
         timer: at + (duration || sessionMinutes * 60000),
         timerRemaining: undefined,
         timerMinutes: duration ? (current.timerMinutes ?? 25) : sessionMinutes,
-        focusCategory:
-          !duration && selected?.source?.kind === 'content'
-            ? 'content'
-            : category,
+        focusCategory: category,
         timerTaskId: duration ? current.timerTaskId : selected?.id,
-        timerDate: duration ? current.timerDate : selected && today,
+        timerDate: duration ? current.timerDate : today,
       };
     });
   }
 
   return (
     <>
-      <View
-        style={[
-          styles.card,
-          styles.journalCard,
-          styles.dashboardCard,
-          local.frame,
-        ]}
-      >
-        <View style={local.summary}>
-          <View style={styles.focusTop}>
-            <Text accessibilityRole="header" style={styles.journalHeading}>
-              Таймер фокуса
-            </Text>
-            {canChoose ? (
-              <TouchPressable
-                accessibilityRole="button"
-                accessibilityLabel="Выбрать категорию фокуса"
-                accessibilityState={{ expanded: chooseCategory }}
-                style={[styles.button, local.category]}
-                onPress={() => setChooseCategory(!chooseCategory)}
+      <DashboardCard
+        title="Таймер фокуса"
+        accessory={
+          canChoose ? (
+            <TouchPressable
+              accessibilityRole="button"
+              accessibilityLabel="Выбрать цель фокуса"
+              accessibilityState={{ expanded: chooseTarget }}
+              style={[styles.button, local.category]}
+              onPress={() => setChooseTarget(true)}
+            >
+              <Text
+                numberOfLines={1}
+                style={[styles.buttonLabel, local.targetLabel]}
               >
-                <Text style={styles.buttonLabel}>{focusLabels[category]}</Text>
-                <View
-                  accessible={false}
-                  style={[local.chevron, chooseCategory && local.chevronUp]}
-                />
-              </TouchPressable>
-            ) : (
-              <Text style={styles.smallLabel}>{focusLabels[category]}</Text>
-            )}
-          </View>
-          {canChoose && chooseCategory && (
-            <View style={styles.row}>
-              {focusCategories.slice(0, 4).map((item) => (
-                <Button
-                  key={item}
-                  label={focusLabels[item]}
-                  accessibilityLabel={`Категория фокуса — ${focusLabels[item]}`}
-                  active={category === item}
-                  style={styles.compactButton}
-                  onPress={() => {
-                    setData((current) => ({ ...current, focusCategory: item }));
-                    setChooseCategory(false);
-                  }}
-                />
-              ))}
-            </View>
-          )}
-          <FocusProgress focus={data.focus} log={data.focusLog} today={today} />
-        </View>
+                {label ?? 'Выбрать цель'}
+              </Text>
+              <View accessible={false} style={local.chevron} />
+            </TouchPressable>
+          ) : label ? (
+            <Text style={styles.smallLabel}>{label}</Text>
+          ) : undefined
+        }
+      >
+        <FocusProgress
+          focus={data.focus}
+          log={visibleEntries}
+          today={today}
+          titleForEntry={titleForEntry}
+        />
+        {todayEntries.length > 0 && !preferred && (
+          <Button label="Записи за сегодня" onPress={() => setHistory(true)} />
+        )}
         <View style={[styles.focusCard, local.timer]}>
-          {canChoose && timedTasks.length > 0 && (
-            <Button
-              label={selected?.title ?? 'Выбрать дело для таймера'}
-              icon="◷"
-              accessibilityLabel={
-                selected
-                  ? `Дело для таймера — ${selected.title}`
-                  : 'Выбрать дело для таймера'
-              }
-              style={[local.control, local.secondary]}
-              labelStyle={local.secondaryLabel}
-              onPress={() => setChooseTask(true)}
-            />
-          )}
           <View style={local.timerRow}>
             <View style={[styles.focusDial, local.dial]}>
               <Text style={[styles.focusDigits, local.digits]}>
@@ -176,6 +177,7 @@ export function FocusCard({
                 <Button
                   label={running ? 'Пауза' : paused ? 'Продолжить' : 'Начать'}
                   style={[local.control, local.runButton, local.primary]}
+                  disabled={!category}
                   onPress={toggle}
                 />
                 {(running || paused) && (
@@ -199,49 +201,47 @@ export function FocusCard({
                 label="Внести время"
                 style={[local.control, local.secondary]}
                 labelStyle={local.secondaryLabel}
+                disabled={!category}
                 onPress={() => setManual(true)}
               />
             </View>
           </View>
-          {task && (running || paused) && (
-            <Text style={[styles.smallLabel, styles.focusCaption]}>
-              {task.title}
-            </Text>
-          )}
         </View>
-      </View>
-      {chooseTask && (
-        <EditorDialog onClose={() => setChooseTask(false)}>
-          <DialogPanel
-            title="Дело для таймера фокуса"
-            onClose={() => setChooseTask(false)}
-          >
-            <Button
-              label="Свободный фокус"
-              active={!selected}
-              onPress={() => {
-                setTaskId(undefined);
-                setChooseTask(false);
-              }}
-            />
-            {timedTasks.map((item) => (
-              <Button
-                key={item.id}
-                label={item.title}
-                active={item.id === selected?.id}
-                onPress={() => {
-                  setTaskId(item.id);
-                  setChooseTask(false);
-                }}
-              />
-            ))}
-          </DialogPanel>
-        </EditorDialog>
+      </DashboardCard>
+      {chooseTarget && (
+        <FocusTargetDialog
+          tasks={timedTasks}
+          selected={
+            selected
+              ? { taskId: selected.id }
+              : language
+                ? { language }
+                : undefined
+          }
+          onSelect={(next) => {
+            if ('taskId' in next) {
+              const item = timedTasks.find((task) => task.id === next.taskId);
+              setTarget({ taskId: focusReference(next.taskId, item) });
+            } else setTarget(next);
+            setChooseTarget(false);
+          }}
+          close={() => setChooseTarget(false)}
+        />
       )}
-      {manual && (
+      {history && (
+        <FocusHistory
+          entries={todayEntries}
+          title="Сегодня"
+          titleForEntry={titleForEntry}
+          today={today}
+          setData={setData}
+          close={() => setHistory(false)}
+        />
+      )}
+      {manual && category && (
         <ManualTime
           today={today}
-          category={task?.source?.kind === 'content' ? 'content' : category}
+          category={category}
           task={task}
           setData={setData}
           close={() => setManual(false)}
@@ -252,12 +252,11 @@ export function FocusCard({
 }
 
 const local = StyleSheet.create({
-  frame: { padding: 0, gap: 0, overflow: 'hidden' },
-  summary: { padding: 11, gap: 5 },
   category: {
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: 32,
+    minHeight: 38,
+    maxWidth: '100%',
     gap: 8,
   },
   chevron: {
@@ -269,8 +268,8 @@ const local = StyleSheet.create({
     marginTop: -3,
     transform: [{ rotate: '45deg' }],
   },
-  chevronUp: { marginTop: 3, transform: [{ rotate: '225deg' }] },
-  timer: { padding: 10, gap: 7 },
+  targetLabel: { flexShrink: 1 },
+  timer: { padding: 10, gap: 7, borderRadius: 13 },
   timerRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   dial: { width: 84, height: 84, borderRadius: 42, backgroundColor: '#304A29' },
   digits: { fontSize: 24, lineHeight: 28 },

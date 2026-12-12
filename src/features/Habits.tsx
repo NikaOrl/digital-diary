@@ -4,7 +4,6 @@ import { Text, TextInput, View } from 'react-native';
 import {
   type Diary,
   type HabitIcon,
-  habitIcons,
   habitsOn,
   id,
   saveItem,
@@ -14,10 +13,12 @@ import {
 import type { UpdateDiary } from '../data/types';
 import { Checkbox } from '../ui/Checkbox';
 import { Button, Card } from '../ui/components';
-import { HabitBadge, stickers } from '../ui/HabitBadge';
+import { HabitBadge, habitIconLabel } from '../ui/HabitBadge';
+import { HabitRow } from '../ui/HabitRow';
 import { MonthGrid } from '../ui/MonthGrid';
 import { SectionColumns } from '../ui/SectionColumns';
 import { styles } from '../ui/styles';
+import { HabitIconPicker } from './HabitIconPicker';
 
 export function Habits({
   today,
@@ -45,20 +46,6 @@ export function Habits({
         habits.length > 0 && habits.every((item) => item.dates.includes(day))
       );
     }),
-  );
-  const icons = (
-    <View style={styles.row}>
-      {habitIcons.map((k) => (
-        <Button
-          key={k}
-          label={stickers[k][0]}
-          accessibilityLabel={stickers[k][3]}
-          active={k === icon}
-          style={k === icon ? undefined : { backgroundColor: stickers[k][1] }}
-          onPress={() => setIcon(k)}
-        />
-      ))}
-    </View>
   );
   function reset() {
     setEditing(undefined);
@@ -96,19 +83,13 @@ export function Habits({
         value={name}
         onChangeText={setName}
       />
-      {(picker || edit) && (
-        <>
-          <Text style={styles.muted}>Иконка для календаря</Text>
-          {icons}
-        </>
-      )}
       <View style={styles.row}>
-        {!edit && (
-          <Button
-            label={`${stickers[icon][0]} Иконка`}
-            onPress={() => setPicker(!picker)}
-          />
-        )}
+        <HabitBadge icon={icon} />
+        <Button
+          label={habitIconLabel(icon)}
+          accessibilityLabel={`Выбрать иконку: ${habitIconLabel(icon)}`}
+          onPress={() => setPicker(true)}
+        />
         {edit && <Button label="Отмена" onPress={reset} />}
         <Button
           label={edit ? 'Сохранить' : 'Добавить'}
@@ -126,7 +107,6 @@ export function Habits({
           <>
             <Card
               title={mode ? 'Редактирование' : 'Привычки сегодня'}
-              journal={mode}
               accessory={
                 <Button
                   label={mode ? '✓ Готово' : '✎ Редактировать'}
@@ -155,43 +135,40 @@ export function Habits({
               )}
               {active.map((item) => (
                 <View key={item.id} style={mode ? styles.task : styles.group}>
-                  <View style={styles.habitRow}>
-                    <HabitBadge icon={item.icon} />
-                    <View style={styles.habitDetails}>
-                      <Text style={styles.heading}>{item.title}</Text>
-                      <Text style={styles.muted}>
-                        Серия · {streak(item.dates, today, data.restDays)} дн.
-                      </Text>
-                    </View>
-                    {mode ? (
-                      <>
-                        <Button
-                          label="✎"
-                          accessibilityLabel={`Редактировать ${item.title}`}
-                          onPress={() => {
-                            setEditing(item.id);
-                            setName(item.title);
-                            setIcon(item.icon ?? 'sprout');
-                          }}
+                  <HabitRow
+                    habit={item}
+                    detail={`Серия · ${streak(item.dates, today, data.restDays)} дн.`}
+                    actions={
+                      mode ? (
+                        <>
+                          <Button
+                            label="✎"
+                            accessibilityLabel={`Редактировать ${item.title}`}
+                            onPress={() => {
+                              setEditing(item.id);
+                              setName(item.title);
+                              setIcon(item.icon ?? 'sprout');
+                            }}
+                          />
+                          <Button
+                            label="×"
+                            accessibilityLabel={`Удалить ${item.title}`}
+                            onPress={() => setDeleting(item.id)}
+                          />
+                        </>
+                      ) : (
+                        <Checkbox
+                          label={`Отметить сегодня — ${item.title}`}
+                          checked={item.dates.includes(today)}
+                          onToggle={() =>
+                            setData((current) =>
+                              toggleHabitDate(current, item.id, today),
+                            )
+                          }
                         />
-                        <Button
-                          label="×"
-                          accessibilityLabel={`Удалить ${item.title}`}
-                          onPress={() => setDeleting(item.id)}
-                        />
-                      </>
-                    ) : (
-                      <Checkbox
-                        label={`Отметить сегодня — ${item.title}`}
-                        checked={item.dates.includes(today)}
-                        onToggle={() =>
-                          setData((current) =>
-                            toggleHabitDate(current, item.id, today),
-                          )
-                        }
-                      />
-                    )}
-                  </View>
+                      )
+                    }
+                  />
                   {editing === item.id && form(true)}
                   {deleting === item.id && (
                     <View style={styles.task}>
@@ -263,7 +240,7 @@ export function Habits({
                     .filter((item) => item.dates.includes(date))
                     .slice(0, 4)
                     .map((item) => (
-                      <HabitBadge key={item.id} icon={item.icon} tiny />
+                      <HabitBadge key={item.id} icon={item.icon} small />
                     ))}
                 </View>
               )}
@@ -277,15 +254,22 @@ export function Habits({
               {data.habits
                 .filter((item) => item.dates.includes(selected))
                 .map((item) => (
-                  <View key={item.id} style={styles.row}>
-                    <HabitBadge icon={item.icon} />
-                    <Text style={styles.muted}>{item.title}</Text>
-                  </View>
+                  <HabitRow key={item.id} habit={item} />
                 ))}
             </Card>
           </>
         }
       />
+      {picker && (
+        <HabitIconPicker
+          selected={icon}
+          onSelect={(next) => {
+            setIcon(next);
+            setPicker(false);
+          }}
+          close={() => setPicker(false)}
+        />
+      )}
     </>
   );
 }

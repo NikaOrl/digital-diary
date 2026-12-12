@@ -46,15 +46,23 @@ export function DialogPanel({
   title,
   children,
   onClose,
+  journal = false,
 }: {
   title: string;
   children: ReactNode;
   onClose: () => void;
+  journal?: boolean;
 }) {
   return (
-    <View style={local.panel}>
+    <View style={[local.panel, journal && styles.journalCard]}>
       <View style={local.header}>
-        <Text accessibilityRole="header" style={[styles.heading, local.title]}>
+        <Text
+          accessibilityRole="header"
+          style={[
+            journal ? styles.journalHeading : styles.heading,
+            local.title,
+          ]}
+        >
           {title}
         </Text>
         <Button

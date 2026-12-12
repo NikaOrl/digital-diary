@@ -180,7 +180,7 @@ export function CalendarSettings({ today }: { today: string }) {
   }
 
   return (
-    <Card title="Настройки календаря" journal>
+    <Card title="Настройки календаря">
       {controls()}
       {!!message && (
         <Text accessibilityRole="alert" style={styles.error}>

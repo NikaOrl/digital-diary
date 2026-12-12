@@ -1,16 +1,19 @@
 import { useState } from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { Text, TextInput } from 'react-native';
 
 import {
+  changeFocusMinutes,
   type FocusCategory,
   focusLabels,
   id,
   isDiaryDate,
   logFocus,
+  type Task,
 } from '../../diary';
+import { type FocusEntry, focusReference } from '../data/focusReference';
 import type { UpdateDiary } from '../data/types';
-import { Button } from '../ui/components';
 import { DatePicker } from '../ui/DatePicker';
+import { DialogActionButton, DialogActions } from '../ui/DialogActions';
 import { DialogPanel, EditorDialog } from '../ui/EditorDialog';
 import { styles } from '../ui/styles';
 
@@ -18,32 +21,41 @@ export function ManualTime({
   today,
   category,
   task,
+  entry,
+  title,
   setData,
   close,
 }: {
   today: string;
   category: FocusCategory;
-  task?: { id: string; title: string };
+  task?: Pick<Task, 'id' | 'title' | 'source'>;
+  entry?: FocusEntry;
+  title?: string;
   setData: UpdateDiary;
   close: () => void;
 }) {
-  const [date, setDate] = useState(today);
-  const [duration, setDuration] = useState('');
+  const [date, setDate] = useState(entry?.date ?? today);
+  const [duration, setDuration] = useState(entry ? String(entry.minutes) : '');
   const minutes = Number(duration);
-  const fixedDay =
-    task?.id.startsWith('timed:') || task?.id.startsWith('household:');
   const valid =
     isDiaryDate(date) &&
     date <= today &&
-    (!fixedDay || date === today) &&
     /^\d+$/.test(duration) &&
     minutes >= 1 &&
     minutes <= 1440;
   return (
     <EditorDialog maxWidth={420} onClose={close}>
-      <DialogPanel title="Внести время вручную" onClose={close}>
-        <Text style={styles.muted}>{task?.title ?? focusLabels[category]}</Text>
-        {!fixedDay && (
+      <DialogPanel
+        journal
+        title={entry ? 'Изменить время' : 'Внести время вручную'}
+        onClose={close}
+      >
+        <Text style={styles.muted}>
+          {title ??
+            task?.title ??
+            (category === 'personal' ? 'Фокус' : focusLabels[category])}
+        </Text>
+        {!entry && (
           <DatePicker
             label="Дата записи фокуса"
             value={date}
@@ -61,32 +73,36 @@ export function ManualTime({
           onChangeText={setDuration}
         />
         <Text style={styles.muted}>
-          Запись добавится в фокус выбранного дня.
+          {entry
+            ? 'Итог дня и время по делу обновятся.'
+            : 'Запись добавится в фокус выбранного дня.'}
         </Text>
-        <View style={[styles.row, local.actions]}>
-          <Button label="Отмена" onPress={close} />
-          <Button
-            active
+        <DialogActions>
+          <DialogActionButton label="Отмена" onPress={close} />
+          <DialogActionButton
+            tone="primary"
             disabled={!valid}
             label="Сохранить"
             onPress={() => {
               if (!valid) return;
-              const entry = {
-                id: id(),
-                date,
-                minutes,
-                category,
-                taskId: task?.id,
-                source: 'manual' as const,
-              };
-              setData((current) => logFocus(current, entry));
+              const newId = id();
+              setData((current) =>
+                entry
+                  ? changeFocusMinutes(current, entry.id, minutes)
+                  : logFocus(current, {
+                      id: newId,
+                      date,
+                      minutes,
+                      category,
+                      taskId: task ? focusReference(task.id, task) : undefined,
+                      source: 'manual',
+                    }),
+              );
               close();
             }}
           />
-        </View>
+        </DialogActions>
       </DialogPanel>
     </EditorDialog>
   );
 }
-
-const local = StyleSheet.create({ actions: { justifyContent: 'flex-end' } });

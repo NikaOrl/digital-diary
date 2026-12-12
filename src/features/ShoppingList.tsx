@@ -9,10 +9,10 @@ import {
   listMoveTargets,
   moveListItem,
 } from '../planning/taskLists';
-import { Checkbox } from '../ui/Checkbox';
 import { Button, Card } from '../ui/components';
 import { DialogPanel, EditorDialog } from '../ui/EditorDialog';
 import { styles } from '../ui/styles';
+import { TaskRow } from '../ui/TaskRow';
 import { MoveListItemDialog } from './MoveListItemDialog';
 import { ShoppingItemEditor } from './ShoppingItemEditor';
 
@@ -135,49 +135,24 @@ export function ShoppingList({
               </Text>
             )}
             {group.map((item) => (
-              <View
+              <TaskRow
                 key={item.id}
-                style={[local.item, !needed && local.boughtItem]}
-              >
-                <Checkbox
-                  label={item.title}
-                  checked={!item.needed}
-                  style={local.checkArea}
-                  onToggle={() =>
-                    setData((current) => ({
-                      ...current,
-                      shoppingItems: (current.shoppingItems ?? []).map(
-                        (entry) =>
-                          entry.id === item.id
-                            ? { ...entry, needed: !entry.needed }
-                            : entry,
-                      ),
-                    }))
-                  }
-                >
-                  <Text
-                    style={[
-                      styles.taskTitle,
-                      local.itemTitle,
-                      !needed && styles.crossed,
-                    ]}
-                  >
-                    {item.title}
-                  </Text>
-                </Checkbox>
-                <Button
-                  icon="✎"
-                  accessibilityLabel={`Редактировать покупку — ${item.title}`}
-                  style={local.editButton}
-                  onPress={() => setEditingId(item.id)}
-                />
-                <Button
-                  icon="⋯"
-                  accessibilityLabel={`Действия — ${item.title}`}
-                  style={local.editButton}
-                  onPress={() => setActionsId(item.id)}
-                />
-              </View>
+                title={item.title}
+                checked={!item.needed}
+                toggleOnTitle
+                onToggle={() =>
+                  setData((current) => ({
+                    ...current,
+                    shoppingItems: (current.shoppingItems ?? []).map((entry) =>
+                      entry.id === item.id
+                        ? { ...entry, needed: !entry.needed }
+                        : entry,
+                    ),
+                  }))
+                }
+                onEdit={() => setEditingId(item.id)}
+                onActions={() => setActionsId(item.id)}
+              />
             ))}
           </View>
         );
@@ -192,30 +167,5 @@ const local = StyleSheet.create({
   section: { gap: 6, marginTop: 4 },
   sectionHeader: { gap: 8, paddingVertical: 3 },
   sectionTitle: { fontSize: 17 },
-  item: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingRight: 6,
-    borderRadius: 12,
-    backgroundColor: '#F1F4EC',
-  },
-  checkArea: {
-    flex: 1,
-    minWidth: 0,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    minHeight: 54,
-    paddingLeft: 12,
-    paddingVertical: 8,
-  },
-  editButton: {
-    alignSelf: 'center',
-    backgroundColor: 'transparent',
-    minWidth: 44,
-  },
-  boughtItem: { backgroundColor: '#F7F8F4' },
-  itemTitle: { fontSize: 17, lineHeight: 23, fontWeight: '600' },
   empty: { fontSize: 15, paddingVertical: 8 },
 });

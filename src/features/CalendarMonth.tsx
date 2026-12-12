@@ -58,7 +58,6 @@ export function CalendarMonth({
   return (
     <Card
       title={calendarMonthLabel(selected)}
-      journal
       style={local.calendar}
       accessory={
         <View style={styles.row}>
@@ -97,18 +96,23 @@ export function CalendarMonth({
             if (!date.startsWith(month))
               return <View key={date} style={local.column} />;
             const history = date < today;
-            const entry = history ? days.get(date) : undefined;
+            const entry = days.get(date);
             const training = sport.get(date);
             const planned = !history ? plannedCounts.get(date) : undefined;
             const hasEvents = eventDates.has(date);
-            const award = entry
-              ? entry.done === entry.count
-                ? 'all'
-                : entry.mainDone
-                  ? 'main'
-                  : undefined
-              : undefined;
-            const count = entry ? `${entry.done}/${entry.count}` : undefined;
+            const award =
+              history && entry
+                ? entry.done === entry.count
+                  ? 'all'
+                  : entry.mainDone
+                    ? 'main'
+                    : undefined
+                : undefined;
+            const count = entry
+              ? `${entry.done}/${entry.count}`
+              : planned
+                ? `0/${planned}`
+                : undefined;
             const minutes =
               history && (entry || focus[date] !== undefined)
                 ? `${focus[date] ?? 0}/${goal}`
@@ -149,7 +153,7 @@ export function CalendarMonth({
                     date,
                     actual ? 'Сегодня' : '',
                     count && `Дела ${count}`,
-                    planned && `В плане: ${planned}`,
+                    !entry && planned && `Запланировано: ${planned}`,
                     hasEvents && 'События',
                     minutes && `Фокус ${minutes}`,
                     training && 'Спорт',
@@ -204,13 +208,10 @@ export function CalendarMonth({
                     />
                   )}
                   {(count ||
-                    planned ||
                     actual ||
                     (history && !minutes && !training && !hasEvents)) && (
                     <Text style={[local.detail, active && local.inverse]}>
-                      {count ||
-                        planned ||
-                        (actual ? (wide ? 'Сегодня' : 'СЕГ') : '—')}
+                      {count || (actual ? (wide ? 'Сегодня' : 'СЕГ') : '—')}
                     </Text>
                   )}
                   {minutes && (
@@ -240,7 +241,8 @@ export function CalendarMonth({
           3/5 — выполненные дела · 35/60 — фокус в минутах
         </Text>
         <Text style={styles.smallLabel}>
-          Число на будущую дату — задачи и дедлайны · точка — событие Google
+          В будущих датах учтены задачи на дату и дедлайны · точка — событие
+          Google
         </Text>
         {wide && (
           <Text style={styles.smallLabel}>

@@ -5,7 +5,8 @@ import { type Day, type Task } from '../../../diary';
 import type { UpdateDiary } from '../../data/types';
 import { clearMainTask } from '../../planning/dayPlan';
 import { selectStartTask } from '../../planning/startDay';
-import { Button, Card } from '../../ui/components';
+import { Button } from '../../ui/components';
+import { DashboardCard } from '../../ui/DashboardCard';
 import { styles } from '../../ui/styles';
 
 export function StartDayWidget({
@@ -38,9 +39,9 @@ export function StartDayWidget({
     }));
 
   return (
-    <Card
+    <DashboardCard
       title="Старт дня"
-      style={[styles.dashboardCard, !startComplete && local.startPending]}
+      style={!startComplete && local.startPending}
       accessory={
         summary && !starting ? (
           <Button
@@ -142,19 +143,18 @@ export function StartDayWidget({
           Заметка к главному делу · {day.priority}
         </Text>
       )}
-    </Card>
+    </DashboardCard>
   );
 }
 
 const local = StyleSheet.create({
   startPending: {
-    backgroundColor: '#FFF8DE',
-    borderColor: '#D89929',
+    borderColor: '#B88BBF',
     borderWidth: 2,
   },
   startCount: {
-    backgroundColor: '#F8DC93',
-    color: '#523703',
+    backgroundColor: '#ECDDF0',
+    color: '#663773',
     borderRadius: 10,
     paddingHorizontal: 9,
     paddingVertical: 4,

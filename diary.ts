@@ -1,3 +1,9 @@
+import {
+  focusReference,
+  focusReferenceForEntry,
+  focusTaskIndex,
+} from './src/data/focusReference';
+
 export const dateKey = (date = new Date()) =>
   [
     date.getFullYear(),
@@ -125,6 +131,19 @@ export const habitIcons = [
   'moon',
   'heart',
   'star',
+  'water',
+  'workout',
+  'stretch',
+  'bike',
+  'sun',
+  'coffee',
+  'food',
+  'journal',
+  'music',
+  'focus',
+  'home',
+  'medication',
+  'mindfulness',
 ] as const;
 export type HabitIcon = (typeof habitIcons)[number];
 export const contentChannels = [
@@ -241,15 +260,11 @@ export function taskCompletion(task: Task): TaskCompletion {
 }
 
 export function taskTimerMinutes(data: Diary, taskId: string, day: string) {
-  const acceptsManual =
-    taskId.startsWith('timed:') || taskId.startsWith('household:');
+  const tasks = focusTaskIndex(data.tasks);
+  const reference = focusReference(taskId, tasks.get(taskId));
   return (data.focusLog ?? []).reduce(
     (total, entry) =>
-      entry.taskId === taskId &&
-      entry.date === day &&
-      (entry.source === 'timer' ||
-        (entry.source === 'manual' && acceptsManual) ||
-        (entry.source === undefined && entry.id.startsWith('timer:')))
+      entry.date === day && focusReferenceForEntry(entry, tasks) === reference
         ? total + entry.minutes
         : total,
     0,
@@ -682,6 +697,47 @@ export function logFocus(
     focus: {
       ...data.focus,
       [entry.date]: (data.focus[entry.date] ?? 0) + entry.minutes,
+    },
+  };
+}
+
+export function changeFocusMinutes(
+  data: Diary,
+  entryId: string,
+  minutes: number,
+): Diary {
+  if (!Number.isInteger(minutes) || minutes < 1 || minutes > 1440) return data;
+  return updateFocusEntryMinutes(data, entryId, minutes);
+}
+
+export function removeFocusEntry(data: Diary, entryId: string): Diary {
+  return updateFocusEntryMinutes(data, entryId);
+}
+
+function updateFocusEntryMinutes(
+  data: Diary,
+  entryId: string,
+  minutes?: number,
+): Diary {
+  const entry = data.focusLog?.find((item) => item.id === entryId);
+  if (!entry || entry.minutes === minutes) return data;
+  const total =
+    data.focus[entry.date] ??
+    (data.focusLog ?? []).reduce(
+      (sum, item) => (item.date === entry.date ? sum + item.minutes : sum),
+      0,
+    );
+  return {
+    ...data,
+    focusLog:
+      minutes === undefined
+        ? data.focusLog?.filter((item) => item.id !== entryId)
+        : data.focusLog?.map((item) =>
+            item.id === entryId ? { ...item, minutes } : item,
+          ),
+    focus: {
+      ...data.focus,
+      [entry.date]: Math.max(0, total + (minutes ?? 0) - entry.minutes),
     },
   };
 }

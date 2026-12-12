@@ -1,36 +1,64 @@
-import { Text } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import type { HabitIcon } from '../../diary';
-export const stickers: Record<HabitIcon, [string, string, string, string]> = {
-  sprout: ['❋', '#DCEBC9', '#3B652C', 'Росток'],
-  languages: ['Aa', '#ECDCF4', '#68457E', 'Языки'],
-  book: ['▤', '#D8EDF4', '#295E75', 'Книга'],
-  walk: ['♧', '#DCEBC9', '#3B652C', 'Прогулка'],
-  moon: ['☾', '#E5E3F7', '#574682', 'Луна'],
-  heart: ['♡', '#F6D9D8', '#823E46', 'Сердце'],
-  star: ['✧', '#F7E1AC', '#714617', 'Звезда'],
+
+const icons: Record<
+  HabitIcon,
+  [glyph: string, label: string, background: string]
+> = {
+  sprout: ['❧', 'Росток', '#DCEBC9'],
+  languages: ['Aa', 'Языки', '#ECDCF4'],
+  book: ['▤', 'Чтение', '#D8EDF4'],
+  walk: ['↟', 'Прогулка', '#DCEBC9'],
+  moon: ['☾', 'Сон', '#E5E3F7'],
+  heart: ['♡', 'Забота о себе', '#F6D9D8'],
+  star: ['✧', 'Звезда', '#F7E1AC'],
+  water: ['♢', 'Вода', '#D8EDF4'],
+  workout: ['↟↟', 'Тренировка', '#DCEBC9'],
+  stretch: ['≋', 'Растяжка', '#F6D9D8'],
+  bike: ['⚬⚬', 'Велосипед', '#D8EDF4'],
+  sun: ['☼', 'Утро', '#F7E1AC'],
+  coffee: ['♨', 'Кофе', '#F3E2D2'],
+  food: ['❋', 'Питание', '#DCEBC9'],
+  journal: ['✎', 'Дневник', '#ECDCF4'],
+  music: ['♪', 'Музыка', '#E5E3F7'],
+  focus: ['◷', 'Фокус', '#F7E1AC'],
+  home: ['⌂', 'Дом', '#DCEBC9'],
+  medication: ['✚', 'Лекарства', '#F6D9D8'],
+  mindfulness: ['◎', 'Медитация', '#ECDCF4'],
 };
+
+export const habitIconLabel = (icon: HabitIcon) => icons[icon][1];
+export const habitTint = (icon: HabitIcon = 'sprout') => icons[icon][2];
+
 export function HabitBadge({
   icon = 'sprout',
-  tiny = false,
+  small = false,
 }: {
   icon?: HabitIcon;
-  tiny?: boolean;
+  small?: boolean;
 }) {
-  const [glyph, bg, color] = stickers[icon];
+  const [glyph] = icons[icon];
   return (
-    <Text
-      accessible={false}
-      style={{
-        backgroundColor: bg,
-        color,
-        borderRadius: tiny ? 3 : 8,
-        paddingHorizontal: tiny ? 2 : 6,
-        fontWeight: '800',
-        fontSize: tiny ? 9 : 15,
-      }}
-    >
-      {glyph}
-    </Text>
+    <View aria-hidden style={[local.badge, small && local.smallBadge]}>
+      <Text style={[local.glyph, small && local.smallGlyph]}>{glyph}</Text>
+    </View>
   );
 }
+
+const local = StyleSheet.create({
+  badge: {
+    width: 44,
+    height: 44,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  glyph: {
+    color: '#304B35',
+    fontSize: 24,
+    lineHeight: 32,
+    textAlign: 'center',
+  },
+  smallBadge: { width: 22, height: 22 },
+  smallGlyph: { fontSize: 14, lineHeight: 18 },
+});

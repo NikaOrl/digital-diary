@@ -1,11 +1,7 @@
 import { Text, View } from 'react-native';
 
-import {
-  type Diary,
-  type FocusCategory,
-  focusLabels,
-  startOfWeek,
-} from '../../diary';
+import { type Diary, startOfWeek } from '../../diary';
+import type { FocusEntry } from '../data/focusReference';
 import { styles } from '../ui/styles';
 
 export const dailyFocusGoal = 60;
@@ -13,10 +9,12 @@ export const dailyFocusGoal = 60;
 export function FocusProgress({
   focus,
   log,
+  titleForEntry,
   today,
 }: {
   focus: Diary['focus'];
   log?: Diary['focusLog'];
+  titleForEntry: (entry: FocusEntry) => string;
   today: string;
 }) {
   const current = focus[today] ?? 0;
@@ -29,13 +27,12 @@ export function FocusProgress({
   const remaining = Math.max(0, dailyFocusGoal - current);
   const progress = Math.min(current, dailyFocusGoal);
 
-  const categories = new Map<FocusCategory, number>();
-  for (const item of log ?? [])
-    if (item.date >= start && item.date <= today)
-      categories.set(
-        item.category,
-        (categories.get(item.category) ?? 0) + item.minutes,
-      );
+  const work = new Map<string, number>();
+  for (const entry of log ?? []) {
+    if (entry.date < start || entry.date > today) continue;
+    const title = titleForEntry(entry);
+    work.set(title, (work.get(title) ?? 0) + entry.minutes);
+  }
   return (
     <>
       <View style={styles.progressMeta}>
@@ -64,11 +61,11 @@ export function FocusProgress({
         />
       </View>
       <Text style={styles.smallLabel}>За неделю · {week} мин</Text>
-      {!!categories.size && (
+      {!!work.size && (
         <View style={styles.row}>
-          {[...categories].map(([name, minutes]) => (
+          {[...work].map(([name, minutes]) => (
             <Text key={name} style={styles.smallLabel}>
-              {focusLabels[name]} · {minutes} мин
+              {name} · {minutes} мин
             </Text>
           ))}
         </View>

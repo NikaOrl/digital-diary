@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { dateKey, logFocus } from '../../diary';
+import { focusReference } from './focusReference';
 import type { UpdateDiary } from './types';
 
 export function useClock(timer: number | null, updateDiary: UpdateDiary) {
@@ -23,13 +24,15 @@ export function useClock(timer: number | null, updateDiary: UpdateDiary) {
     updateDiary((current) => {
       if (current.timer !== timer || timer === null) return current;
       const key = current.timerDate ?? dateKey(new Date(timer));
+      const taskId = current.timerTaskId;
+      const task = current.tasks.find((item) => item.id === taskId);
       return {
         ...logFocus(current, {
           id: `timer:${timer}`,
           date: key,
           minutes: current.timerMinutes ?? 25,
           category: current.focusCategory ?? 'personal',
-          taskId: current.timerTaskId,
+          taskId: taskId ? focusReference(taskId, task) : undefined,
           source: 'timer',
         }),
         timer: null,

@@ -1,5 +1,5 @@
 import { useContext } from 'react';
-import { Text, useWindowDimensions, View } from 'react-native';
+import { Text, useWindowDimensions } from 'react-native';
 
 import {
   balance,
@@ -16,8 +16,9 @@ import { Household } from '../data/useHousehold';
 import { createInboxTask, tasksForDay } from '../planning/dayPlan';
 import { startDayCandidates, startDayComplete } from '../planning/startDay';
 import { Checkbox } from '../ui/Checkbox';
-import { Button, Card } from '../ui/components';
-import { HabitBadge } from '../ui/HabitBadge';
+import { Button } from '../ui/components';
+import { DashboardCard } from '../ui/DashboardCard';
+import { HabitRow } from '../ui/HabitRow';
 import { styles } from '../ui/styles';
 import { type Widget, WidgetGrid } from '../ui/WidgetGrid';
 import { CalendarSchedule } from './CalendarSchedule';
@@ -104,7 +105,7 @@ export function Today({
     {
       id: 'day-plan',
       content: !planGenerated ? (
-        <Card title="План на сегодня" style={styles.dashboardCard}>
+        <DashboardCard title="План на сегодня">
           <Text style={styles.muted}>
             {startPlan.failed && starting
               ? 'Не удалось собрать план. Попробуй ещё раз.'
@@ -115,7 +116,7 @@ export function Today({
           {startPlan.failed && starting && (
             <Button label="Повторить" onPress={startPlan.retry} />
           )}
-        </Card>
+        </DashboardCard>
       ) : (
         <DayPlanWidget
           data={data}
@@ -139,7 +140,7 @@ export function Today({
     {
       id: 'word-of-day',
       content: (
-        <Card title="Слово дня" journal style={styles.dashboardCard}>
+        <DashboardCard title="Слово дня">
           {dailyWord ? (
             <>
               <Text style={styles.heading}>
@@ -152,7 +153,7 @@ export function Today({
               Добавь слова в словарь, чтобы здесь появилось первое.
             </Text>
           )}
-        </Card>
+        </DashboardCard>
       ),
     },
     {
@@ -164,7 +165,7 @@ export function Today({
     {
       id: 'habits',
       content: (
-        <Card title="Привычки сегодня" style={styles.dashboardCard}>
+        <DashboardCard title="Привычки сегодня">
           {!habits.length && (
             <Button label="Добавить привычку" onPress={openHabits} />
           )}
@@ -176,29 +177,24 @@ export function Today({
             </Text>
           )}
           {habits.map((habit) => (
-            <View key={habit.id} style={styles.habitRow}>
-              <HabitBadge icon={habit.icon} />
-              <View style={styles.habitDetails}>
-                <Text style={styles.taskTitle}>{habit.title}</Text>
-                {!!habit.anchor && (
-                  <Text style={styles.muted}>{habit.anchor}</Text>
-                )}
-                <Text style={styles.muted}>
-                  Серия · {streak(habit.dates, today, data.restDays)} дн.
-                </Text>
-              </View>
-              <Checkbox
-                label={habit.title}
-                checked={habit.dates.includes(today)}
-                onToggle={() =>
-                  setData((current) =>
-                    toggleHabitDate(current, habit.id, today),
-                  )
-                }
-              />
-            </View>
+            <HabitRow
+              key={habit.id}
+              habit={habit}
+              detail={`Серия · ${streak(habit.dates, today, data.restDays)} дн.`}
+              actions={
+                <Checkbox
+                  label={habit.title}
+                  checked={habit.dates.includes(today)}
+                  onToggle={() =>
+                    setData((current) =>
+                      toggleHabitDate(current, habit.id, today),
+                    )
+                  }
+                />
+              }
+            />
           ))}
-        </Card>
+        </DashboardCard>
       ),
     },
   ];

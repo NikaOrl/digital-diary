@@ -3,6 +3,7 @@ import { Text, View } from 'react-native';
 
 import type { DiaryList } from '../../diary';
 import { Button } from '../ui/components';
+import { DialogActionButton, DialogActions } from '../ui/DialogActions';
 import { DialogPanel, EditorDialog } from '../ui/EditorDialog';
 import { styles } from '../ui/styles';
 
@@ -40,7 +41,7 @@ export function MoveListItemDialog({
 
   return (
     <EditorDialog onClose={onClose}>
-      <DialogPanel title="Перенести в список" onClose={onClose}>
+      <DialogPanel journal title="Перенести в список" onClose={onClose}>
         <Text style={styles.taskTitle}>{title}</Text>
         <View style={styles.group}>
           {targets.map((list) => (
@@ -61,15 +62,15 @@ export function MoveListItemDialog({
             Не удалось перенести запись.
           </Text>
         )}
-        <View style={styles.row}>
-          <Button label="Отмена" onPress={onClose} />
-          <Button
+        <DialogActions>
+          <DialogActionButton label="Отмена" onPress={onClose} />
+          <DialogActionButton
             label="Перенести"
-            active
+            tone="primary"
             disabled={saving || !targets.some((list) => list.id === selected)}
             onPress={() => void move()}
           />
-        </View>
+        </DialogActions>
       </DialogPanel>
     </EditorDialog>
   );

@@ -2,6 +2,7 @@ import { useContext, useState } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 
 import { type Diary, habitsOn, id, isDiaryDate } from '../../diary';
+import { focusEntryTitles, hasFocusTarget } from '../data/focusHistory';
 import { useCalendarMonth } from '../data/googleCalendar';
 import { householdTaskId } from '../data/household';
 import type { UpdateDiary } from '../data/types';
@@ -24,6 +25,7 @@ import {
   calendarMonthLabel,
 } from './CalendarMonth';
 import { CalendarSchedule } from './CalendarSchedule';
+import { FocusHistory } from './FocusHistory';
 import { dailyFocusGoal } from './FocusProgress';
 
 const fullDate = new Intl.DateTimeFormat('ru', {
@@ -54,6 +56,7 @@ export function Calendar({
   );
   const [selected, setSelected] = useState(today);
   const [target, setTarget] = useState(today);
+  const [focusHistoryOpen, setFocusHistoryOpen] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
   const calendar = useCalendarMonth(selected);
   const eventDates = new Set(calendar.events.map((event) => event.date));
@@ -152,6 +155,15 @@ export function Calendar({
   const full = [...daily].filter(
     ([date, entry]) => date < today && entry.done === entry.count,
   );
+  const focusEntries = (data.focusLog ?? []).filter(
+    (entry) => entry.date === selected,
+  );
+  const titleForEntry = focusEntryTitles(data, household?.tasks ?? []);
+  const focusByTitle = new Map<string, number>();
+  for (const entry of focusEntries.filter(hasFocusTarget)) {
+    const title = titleForEntry(entry);
+    focusByTitle.set(title, (focusByTitle.get(title) ?? 0) + entry.minutes);
+  }
   const goalMinutes = data.focus[selected] ?? 0;
   const award =
     tasks.length > 0 && finished.length === tasks.length
@@ -163,6 +175,7 @@ export function Calendar({
   function choose(date: string) {
     setSelected(date);
     setPicked([]);
+    setFocusHistoryOpen(false);
   }
 
   return (
@@ -301,14 +314,38 @@ export function Calendar({
                 ) : undefined
               }
             />
+            {focusEntries.length > 0 && (
+              <Card
+                title="Фокус за день"
+                accessory={
+                  <Button
+                    label="Записи"
+                    onPress={() => setFocusHistoryOpen(true)}
+                  />
+                }
+              >
+                {[...focusByTitle].map(([title, minutes]) => (
+                  <View key={title} style={styles.row}>
+                    <Text style={styles.taskTitle}>{title}</Text>
+                    <Text style={styles.smallLabel}>{minutes} мин</Text>
+                  </View>
+                ))}
+              </Card>
+            )}
+            {focusHistoryOpen && (
+              <FocusHistory
+                entries={focusEntries}
+                title={dateLabel(selected)}
+                titleForEntry={titleForEntry}
+                today={today}
+                setData={setData}
+                close={() => setFocusHistoryOpen(false)}
+              />
+            )}
             {workouts.length > 0 && (
-              <View style={[styles.hero, styles.sportCover]}>
+              <Card title="Тренировки">
                 <View style={styles.headerRow}>
                   <View style={styles.headerCopy}>
-                    <Text style={styles.sectionLabel}>
-                      СПОРТ /{' '}
-                      {dateLabel(selected).split(', ').at(-1)?.toUpperCase()}
-                    </Text>
                     {workouts.map((item) => (
                       <View key={item.id} style={styles.group}>
                         <Text style={styles.journalHeading}>{item.title}</Text>
@@ -320,7 +357,7 @@ export function Calendar({
                   </View>
                   <Image source={calendarArt.gold} style={local.sportIcon} />
                 </View>
-              </View>
+              </Card>
             )}
             <CalendarSchedule
               calendar={calendar}

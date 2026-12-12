@@ -1,6 +1,7 @@
 import { Image, StyleSheet, Text, View } from 'react-native';
 
 import { formatPoints } from '../../diary';
+import { DashboardCard } from '../ui/DashboardCard';
 import { styles } from '../ui/styles';
 import { TouchPressable } from '../ui/TouchPressable';
 import { VoiceMessage } from './voice/VoiceMessage';
@@ -25,13 +26,11 @@ export function DailyProgress({
   const progress = total ? completed / total : 0;
 
   return (
-    <View
-      style={[styles.card, styles.journalCard, local.card, wide && local.wide]}
-    >
-      <View style={[local.identity, wide && local.identityWide]}>
-        <Text accessibilityRole="header" style={styles.journalHeading}>
-          У Клубочка важная миссия
-        </Text>
+    <DashboardCard
+      title="У Клубочка важная миссия"
+      style={wide && local.wide}
+      headerStyle={wide && local.identityWide}
+      accessory={
         <TouchPressable
           accessibilityRole="button"
           accessibilityLabel={`Баллы за всё время: ${formatPoints(points)}`}
@@ -40,7 +39,8 @@ export function DailyProgress({
         >
           <Text style={styles.points}>{formatPoints(points)} за всё время</Text>
         </TouchPressable>
-      </View>
+      }
+    >
       <View style={wide && local.progressWide}>
         <View
           style={[styles.track, wide && local.trackWide]}
@@ -73,23 +73,16 @@ export function DailyProgress({
         </Text>
       </View>
       <VoiceMessage context={context} compact={wide} addTask={addTask} />
-    </View>
+    </DashboardCard>
   );
 }
 
 const local = StyleSheet.create({
-  card: { paddingHorizontal: 12, paddingVertical: 6, gap: 4, borderRadius: 18 },
   wide: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: 6,
     gap: 12,
-  },
-  identity: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 5,
   },
   identityWide: {
     flexDirection: 'column',

@@ -7,6 +7,8 @@ import {
   type Task,
   taskDoneForDay,
 } from '../../diary';
+import { focusTotalsByTask, taskFocusEntries } from '../data/focusHistory';
+import { focusReference, timedPlacementOrigin } from '../data/focusReference';
 import { householdPlacementId, householdTaskId } from '../data/household';
 import type { UpdateDiary } from '../data/types';
 import { Household } from '../data/useHousehold';
@@ -21,7 +23,6 @@ import {
   taskDetails,
   tasksForDay,
   timedPlacementId,
-  timedPlacementOrigin,
 } from '../planning/dayPlan';
 import {
   diaryLists,
@@ -32,10 +33,11 @@ import {
   taskListId,
   taskSchedule,
 } from '../planning/taskLists';
-import { Checkbox } from '../ui/Checkbox';
 import { Button, Card } from '../ui/components';
 import { DialogPanel, EditorDialog } from '../ui/EditorDialog';
 import { styles } from '../ui/styles';
+import { TaskRow, TaskRowBadge } from '../ui/TaskRow';
+import { FocusHistory } from './FocusHistory';
 import { MoveListItemDialog } from './MoveListItemDialog';
 import { type TaskAssignee, TaskAssigneePicker } from './TaskAssigneePicker';
 import { TaskEditor } from './TaskEditor';
@@ -61,6 +63,7 @@ export function TaskItems({
     household?.session && (!household.members || household.error),
   );
   const [editingId, setEditingId] = useState<string>();
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [actionsId, setActionsId] = useState<string>();
   const [moving, setMoving] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -136,16 +139,7 @@ export function TaskItems({
     items.filter((task) => task.done === showDone),
     new Map([...sharedById].map(([id, task]) => [id, task.created_at])),
   );
-  const focusTotals = new Map<string, number>();
-  if (timed) {
-    for (const entry of data.focusLog ?? []) {
-      if (!entry.taskId) continue;
-      const key =
-        householdTaskId(entry.taskId) ?? timedPlacementOrigin(entry.taskId);
-      if (key)
-        focusTotals.set(key, (focusTotals.get(key) ?? 0) + entry.minutes);
-    }
-  }
+  const focusTotals = timed ? focusTotalsByTask(data) : undefined;
   const editing = items.find((task) => task.id === editingId);
   const actionsTask = visible.find((task) => task.id === actionsId);
 
@@ -345,6 +339,7 @@ export function TaskItems({
 
   function closeActions() {
     setActionsId(undefined);
+    setHistoryOpen(false);
     setMoving(false);
     setConfirmingDelete(false);
   }
@@ -434,7 +429,16 @@ export function TaskItems({
           }}
         />
       )}
-      {actionsTask && !moving && (
+      {actionsTask && historyOpen && (
+        <FocusHistory
+          title={actionsTask.title}
+          entries={taskFocusEntries(data, actionsTask)}
+          today={today}
+          setData={setData}
+          close={closeActions}
+        />
+      )}
+      {actionsTask && !moving && !historyOpen && (
         <EditorDialog maxWidth={380} onClose={closeActions}>
           <DialogPanel
             title={confirmingDelete ? 'Удалить дело?' : 'Действия с делом'}
@@ -497,6 +501,13 @@ export function TaskItems({
                     )}
                   </View>
                 ))}
+                {timed && (
+                  <Button
+                    label="История фокуса"
+                    style={local.menuAction}
+                    onPress={() => setHistoryOpen(true)}
+                  />
+                )}
                 <Button
                   label="Перенести в список"
                   style={local.menuAction}
@@ -547,78 +558,56 @@ export function TaskItems({
             (person) => person.owner_id === shared?.assignee_id,
           );
           const member = memberColors[memberIndex];
-          const focusMinutesLogged = focusTotals.get(shared?.id ?? task.id);
+          const focusMinutesLogged = focusTotals?.get(
+            focusReference(task.id, task),
+          );
           const completedBy = memberColors.find(
             (person) => person.owner_id === shared?.completed_by,
           );
           return (
-            <View key={task.id} style={[styles.task, local.taskCard]}>
-              <Checkbox
-                checked={task.done}
-                label={task.title}
-                onToggle={() => toggleTask(task)}
-              />
-              <View style={local.summary}>
-                <View style={[styles.row, local.titleRow]}>
-                  <Text
-                    style={[
-                      styles.taskTitle,
-                      local.taskTitle,
-                      task.done && styles.crossed,
-                    ]}
-                  >
-                    {task.title}
-                  </Text>
-                  {shared && (
-                    <Text
-                      accessibilityLabel={`Исполнитель: ${member?.display_name ?? 'без исполнителя'}`}
-                      style={[
-                        local.assignee,
-                        member &&
-                          (memberIndex % 2 === 0
-                            ? local.assigneeLavender
-                            : local.assigneeMint),
-                      ]}
-                    >
-                      {member?.display_name ?? 'Без исполнителя'}
-                    </Text>
-                  )}
-                </View>
-                <Text style={styles.smallLabel}>
-                  {[
-                    taskDetails(task, taskSchedule(data, task)),
-                    completedBy && `Отметил(а): ${completedBy.display_name}`,
-                    task.completion?.kind === 'focus' &&
-                      `${task.completion.minutes} мин за подход`,
-                    focusMinutesLogged && `${focusMinutesLogged} мин накоплено`,
-                    task.id === main
-                      ? 'Главное дело'
-                      : planned(task, today)
-                        ? 'В плане на сегодня'
-                        : undefined,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </Text>
-              </View>
-              <Button
-                icon="✎"
-                accessibilityLabel={`Редактировать — ${task.title}`}
-                onPress={() => {
-                  const shared = sharedById.get(task.id);
-                  setEditAssignee(shared?.assignee_id ?? 'unassigned');
-                  setEditingId(task.id);
-                }}
-              />
-              <Button
-                icon="⋯"
-                accessibilityLabel={`Действия — ${task.title}`}
-                onPress={() => {
-                  setShareError(false);
-                  setActionsId(task.id);
-                }}
-              />
-            </View>
+            <TaskRow
+              key={task.id}
+              title={task.title}
+              checked={task.done}
+              onToggle={() => toggleTask(task)}
+              badge={
+                shared && (
+                  <TaskRowBadge
+                    label={member?.display_name ?? 'Без исполнителя'}
+                    accessibilityLabel={`Исполнитель: ${member?.display_name ?? 'без исполнителя'}`}
+                    tone={
+                      member
+                        ? memberIndex % 2 === 0
+                          ? 'lavender'
+                          : 'mint'
+                        : 'neutral'
+                    }
+                  />
+                )
+              }
+              detail={[
+                taskDetails(task, taskSchedule(data, task)),
+                completedBy && `Отметил(а): ${completedBy.display_name}`,
+                task.completion?.kind === 'focus' &&
+                  `${task.completion.minutes} мин за подход`,
+                focusMinutesLogged && `${focusMinutesLogged} мин накоплено`,
+                task.id === main
+                  ? 'Главное дело'
+                  : planned(task, today)
+                    ? 'В плане на сегодня'
+                    : undefined,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+              onEdit={() => {
+                setEditAssignee(shared?.assignee_id ?? 'unassigned');
+                setEditingId(task.id);
+              }}
+              onActions={() => {
+                setShareError(false);
+                setActionsId(task.id);
+              }}
+            />
           );
         })}
       </Card>
@@ -636,25 +625,4 @@ const local = StyleSheet.create({
   danger: { backgroundColor: '#F7E5E3' },
   toolbar: { justifyContent: 'space-between', columnGap: 12 },
   controls: { marginLeft: 'auto' },
-  taskCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 6,
-    paddingVertical: 5,
-    gap: 5,
-  },
-  summary: { flex: 1, minWidth: 0, gap: 2 },
-  titleRow: { gap: 6 },
-  taskTitle: { minWidth: 64, flex: 1, fontSize: 16, fontWeight: '700' },
-  assignee: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: '#475045',
-    backgroundColor: '#E4E9DF',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 9,
-  },
-  assigneeLavender: { color: '#673179', backgroundColor: '#ECD9F2' },
-  assigneeMint: { color: '#225841', backgroundColor: '#CDEBD9' },
 });

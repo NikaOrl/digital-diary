@@ -131,7 +131,6 @@ export function Rewards({ data, today }: { data: Diary; today: string }) {
   ) => (
     <Card
       title={title}
-      journal
       accessory={
         <Text style={styles.sectionLabel}>{period.toUpperCase()}</Text>
       }
@@ -163,7 +162,7 @@ export function Rewards({ data, today }: { data: Diary; today: string }) {
       >
         <Text style={styles.muted}>Одно выполненное дело = один балл.</Text>
       </Card>
-      <Card title="Коллекция наград" journal>
+      <Card title="Коллекция наград">
         <Text style={styles.muted}>
           Награды открываются автоматически за выполненные цели.
         </Text>

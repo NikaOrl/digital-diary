@@ -13,6 +13,7 @@ import {
 } from '../data/googleCalendar';
 import { Button } from '../ui/components';
 import { DatePicker } from '../ui/DatePicker';
+import { DialogActionButton, DialogActions } from '../ui/DialogActions';
 import { DialogPanel } from '../ui/EditorDialog';
 import { styles } from '../ui/styles';
 
@@ -220,6 +221,7 @@ export function CalendarEventEditor({
 
   return (
     <DialogPanel
+      journal
       title={event ? 'Редактировать событие' : 'Новое событие'}
       onClose={onClose}
     >
@@ -323,15 +325,19 @@ export function CalendarEventEditor({
           {error}
         </Text>
       )}
-      <View style={styles.row}>
-        <Button
+      <DialogActions>
+        <DialogActionButton
+          label="Отмена"
+          disabled={saving}
+          onPress={onClose}
+        />
+        <DialogActionButton
           label={saving ? 'Сохраняю…' : 'Сохранить'}
-          active
+          tone="primary"
           disabled={saving || !canSave}
           onPress={() => void save()}
         />
-        <Button label="Отмена" disabled={saving} onPress={onClose} />
-      </View>
+      </DialogActions>
     </DialogPanel>
   );
 }

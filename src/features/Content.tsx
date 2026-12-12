@@ -1,5 +1,11 @@
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  StyleSheet,
+  Text,
+  TextInput,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 
 import {
   type ContentChannel,
@@ -9,13 +15,15 @@ import {
   type Trip,
 } from '../../diary';
 import { cellKey, createTrip, liveCell, tripDateOf } from '../data/content';
+import { focusTotalsByTask, taskFocusEntries } from '../data/focusHistory';
+import { focusReference } from '../data/focusReference';
 import type { UpdateDiary } from '../data/types';
 import { Checkbox } from '../ui/Checkbox';
 import { Button, Card } from '../ui/components';
 import { DatePicker } from '../ui/DatePicker';
 import { styles } from '../ui/styles';
 import { TouchPressable } from '../ui/TouchPressable';
-import { ManualTime } from './ManualTime';
+import { PublicationDetails } from './PublicationDetails';
 
 const dateFormat = new Intl.DateTimeFormat('ru', {
   day: 'numeric',
@@ -24,7 +32,13 @@ const dateFormat = new Intl.DateTimeFormat('ru', {
 });
 const formatTripDate = (trip: Trip) =>
   dateFormat.format(new Date(`${tripDateOf(trip)}T12:00:00`));
-const colors = ['#D8E9A9', '#DEC7F2', '#F1E4F6', '#C3E9EB'];
+const channelColors: Record<ContentChannel, string> = {
+  Polarsteps: '#D8E9A9',
+  Instagram: '#DEC7F2',
+  Видео: '#F1E4F6',
+  Телеграм: '#C3E9EB',
+};
+
 export function Content({
   data,
   setData,
@@ -49,8 +63,8 @@ export function Content({
     tripId: string;
     channel: ContentChannel;
   }>();
-  const [note, setNote] = useState('');
-  const [manual, setManual] = useState(false);
+  const { width } = useWindowDimensions();
+  const compact = width < 1000;
   const trips = [...(data.trips ?? [])].sort((left, right) =>
     tripDateOf(left).localeCompare(tripDateOf(right)),
   );
@@ -58,6 +72,8 @@ export function Content({
   const selectedTrip = trips.find((trip) => trip.id === selected?.tripId);
   const task =
     selected && liveCell(data, cellKey(selected.tripId, selected.channel));
+  const focusTotals = focusTotalsByTask(data);
+  const focusEntries = task ? taskFocusEntries(data, task) : [];
   const complete = trips.reduce(
     (sum, trip) =>
       sum +
@@ -66,6 +82,18 @@ export function Content({
       ).length,
     0,
   );
+  function saveNote(note: string) {
+    if (!selected) return;
+    setData((current) => ({
+      ...current,
+      trips: current.trips?.map((trip) =>
+        trip.id === selected.tripId
+          ? { ...trip, notes: { ...trip.notes, [selected.channel]: note } }
+          : trip,
+      ),
+    }));
+  }
+
   function toggle(key: string) {
     setData((current) => {
       const task = liveCell(current, key);
@@ -91,7 +119,6 @@ export function Content({
     <>
       <Card
         title="Журнал поездок"
-        journal
         accessory={
           <Button
             label={adding ? 'Закрыть форму' : '+ Поездка'}
@@ -174,36 +201,32 @@ export function Content({
             </View>
           </View>
         )}
-        <ScrollView
-          horizontal
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={local.tableScroll}
-        >
+        {!!trips.length && (
           <View style={local.table}>
-            <View style={local.row}>
-              {['Поездка', ...contentChannels].map((name, index) => (
-                <View
-                  key={name}
-                  style={[
-                    local.cell,
-                    index === 0 && local.tripColumn,
-                    local.header,
-                    { backgroundColor: colors[index - 1] ?? '#E8EDDF' },
-                  ]}
-                >
-                  <Text accessible={false} style={local.label}>
-                    {['⌖', '◈', '◎', '▷', '➤'][index]}
+            {!compact && (
+              <View style={local.row}>
+                {(['Поездка', ...contentChannels] as const).map((name) => (
+                  <Text
+                    key={name}
+                    style={[
+                      styles.smallLabel,
+                      local.header,
+                      name === 'Поездка' && local.tripColumn,
+                      {
+                        backgroundColor:
+                          name === 'Поездка' ? '#E8EDDF' : channelColors[name],
+                      },
+                    ]}
+                  >
+                    {name}
                   </Text>
-                  <Text style={[styles.heading, local.channel]}>{name}</Text>
-                </View>
-              ))}
-            </View>
+                ))}
+              </View>
+            )}
             {trips.map((trip) => (
-              <View key={trip.id} style={local.row}>
-                <View style={[local.cell, local.tripColumn, local.trip]}>
-                  <Text numberOfLines={2} style={[styles.heading, local.label]}>
-                    {trip.title}
-                  </Text>
+              <View key={trip.id} style={compact ? local.tripGroup : local.row}>
+                <View style={[!compact && local.tripColumn, local.trip]}>
+                  <Text style={local.tripTitle}>{trip.title}</Text>
                   <TouchPressable
                     accessibilityRole="button"
                     accessibilityLabel={`Изменить дату поездки: ${trip.title}`}
@@ -213,128 +236,93 @@ export function Content({
                       setEditingDate({ id: trip.id, date: tripDateOf(trip) });
                     }}
                   >
-                    <Text style={[styles.muted, local.dateLabel]}>
-                      {formatTripDate(trip)}
-                    </Text>
+                    <Text style={local.dateLabel}>{formatTripDate(trip)}</Text>
                   </TouchPressable>
                 </View>
-                {contentChannels.map((channel) => {
-                  const key = cellKey(trip.id, channel);
-                  const item = liveCell(data, key);
-                  const active =
-                    selected?.tripId === trip.id &&
-                    selected.channel === channel;
-                  return (
-                    <View
-                      key={key}
-                      style={[
-                        local.cell,
-                        item?.done && local.done,
-                        active && local.selected,
-                      ]}
-                    >
-                      <Checkbox
-                        checked={Boolean(item?.done)}
-                        label={`${trip.title}, ${channel}`}
-                        onToggle={() => toggle(key)}
-                        style={local.checkTarget}
-                      />
-                      <TouchPressable
-                        accessibilityRole="button"
-                        accessibilityLabel={`Заметка: ${trip.title}, ${channel}`}
-                        onPress={() => {
-                          setSelected({ tripId: trip.id, channel });
-                          setNote(trip.notes[channel] ?? '');
-                          setManual(false);
-                        }}
-                        style={local.noteTarget}
+                <View style={compact ? local.channelGrid : local.channelRow}>
+                  {contentChannels.map((channel) => {
+                    const key = cellKey(trip.id, channel);
+                    const item = liveCell(data, key);
+                    const minutes = item
+                      ? focusTotals.get(focusReference(item.id, item))
+                      : undefined;
+                    return (
+                      <View
+                        key={key}
+                        style={[
+                          local.cell,
+                          compact && local.gridCell,
+                          item?.done && local.done,
+                        ]}
                       >
-                        <Text
-                          numberOfLines={1}
-                          style={[styles.muted, local.small]}
+                        <Checkbox
+                          checked={Boolean(item?.done)}
+                          label={`Готово: ${trip.title}, ${channel}`}
+                          onToggle={() => toggle(key)}
+                        />
+                        <TouchPressable
+                          accessibilityRole="button"
+                          accessibilityLabel={`Открыть публикацию: ${trip.title}, ${channel}`}
+                          disabled={!item}
+                          style={local.publication}
+                          onPress={() =>
+                            setSelected({ tripId: trip.id, channel })
+                          }
                         >
-                          {trip.notes[channel] || '+ Заметка'}
-                        </Text>
-                      </TouchPressable>
-                    </View>
-                  );
-                })}
+                          <View style={local.publicationText}>
+                            <Text
+                              numberOfLines={1}
+                              style={[
+                                local.publicationTitle,
+                                compact && local.channelBadge,
+                                compact && {
+                                  backgroundColor: channelColors[channel],
+                                },
+                              ]}
+                            >
+                              {compact ? channel : 'Открыть'}
+                            </Text>
+                            {minutes ? (
+                              <Text style={styles.smallLabel}>
+                                {minutes} мин
+                              </Text>
+                            ) : null}
+                            {trip.notes[channel] && (
+                              <Text numberOfLines={1} style={styles.smallLabel}>
+                                {trip.notes[channel]}
+                              </Text>
+                            )}
+                          </View>
+                          <Text accessible={false} style={local.chevron}>
+                            ›
+                          </Text>
+                        </TouchPressable>
+                      </View>
+                    );
+                  })}
+                </View>
               </View>
             ))}
           </View>
-        </ScrollView>
+        )}
         {!trips.length && (
           <Text style={styles.muted}>
             Добавь поездку, чтобы открыть четыре публикации.
           </Text>
         )}
-        <Text style={[styles.muted, local.queue]}>
-          В «Сегодня» попадает одна публикация из очереди. Таймер засчитывает
-          работу за день, а готовую публикацию отмечай здесь.
-        </Text>
       </Card>
       {selected && selectedTrip && task && (
-        <Card
-          title={task.title}
-          journal
-          style={local.editor}
-          accessory={
-            <Text style={styles.smallLabel}>
-              Поездка {formatTripDate(selectedTrip)}
-            </Text>
-          }
-        >
-          <Text style={styles.sectionLabel}>ЗАМЕТКА НА ПОЛЯХ</Text>
-          <TextInput
-            style={[styles.input, local.note]}
-            accessibilityLabel="Микро-заметка"
-            placeholder="Заметка на полях"
-            maxLength={240}
-            value={note}
-            onChangeText={setNote}
-          />
-          <View style={styles.row}>
-            <Button
-              label="Таймер"
-              active
-              disabled={task.done || timerBusy}
-              onPress={() => openTimer(task.id)}
-            />
-            <Button
-              label={task.done ? 'Снять отметку' : 'Готово'}
-              onPress={() => toggle(cellKey(selected.tripId, selected.channel))}
-            />
-            <Button
-              label="Сохранить заметку"
-              onPress={() =>
-                setData((current) => ({
-                  ...current,
-                  trips: current.trips?.map((trip) =>
-                    trip.id === selected.tripId
-                      ? {
-                          ...trip,
-                          notes: {
-                            ...trip.notes,
-                            [selected.channel]: note.trim(),
-                          },
-                        }
-                      : trip,
-                  ),
-                }))
-              }
-            />
-            <Button label="Внести время" onPress={() => setManual(!manual)} />
-          </View>
-        </Card>
-      )}
-      {manual && task && (
-        <ManualTime
-          key={task.id}
-          today={today}
-          category="content"
+        <PublicationDetails
+          key={cellKey(selected.tripId, selected.channel)}
           task={task}
+          note={selectedTrip.notes[selected.channel] ?? ''}
+          entries={focusEntries}
+          today={today}
+          timerBusy={timerBusy}
           setData={setData}
-          close={() => setManual(false)}
+          saveNote={saveNote}
+          openTimer={() => openTimer(task.id)}
+          close={() => setSelected(undefined)}
         />
       )}
     </>
@@ -342,77 +330,73 @@ export function Content({
 }
 
 const local = StyleSheet.create({
-  tableScroll: { flexGrow: 1 },
-  table: { flex: 1, minWidth: 640, gap: 8 },
+  table: { gap: 8 },
   row: { flexDirection: 'row', gap: 8 },
+  header: {
+    flex: 1,
+    textAlign: 'center',
+    paddingVertical: 8,
+    borderRadius: 9,
+    fontWeight: '700',
+  },
+  tripGroup: {
+    gap: 6,
+    padding: 8,
+    backgroundColor: '#F1F4EC',
+    borderRadius: 12,
+  },
+  tripColumn: { flexBasis: 146, flexGrow: 0 },
+  trip: { justifyContent: 'center', paddingHorizontal: 8 },
+  tripTitle: { fontSize: 16, fontWeight: '700', color: '#243321' },
+  tripDate: {
+    minHeight: 44,
+    alignSelf: 'flex-start',
+    justifyContent: 'center',
+  },
+  dateLabel: {
+    fontSize: 13,
+    color: '#465843',
+    textDecorationLine: 'underline',
+  },
+  channelRow: { flex: 1, minWidth: 0, flexDirection: 'row', gap: 8 },
+  channelGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   cell: {
     flex: 1,
     minWidth: 0,
-    borderRadius: 9,
-    backgroundColor: '#FCFCF9',
-    padding: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 10,
     borderWidth: 1,
     borderColor: '#E0E7D7',
-    justifyContent: 'center',
+    backgroundColor: '#FCFCF9',
   },
-  header: {
+  gridCell: { flexBasis: '46%', minHeight: 64 },
+  done: { backgroundColor: '#EFF5E4' },
+  publication: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 44,
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 56,
-    gap: 2,
+    gap: 4,
+    paddingRight: 7,
+    paddingVertical: 3,
   },
-  channel: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: '#284829',
-    textAlign: 'center',
+  publicationText: { flex: 1, minWidth: 0 },
+  publicationTitle: { fontSize: 14, fontWeight: '700', color: '#284829' },
+  channelBadge: {
+    alignSelf: 'flex-start',
+    maxWidth: '100%',
+    paddingHorizontal: 5,
+    paddingVertical: 2,
+    borderRadius: 5,
   },
+  chevron: { fontSize: 19, color: '#465843' },
   form: {
     width: '100%',
     maxWidth: 560,
     borderRadius: 16,
     padding: 12,
-    backgroundColor: '#EDF4DD',
-  },
-  queue: {
-    backgroundColor: '#DCEFF1',
-    color: '#28525B',
-    borderRadius: 9,
-    borderWidth: 1,
-    borderColor: '#82B9BC',
-    borderStyle: 'dashed',
-    padding: 9,
-    fontSize: 14,
-    lineHeight: 20,
-  },
-  editor: { backgroundColor: '#F4F3FA', borderColor: '#CFC1DF' },
-  note: {
-    backgroundColor: '#F0E9F8',
-    borderColor: '#BDA6D2',
-    borderStyle: 'dashed',
-  },
-  trip: { backgroundColor: '#EEF3DF', alignItems: 'flex-start' },
-  done: { backgroundColor: '#EFF5E4' },
-  selected: { borderColor: '#AC83BD', backgroundColor: '#F1E4F6' },
-  tripColumn: { flex: 1.45 },
-  label: { fontSize: 16, color: '#284829', fontWeight: '800' },
-  small: { fontSize: 13, color: '#465843' },
-  dateLabel: {
-    fontSize: 14,
-    color: '#465843',
-    textDecorationLine: 'underline',
-  },
-  tripDate: { minHeight: 44, justifyContent: 'center' },
-  checkTarget: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 48,
-  },
-  noteTarget: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 44,
-    borderTopWidth: 1,
-    borderColor: '#DBE6D6',
+    backgroundColor: '#F1F4EC',
   },
 });

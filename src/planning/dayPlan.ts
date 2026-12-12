@@ -6,6 +6,7 @@ import {
   taskCompletion,
   taskDoneForDay,
 } from '../../diary';
+import { timedPlacementOrigin } from '../data/focusReference';
 import { householdTaskId } from '../data/household';
 import { taskPlanMode, taskSchedule } from './taskLists';
 
@@ -95,10 +96,6 @@ export function mainTaskSuggestions(diary: Diary, date: string, tasks: Task[]) {
           Number(taskDoneForDay(diary, right, date)) || priority(left, right),
     )
     .slice(0, 3);
-}
-
-export function timedPlacementOrigin(id: string) {
-  return /^timed:(.+):\d{4}-\d{2}-\d{2}$/.exec(id)?.[1];
 }
 
 export function timedPlacementId(id: string, date: string) {

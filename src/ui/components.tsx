@@ -67,23 +67,20 @@ export function Button({
 export function Card({
   title,
   children,
-  journal,
   accessory,
+  headerStyle,
   style,
 }: {
   title: string;
   children: ReactNode;
-  journal?: boolean;
   accessory?: ReactNode;
+  headerStyle?: StyleProp<ViewStyle>;
   style?: StyleProp<ViewStyle>;
 }) {
   return (
-    <View style={[styles.card, journal && styles.journalCard, style]}>
-      <View style={styles.cardHeader}>
-        <Text
-          accessibilityRole="header"
-          style={journal ? styles.journalHeading : styles.heading}
-        >
+    <View style={[styles.card, style]}>
+      <View style={[styles.cardHeader, headerStyle]}>
+        <Text accessibilityRole="header" style={styles.journalHeading}>
           {title}
         </Text>
         {accessory}

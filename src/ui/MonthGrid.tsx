@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Text, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { dateKey, shift, startOfWeek } from '../../diary';
 import { Button, Card } from './components';
@@ -49,41 +49,42 @@ export function MonthGrid({
   const end = shift(startOfWeek(last), 6);
   const dates = Array.from({ length: 42 }, (_, index) =>
     shift(start, index),
-  ).filter((date) => date <= end);
+  ).filter((date) => compact || date <= end);
   const moveMonth = (offset: number) =>
     move(dateKey(new Date(year, monthIndex + offset, 1, 12)));
 
+  const caption = monthFormat.format(first);
   const arrows = (
-    <View style={styles.row}>
+    <View style={compact ? local.navigation : styles.row}>
       <Button
         label="‹"
-        style={styles.compactButton}
+        style={compact ? local.arrow : styles.compactButton}
         accessibilityLabel="Предыдущий месяц"
         disabled={Boolean(minDate && month <= minDate.slice(0, 7))}
         onPress={() => moveMonth(-1)}
       />
+      {compact && (
+        <Text numberOfLines={1} style={local.caption}>
+          {caption}
+        </Text>
+      )}
       <Button
         label="›"
-        style={styles.compactButton}
+        style={compact ? local.arrow : styles.compactButton}
         accessibilityLabel="Следующий месяц"
         disabled={Boolean(maxDate && month >= maxDate.slice(0, 7))}
         onPress={() => moveMonth(1)}
       />
     </View>
   );
-  const caption = monthFormat.format(first);
-  return (
-    <Card
-      title={title === 'Месячный календарь' ? caption : title}
-      journal
-      accessory={arrows}
-    >
-      {title !== 'Месячный календарь' && (
-        <Text style={styles.sectionLabel}>{caption.toUpperCase()}</Text>
-      )}
+  const grid = (
+    <>
       <View style={styles.calendarWeek}>
         {weekdays.map((day) => (
-          <Text key={day} style={styles.calendarWeekday}>
+          <Text
+            key={day}
+            style={[styles.calendarWeekday, compact && local.weekday]}
+          >
             {day.toUpperCase()}
           </Text>
         ))}
@@ -93,7 +94,12 @@ export function MonthGrid({
           <View key={index} style={styles.calendarWeek}>
             {dates.slice(index * 7, index * 7 + 7).map((date) => {
               if (!date.startsWith(month))
-                return <View key={date} style={styles.calendarSpacer} />;
+                return (
+                  <View
+                    key={date}
+                    style={[styles.calendarSpacer, compact && local.spacer]}
+                  />
+                );
               const disabled = Boolean(
                 (minDate && date < minDate) || (maxDate && date > maxDate),
               );
@@ -113,6 +119,7 @@ export function MonthGrid({
                   onPress={() => select(date)}
                   style={[
                     styles.calendarCell,
+                    compact && local.cell,
                     disabled && styles.disabled,
                     wide && { minHeight: 61 },
                     mark && styles.calendarMarked,
@@ -169,6 +176,46 @@ export function MonthGrid({
           </View>
         ))}
       </View>
+    </>
+  );
+
+  if (compact)
+    return (
+      <>
+        {arrows}
+        {grid}
+      </>
+    );
+  return (
+    <Card
+      title={title === 'Месячный календарь' ? caption : title}
+      accessory={arrows}
+    >
+      {title !== 'Месячный календарь' && (
+        <Text style={styles.sectionLabel}>{caption.toUpperCase()}</Text>
+      )}
+      {grid}
     </Card>
   );
 }
+
+const local = StyleSheet.create({
+  navigation: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  arrow: { width: 44, height: 44 },
+  caption: {
+    flex: 1,
+    minWidth: 0,
+    textAlign: 'center',
+    fontWeight: '700',
+    color: '#243321',
+    fontSize: 15,
+  },
+  weekday: { textAlign: 'center' },
+  cell: {
+    height: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  spacer: { height: 44 },
+});

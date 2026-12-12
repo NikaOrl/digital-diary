@@ -5,10 +5,10 @@ import { type Diary, type DiaryList, type RecurringTask } from '../../diary';
 import type { UpdateDiary } from '../data/types';
 import { nextOccurrence } from '../planning/recurrence';
 import { listMoveTargets, moveListItem } from '../planning/taskLists';
-import { Checkbox } from '../ui/Checkbox';
 import { Button, Card } from '../ui/components';
 import { DialogPanel, EditorDialog } from '../ui/EditorDialog';
 import { styles } from '../ui/styles';
+import { TaskRow } from '../ui/TaskRow';
 import { MoveListItemDialog } from './MoveListItemDialog';
 import { RecurringTaskEditor } from './RecurringTaskEditor';
 
@@ -94,6 +94,18 @@ export function RecurringList({
     close();
   }
 
+  function toggleTask(taskId: string) {
+    setData((current) => ({
+      ...current,
+      recurringTasks: current.recurringTasks?.map((entry) => {
+        if (entry.id !== taskId) return entry;
+        const next = nextOccurrence(entry);
+        if (Boolean(next && next > today) !== showWaiting) return entry;
+        return { ...entry, completedOn: showWaiting ? undefined : today };
+      }),
+    }));
+  }
+
   return (
     <Card title={list.title}>
       <View style={[styles.row, local.toolbar]}>
@@ -122,49 +134,26 @@ export function RecurringList({
             : 'Пока нет дел к выполнению.'}
         </Text>
       )}
-      {visible.map(({ task, next }) => (
-        <View key={task.id} style={[styles.task, local.item]}>
-          <Checkbox
-            label={task.title}
+      {visible.map(({ task, next }) => {
+        const interval = intervalFormats[task.unit].format(task.interval);
+        const timing = next
+          ? `${showWaiting ? 'Снова' : 'К выполнению с'} ${dateFormat.format(new Date(`${next}T12:00:00`))}`
+          : undefined;
+        return (
+          <TaskRow
+            key={task.id}
+            title={task.title}
             checked={showWaiting}
-            onToggle={() =>
-              setData((current) => ({
-                ...current,
-                recurringTasks: current.recurringTasks?.map((entry) => {
-                  if (entry.id !== task.id) return entry;
-                  const currentNext = nextOccurrence(entry);
-                  if (
-                    Boolean(currentNext && currentNext > today) !== showWaiting
-                  )
-                    return entry;
-                  return {
-                    ...entry,
-                    completedOn: showWaiting ? undefined : today,
-                  };
-                }),
-              }))
-            }
+            strikeThrough={false}
+            detail={[`Интервал: ${interval}`, timing]
+              .filter(Boolean)
+              .join(' · ')}
+            onToggle={() => toggleTask(task.id)}
+            onEdit={() => setDialog({ kind: 'edit', id: task.id })}
+            onActions={() => setDialog({ kind: 'actions', id: task.id })}
           />
-          <View style={local.summary}>
-            <Text style={styles.taskTitle}>{task.title}</Text>
-            <Text style={styles.smallLabel}>
-              Интервал: {intervalFormats[task.unit].format(task.interval)}
-              {next &&
-                ` · ${showWaiting ? 'Снова' : 'К выполнению с'} ${dateFormat.format(new Date(`${next}T12:00:00`))}`}
-            </Text>
-          </View>
-          <Button
-            icon="✎"
-            accessibilityLabel={`Редактировать — ${task.title}`}
-            onPress={() => setDialog({ kind: 'edit', id: task.id })}
-          />
-          <Button
-            icon="⋯"
-            accessibilityLabel={`Действия — ${task.title}`}
-            onPress={() => setDialog({ kind: 'actions', id: task.id })}
-          />
-        </View>
-      ))}
+        );
+      })}
       {(dialog?.kind === 'create' || (dialog?.kind === 'edit' && selected)) && (
         <RecurringTaskEditor
           key={selected?.id ?? 'new'}
@@ -237,11 +226,4 @@ export function RecurringList({
 
 const local = StyleSheet.create({
   toolbar: { justifyContent: 'space-between' },
-  item: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingVertical: 5,
-  },
-  summary: { flex: 1, minWidth: 0 },
 });

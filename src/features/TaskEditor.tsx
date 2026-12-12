@@ -16,6 +16,7 @@ export function TaskEditor({
   timed,
   titleOnly,
   saving,
+  journal,
 }: {
   task: Task;
   today: string;
@@ -30,10 +31,11 @@ export function TaskEditor({
   timed?: boolean;
   titleOnly?: boolean;
   saving?: boolean;
+  journal?: boolean;
 }) {
   return (
     <EditorDialog onClose={close}>
-      <DialogPanel title="Редактировать дело" onClose={close}>
+      <DialogPanel journal={journal} title="Редактировать дело" onClose={close}>
         {options}
         <TaskForm
           key={task.id}

@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { isDiaryDate } from '../../diary';
 import { Button } from './components';
-import { EditorDialog } from './EditorDialog';
+import { DialogPanel, EditorDialog } from './EditorDialog';
 import { MonthGrid } from './MonthGrid';
 import { styles } from './styles';
 import { TouchPressable } from './TouchPressable';
@@ -69,26 +69,26 @@ export function DatePicker({
       </View>
       {month && (
         <EditorDialog maxWidth={360} onClose={() => setMonth(undefined)}>
-          <MonthGrid
-            title="Месячный календарь"
-            compact
-            minDate={minDate}
-            maxDate={maxDate}
-            monthDate={month}
-            marks={noMarks}
-            selected={value}
-            move={setMonth}
-            select={(date) => {
-              onChange(date);
-              setMonth(undefined);
-            }}
-          />
-          <View style={local.footer}>
-            <Button
-              label="Закрыть календарь"
-              onPress={() => setMonth(undefined)}
+          <DialogPanel
+            journal
+            title="Выбор даты"
+            onClose={() => setMonth(undefined)}
+          >
+            <MonthGrid
+              title="Месячный календарь"
+              compact
+              minDate={minDate}
+              maxDate={maxDate}
+              monthDate={month}
+              marks={noMarks}
+              selected={value}
+              move={setMonth}
+              select={(date) => {
+                onChange(date);
+                setMonth(undefined);
+              }}
             />
-          </View>
+          </DialogPanel>
         </EditorDialog>
       )}
     </>
@@ -97,5 +97,4 @@ export function DatePicker({
 
 const local = StyleSheet.create({
   trigger: { borderWidth: 1, borderColor: '#DFE5D9' },
-  footer: { alignItems: 'flex-end', marginTop: 8 },
 });

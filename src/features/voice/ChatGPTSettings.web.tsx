@@ -41,7 +41,7 @@ export function ChatGPTSettings() {
 
   if (!supported) {
     return (
-      <Card title="ChatGPT Plus" journal>
+      <Card title="ChatGPT Plus">
         <Text style={styles.muted}>
           Подключение Plus доступно в локальной веб-версии на Mac. Здесь можно
           скопировать черновик диктовки и открыть ChatGPT.
@@ -61,7 +61,7 @@ export function ChatGPTSettings() {
           : 'Проверяю подключение…';
 
   return (
-    <Card title="ChatGPT Plus" journal>
+    <Card title="ChatGPT Plus">
       <Text style={styles.muted} accessibilityLiveRegion="polite">
         {status}
       </Text>

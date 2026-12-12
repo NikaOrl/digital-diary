@@ -4,6 +4,7 @@ import { Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 import { isDiaryDate, type Task } from '../../diary';
 import { Button } from '../ui/components';
 import { DatePicker } from '../ui/DatePicker';
+import { DialogActionButton, DialogActions } from '../ui/DialogActions';
 import { styles } from '../ui/styles';
 import { TouchPressable } from '../ui/TouchPressable';
 
@@ -154,10 +155,19 @@ export function TaskForm({
           {!titleOnly && timingLabel}
           {!titleOnly && timing}
           {!titleOnly && dateInput}
-          <View style={[styles.row, local.submit]}>
-            {onCancel && <Button label="Отмена" onPress={onCancel} />}
-            {submitButton}
-          </View>
+          {onCancel ? (
+            <DialogActions>
+              <DialogActionButton label="Отмена" onPress={onCancel} />
+              <DialogActionButton
+                label="Сохранить"
+                tone="primary"
+                disabled={!canSave}
+                onPress={submit}
+              />
+            </DialogActions>
+          ) : (
+            <View style={[styles.row, local.submit]}>{submitButton}</View>
+          )}
         </>
       )}
     </>

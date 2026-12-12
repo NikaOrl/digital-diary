@@ -80,7 +80,6 @@ function Login({ onLogin }: { onLogin: (session: CloudSession) => void }) {
   return (
     <Card
       title="Вход в дневник"
-      journal
       style={auth.paper}
       accessory={<Text style={styles.calendarBadge}>☁ ОБЛАЧНЫЙ АККАУНТ</Text>}
     >
@@ -261,7 +260,6 @@ function AccountDiary({
         <>
           <Card
             title="Облачный аккаунт"
-            journal
             style={auth.paper}
             accessory={
               <Button

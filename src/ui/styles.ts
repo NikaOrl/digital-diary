@@ -8,6 +8,7 @@ const palette = {
   ink: '#243321',
   muted: '#53634E',
   paper: '#FFFFFF',
+  journal: '#FFFDF6',
   border: '#DFE5D9',
   field: '#F1F4EC',
 };
@@ -46,7 +47,7 @@ export const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     maxHeight: '95%',
     borderRadius: 24,
-    backgroundColor: palette.paper,
+    backgroundColor: palette.journal,
     borderWidth: 1,
     borderColor: palette.border,
   },
@@ -276,12 +277,6 @@ export const styles = StyleSheet.create({
     padding: 19,
     gap: 12,
   },
-  focusTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: 6,
-  },
   compactButton: { minHeight: 32 },
   weatherButton: {
     minHeight: 33,
@@ -322,8 +317,7 @@ export const styles = StyleSheet.create({
     gap: 8,
     flexWrap: 'wrap',
   },
-  journalCard: { backgroundColor: '#FFFDF6' },
-  calendarCard: { backgroundColor: '#FFFDF6' },
+  journalCard: { backgroundColor: palette.journal },
   calendarBadge: {
     color: '#315572',
     backgroundColor: '#E7EEF8',
@@ -334,13 +328,7 @@ export const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '700',
   },
-  sportCover: {
-    ...gradient('linear-gradient(110deg, #C2E4BF, #DEF0D0)'),
-    backgroundColor: '#CDE8CC',
-    borderRadius: 16,
-    padding: 14,
-    gap: 4,
-  },
+
   metricRow: { flexDirection: 'row', gap: 6 },
   metricBox: { flex: 1, minWidth: 0, borderRadius: 10, padding: 8, gap: 3 },
   sportEvent: {
@@ -352,23 +340,16 @@ export const styles = StyleSheet.create({
   },
   card: {
     borderRadius: 28,
-    backgroundColor: palette.paper,
+    backgroundColor: palette.journal,
     borderWidth: 1,
     borderColor: palette.border,
     padding: 17,
     gap: 9,
     boxShadow: '0 2px 8px rgba(31, 58, 18, 0.05)',
   },
-  dashboardCard: { padding: 11, gap: 6, borderRadius: 18 },
+  dashboardCard: { padding: 12, gap: 8, borderRadius: 18 },
   group: { gap: 8 },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
-  habitDetails: { flex: 1, gap: 2 },
-  habitRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    minHeight: 42,
-  },
   task: {
     gap: 6,
     padding: 9,
