@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect } from 'react';
+import { type ReactNode, useEffect, useRef } from 'react';
 import { useWindowDimensions } from 'react-native';
 
 import {
@@ -9,11 +9,23 @@ import {
 } from '../../diary';
 import { fillContentPlan } from '../data/content';
 import { GoogleCalendar, useGoogleConnection } from '../data/googleCalendar';
+import { householdTaskId } from '../data/household';
 import type { CloudSession } from '../data/supabase';
 import type { UpdateDiary } from '../data/types';
 import { useClock } from '../data/useClock';
+import {
+  Household,
+  mergeHouseholdPlan,
+  useHousehold,
+} from '../data/useHousehold';
 import { useDiaryRouter } from '../navigation/DiaryRouter';
-import { fillTaskPlan } from '../planning/dayPlan';
+import {
+  dayLimit,
+  fillTaskPlan,
+  taskPlanCandidates,
+  tasksForDay,
+} from '../planning/dayPlan';
+import { taskSchedule } from '../planning/taskLists';
 import { DiaryLayout } from './DiaryLayout';
 import { DiaryRouteContent } from './DiaryRouteContent';
 
@@ -38,11 +50,52 @@ export function DiaryScreen({
   const now = useClock(ready ? data.timer : null, setData);
   const today = dateKey(new Date(now));
   const connection = useGoogleConnection(session);
+  const household = useHousehold(session);
+  const lastClaim = useRef<string | undefined>(undefined);
+  const memberCount = household.members?.length;
   useEffect(() => {
+    if (!ready || (session && memberCount === undefined)) return;
     const fillPlan = (diary: Diary) =>
       fillTaskPlan(fillContentPlan(diary, today), today);
-    if (ready && fillPlan(data) !== data) setData(fillPlan);
-  }, [data, ready, today, setData]);
+    if (!session || !memberCount) {
+      if (fillPlan(data) !== data) setData(fillPlan);
+      return;
+    }
+    const prepared = fillContentPlan(data, today);
+    const capacity = Math.max(
+      0,
+      dayLimit -
+        tasksForDay(prepared, today).filter((task) => !householdTaskId(task.id))
+          .length,
+    );
+    const priorities = taskPlanCandidates(prepared, today)
+      .slice(0, capacity)
+      .map((task) => {
+        const due = taskSchedule(prepared, task)?.date;
+        return {
+          due_on: due && due <= today ? due : null,
+          created_on: task.createdOn ?? task.date,
+        };
+      });
+    const key = JSON.stringify([today, capacity, priorities, household.tasks]);
+    if (lastClaim.current === key) return;
+    lastClaim.current = key;
+    void session
+      .claimHouseholdTasks(today, capacity, priorities)
+      .then((rows) => {
+        if (lastClaim.current !== key) return;
+        setData((current) =>
+          fillTaskPlan(
+            mergeHouseholdPlan(fillContentPlan(current, today), rows, today),
+            today,
+          ),
+        );
+      })
+      .catch(() => {
+        if (lastClaim.current === key && fillPlan(data) !== data)
+          setData(fillPlan);
+      });
+  }, [data, household.tasks, memberCount, ready, session, today, setData]);
   const timerBusy = data.timer !== null || Boolean(data.timerRemaining);
   function openTimer(taskId: string) {
     if (timerBusy) return;
@@ -73,28 +126,30 @@ export function DiaryScreen({
     hour < 12 ? 'Доброе утро' : hour < 18 ? 'Добрый день' : 'Добрый вечер';
 
   return (
-    <GoogleCalendar.Provider value={connection}>
-      <DiaryLayout
-        wide={wide}
-        ready={ready}
-        status={status}
-        showAccount={!!account}
-        signedIn={!!session}
-        todaySubtitle={`${greeting} · ${dateFormat.format(now)}`}
-      >
-        <DiaryRouteContent
-          data={data}
-          setData={setData}
-          today={today}
-          now={now}
+    <Household.Provider value={household}>
+      <GoogleCalendar.Provider value={connection}>
+        <DiaryLayout
           wide={wide}
           ready={ready}
-          error={error}
-          account={account}
-          timerBusy={timerBusy}
-          openTimer={openTimer}
-        />
-      </DiaryLayout>
-    </GoogleCalendar.Provider>
+          status={status}
+          showAccount={!!account}
+          signedIn={!!session}
+          todaySubtitle={`${greeting} · ${dateFormat.format(now)}`}
+        >
+          <DiaryRouteContent
+            data={data}
+            setData={setData}
+            today={today}
+            now={now}
+            wide={wide}
+            ready={ready}
+            error={error}
+            account={account}
+            timerBusy={timerBusy}
+            openTimer={openTimer}
+          />
+        </DiaryLayout>
+      </GoogleCalendar.Provider>
+    </Household.Provider>
   );
 }

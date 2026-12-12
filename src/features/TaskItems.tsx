@@ -8,6 +8,7 @@ import {
   taskCompletion,
   taskDoneForDay,
 } from '../../diary';
+import { householdTaskId } from '../data/household';
 import type { UpdateDiary } from '../data/types';
 import {
   addToDay,
@@ -54,6 +55,7 @@ export function TaskItems({
       (task) =>
         taskListId(data, task) === list.id &&
         !task.transferredTo &&
+        !householdTaskId(task.id) &&
         task.source?.kind !== 'content',
     ),
   );

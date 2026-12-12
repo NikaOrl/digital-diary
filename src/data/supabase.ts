@@ -1,4 +1,5 @@
-import { decode, type Diary, initial } from '../../diary';
+import { decode, type Diary, initial, type Task } from '../../diary';
+import type { HouseholdMember, HouseholdTask, PlanPriority } from './household';
 import { tabSessionStorage } from './webSessionStorage';
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL?.trim().replace(/\/+$/, '');
@@ -215,6 +216,60 @@ function createSession(initialCredentials: Credentials) {
         clearTimeout(timeout);
         signal?.removeEventListener('abort', cancel);
       }
+    },
+    async householdMembers() {
+      return request<HouseholdMember[]>(
+        '/rest/v1/diary_household_members?select=owner_id,display_name',
+        undefined,
+        await accessToken(),
+      );
+    },
+    async householdTasks() {
+      return request<HouseholdTask[]>(
+        '/rest/v1/diary_household_tasks?select=id,title,schedule_date,schedule_kind,assignee_id,claimed_by,claimed_day,completed_on&order=created_at.asc',
+        undefined,
+        await accessToken(),
+      );
+    },
+    async claimHouseholdTasks(
+      today: string,
+      capacity: number,
+      privateTasks: PlanPriority[],
+    ) {
+      return request<HouseholdTask[]>(
+        '/rest/v1/rpc/claim_diary_household_tasks',
+        { plan_day: today, max_tasks: capacity, private_tasks: privateTasks },
+        await accessToken(),
+      );
+    },
+    async saveHouseholdTask(
+      taskId: string | undefined,
+      title: string,
+      schedule: Task['schedule'],
+      assignee: string | null,
+    ) {
+      return request<HouseholdTask>(
+        '/rest/v1/rpc/save_diary_household_task',
+        {
+          task_id: taskId ?? null,
+          task_title: title,
+          due_kind: schedule?.kind ?? null,
+          due_date: schedule?.date ?? null,
+          assignee,
+        },
+        await accessToken(),
+      );
+    },
+    async finishHouseholdTask(taskId: string, today: string, done: boolean) {
+      return request<boolean>(
+        '/rest/v1/rpc/finish_diary_household_task',
+        {
+          task_id: taskId,
+          plan_day: today,
+          complete: done,
+        },
+        await accessToken(),
+      );
     },
     ownerId: credentials.user.id,
     email: credentials.user.email,

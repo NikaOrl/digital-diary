@@ -6,6 +6,7 @@ import {
   taskCompletion,
   taskDoneForDay,
 } from '../../diary';
+import { householdTaskId } from '../data/household';
 import { taskPlanMode, taskSchedule } from './taskLists';
 
 export const dayLimit = 5;
@@ -163,14 +164,12 @@ export function removeFromDay(diary: Diary, id: string, date: string): Diary {
   };
 }
 
-export function fillTaskPlan(diary: Diary, today: string): Diary {
-  const room = dayLimit - tasksForDay(diary, today).length;
-  if (room <= 0) return diary;
-
-  const candidates = diary.tasks
+export function taskPlanCandidates(diary: Diary, today: string) {
+  return diary.tasks
     .filter((task) => {
       if (
         task.source?.kind === 'content' ||
+        Boolean(householdTaskId(task.id)) ||
         taskPlanMode(diary, task) === 'off' ||
         task.done ||
         task.transferredTo ||
@@ -183,8 +182,13 @@ export function fillTaskPlan(diary: Diary, today: string): Diary {
       const schedule = taskSchedule(diary, task);
       return schedule?.kind !== 'date' || schedule.date <= today;
     })
-    .sort(byDayPriority(diary, today))
-    .slice(0, room);
+    .sort(byDayPriority(diary, today));
+}
+
+export function fillTaskPlan(diary: Diary, today: string): Diary {
+  const room = dayLimit - tasksForDay(diary, today).length;
+  if (room <= 0) return diary;
+  const candidates = taskPlanCandidates(diary, today).slice(0, room);
 
   return candidates.reduce((current, task) => {
     if (task.inPlan === false) return addToDay(current, task.id, today);
@@ -303,6 +307,7 @@ export function transferTasks(
   const originals = tasksForDay(diary, source).filter(
     (task) =>
       copies.has(task.id) &&
+      !householdTaskId(task.id) &&
       taskPlanMode(diary, task) !== 'off' &&
       !taskDoneForDay(diary, task, source) &&
       !task.done &&

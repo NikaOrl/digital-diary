@@ -9,6 +9,7 @@ import {
   taskDoneForDay,
 } from '../../diary';
 import { useCalendarMonth } from '../data/googleCalendar';
+import { householdTaskId } from '../data/household';
 import type { UpdateDiary } from '../data/types';
 import { dayLimit, tasksForDay, transferTasks } from '../planning/dayPlan';
 import { taskPlanMode } from '../planning/taskLists';
@@ -68,7 +69,10 @@ export function Calendar({
   );
   const eligible = remaining.filter(
     (task) =>
-      !task.transferredTo && !task.done && taskPlanMode(data, task) !== 'off',
+      !task.transferredTo &&
+      !task.done &&
+      !householdTaskId(task.id) &&
+      taskPlanMode(data, task) !== 'off',
   );
   const selectedForTransfer = eligible.filter((task) =>
     picked.includes(task.id),
@@ -294,10 +298,16 @@ export function Calendar({
                   Перенос не меняет статистику прошлого дня.
                 </Text>
                 {remaining.map((task) =>
-                  task.transferredTo || task.done ? (
+                  task.transferredTo ||
+                  task.done ||
+                  householdTaskId(task.id) ? (
                     <Text key={task.id} style={styles.muted}>
                       {task.title} ·{' '}
-                      {task.transferredTo ? 'перенесено' : 'публикация готова'}
+                      {task.transferredTo
+                        ? 'перенесено'
+                        : householdTaskId(task.id)
+                          ? 'семейное дело'
+                          : 'публикация готова'}
                     </Text>
                   ) : (
                     <Checkbox

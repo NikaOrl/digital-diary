@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import {
@@ -8,7 +8,9 @@ import {
   taskDoneForDay,
   taskTimerMinutes,
 } from '../../../diary';
+import { householdTaskId } from '../../data/household';
 import type { UpdateDiary } from '../../data/types';
+import { Household } from '../../data/useHousehold';
 import { dayLimit, taskDetails } from '../../planning/dayPlan';
 import { taskSchedule } from '../../planning/taskLists';
 import { Checkbox } from '../../ui/Checkbox';
@@ -37,11 +39,49 @@ export function DayPlanWidget({
   openTimer: (taskId: string) => void;
   timerBusy: boolean;
 }) {
+  const household = useContext(Household);
+  const [householdError, setHouseholdError] = useState(false);
   const [showPlan, setShowPlan] = useState(false);
   const [editingId, setEditingId] = useState<string>();
   const editing = tasks.find(
     (task) => task.id === editingId && !task.transferredTo,
   );
+
+  function toggleTask(task: Task) {
+    const update: Parameters<UpdateDiary>[0] = (current) => ({
+      ...current,
+      tasks: current.tasks.map((item) =>
+        item.id === task.id &&
+        taskCompletion(item).kind === 'manual' &&
+        item.inPlan !== false &&
+        item.date === today
+          ? {
+              ...item,
+              done: !task.done,
+              completedOn: task.done ? undefined : today,
+            }
+          : item,
+      ),
+    });
+    const shared = householdTaskId(task.id);
+    if (!shared) {
+      setData(update);
+      return;
+    }
+    if (!household?.session) {
+      setHouseholdError(true);
+      return;
+    }
+    void household.session
+      .finishHouseholdTask(shared, today, !task.done)
+      .then((saved) => {
+        if (!saved) throw new Error('Unable to complete shared task');
+        setData(update);
+        setHouseholdError(false);
+        void household.refresh();
+      })
+      .catch(() => setHouseholdError(true));
+  }
 
   return (energy ?? 5) > 2 || showPlan ? (
     <>
@@ -62,6 +102,11 @@ export function DayPlanWidget({
           </Text>
         }
       >
+        {householdError && (
+          <Text accessibilityRole="alert" style={styles.error}>
+            Не удалось сохранить отметку семейного дела.
+          </Text>
+        )}
         {!tasks.length && (
           <Text style={styles.muted}>Выбери дела из общего списка.</Text>
         )}
@@ -89,23 +134,7 @@ export function DayPlanWidget({
                     label={
                       (done ? 'Снять отметку: ' : 'Выполнить: ') + task.title
                     }
-                    onToggle={() =>
-                      setData((current) => ({
-                        ...current,
-                        tasks: current.tasks.map((item) =>
-                          item.id === task.id &&
-                          taskCompletion(item).kind === 'manual' &&
-                          item.inPlan !== false &&
-                          item.date === today
-                            ? {
-                                ...item,
-                                done: !item.done,
-                                completedOn: item.done ? undefined : today,
-                              }
-                            : item,
-                        ),
-                      }))
-                    }
+                    onToggle={() => toggleTask(task)}
                   />
                 )}
                 <View style={styles.habitDetails}>
@@ -127,13 +156,15 @@ export function DayPlanWidget({
                       .join(' · ')}
                   </Text>
                 </View>
-                {task.source?.kind !== 'content' && !task.transferredTo && (
-                  <Button
-                    icon="✎"
-                    accessibilityLabel={`Редактировать — ${task.title}`}
-                    onPress={() => setEditingId(task.id)}
-                  />
-                )}
+                {task.source?.kind !== 'content' &&
+                  !householdTaskId(task.id) &&
+                  !task.transferredTo && (
+                    <Button
+                      icon="✎"
+                      accessibilityLabel={`Редактировать — ${task.title}`}
+                      onPress={() => setEditingId(task.id)}
+                    />
+                  )}
                 {timed && !done && (
                   <Button
                     label="Таймер"
