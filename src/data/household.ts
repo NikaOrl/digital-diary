@@ -5,6 +5,10 @@ export type HouseholdMember = {
 
 export type HouseholdTask = {
   id: string;
+  list_id: string;
+  origin_owner_id: string | null;
+  origin_task_id: string | null;
+  created_at: string;
   title: string;
   schedule_date: string | null;
   schedule_kind: 'date' | 'deadline' | null;

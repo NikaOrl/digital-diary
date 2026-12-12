@@ -51,7 +51,6 @@ export function mergeHouseholdPlan(
   rows: Awaited<ReturnType<CloudSession['claimHouseholdTasks']>>,
   today: string,
 ): Diary {
-  if (!rows.length) return diary;
   const placements = new Map(
     rows.map((row) => [row.id, householdPlacementId(row.id, today)]),
   );
@@ -79,37 +78,55 @@ export function mergeHouseholdPlan(
     rows.map((row) => [householdPlacementId(row.id, today), row]),
   );
   let changed = Boolean(additions.length);
-  const tasks = diary.tasks.map((task) => {
-    const row = updates.get(task.id);
-    if (row) {
-      const schedule: Task['schedule'] =
-        row.schedule_kind && row.schedule_date
-          ? { kind: row.schedule_kind, date: row.schedule_date }
-          : undefined;
-      const done = Boolean(row.completed_on);
-      if (
-        task.title === row.title &&
-        task.done === done &&
-        task.schedule?.kind === schedule?.kind &&
-        task.schedule?.date === schedule?.date
+  const stale = new Set(
+    diary.tasks
+      .filter(
+        (task) =>
+          task.date === today &&
+          householdTaskId(task.id) &&
+          !updates.has(task.id),
       )
-        return task;
-      changed = true;
-      return {
-        ...task,
-        title: row.title,
-        done,
-        schedule,
-        completedOn: row.completed_on ?? undefined,
-      };
-    }
-    const source = householdTaskId(task.id);
-    const placement = source && placements.get(source);
-    if (placement && task.date < today && !task.done && !task.transferredTo) {
-      changed = true;
-      return { ...task, transferredTo: placement };
-    }
-    return task;
-  });
-  return changed ? { ...diary, tasks: [...tasks, ...additions] } : diary;
+      .map((task) => task.id),
+  );
+  const day = diary.days[today];
+  const days =
+    day?.mainTaskId && stale.has(day.mainTaskId)
+      ? { ...diary.days, [today]: { ...day, mainTaskId: undefined } }
+      : diary.days;
+  if (stale.size) changed = true;
+  const tasks = diary.tasks
+    .filter((task) => !stale.has(task.id))
+    .map((task) => {
+      const row = updates.get(task.id);
+      if (row) {
+        const schedule: Task['schedule'] =
+          row.schedule_kind && row.schedule_date
+            ? { kind: row.schedule_kind, date: row.schedule_date }
+            : undefined;
+        const done = Boolean(row.completed_on);
+        if (
+          task.title === row.title &&
+          task.done === done &&
+          task.schedule?.kind === schedule?.kind &&
+          task.schedule?.date === schedule?.date
+        )
+          return task;
+        changed = true;
+        return {
+          ...task,
+          title: row.title,
+          done,
+          schedule,
+          completedOn: row.completed_on ?? undefined,
+        };
+      }
+      const source = householdTaskId(task.id);
+      const placement = source && placements.get(source);
+      if (placement && task.date < today && !task.done && !task.transferredTo) {
+        changed = true;
+        return { ...task, transferredTo: placement };
+      }
+      return task;
+    });
+  return changed ? { ...diary, days, tasks: [...tasks, ...additions] } : diary;
 }

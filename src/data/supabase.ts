@@ -226,7 +226,7 @@ function createSession(initialCredentials: Credentials) {
     },
     async householdTasks() {
       return request<HouseholdTask[]>(
-        '/rest/v1/diary_household_tasks?select=id,title,schedule_date,schedule_kind,assignee_id,claimed_by,claimed_day,completed_on&order=created_at.asc',
+        '/rest/v1/diary_household_tasks?select=id,title,list_id,origin_owner_id,origin_task_id,created_at,schedule_date,schedule_kind,assignee_id,claimed_by,claimed_day,completed_on&order=created_at.asc',
         undefined,
         await accessToken(),
       );
@@ -242,21 +242,49 @@ function createSession(initialCredentials: Credentials) {
         await accessToken(),
       );
     },
-    async saveHouseholdTask(
-      taskId: string | undefined,
-      title: string,
-      schedule: Task['schedule'],
-      assignee: string | null,
-    ) {
+    async saveHouseholdTask({
+      id,
+      title,
+      schedule,
+      assignee,
+      listId,
+      autoPlan,
+      originalId,
+    }: {
+      id?: string;
+      title: string;
+      schedule: Task['schedule'];
+      assignee: string | null;
+      listId: string;
+      autoPlan: boolean;
+      originalId?: string;
+    }) {
       return request<HouseholdTask>(
-        '/rest/v1/rpc/save_diary_household_task',
+        '/rest/v1/rpc/save_diary_list_task',
         {
-          task_id: taskId ?? null,
+          task_id: id ?? null,
           task_title: title,
           due_kind: schedule?.kind ?? null,
           due_date: schedule?.date ?? null,
           assignee,
+          target_list: listId,
+          auto_schedule: autoPlan,
+          original_id: originalId ?? null,
         },
+        await accessToken(),
+      );
+    },
+    async planHouseholdTask(id: string, today: string, add: boolean) {
+      return request<boolean>(
+        '/rest/v1/rpc/plan_diary_list_task',
+        { task_id: id, plan_day: today, add_to_plan: add },
+        await accessToken(),
+      );
+    },
+    async deleteHouseholdTask(id: string) {
+      return request<boolean>(
+        '/rest/v1/rpc/delete_diary_list_task',
+        { task_id: id },
         await accessToken(),
       );
     },

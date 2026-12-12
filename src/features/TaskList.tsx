@@ -12,7 +12,6 @@ import {
 import { Button } from '../ui/components';
 import { EditorDialog } from '../ui/EditorDialog';
 import { styles } from '../ui/styles';
-import { HouseholdTasks } from './HouseholdTasks';
 import { ShoppingList } from './ShoppingList';
 import { TaskItems } from './TaskItems';
 import { TaskListEditor } from './TaskListEditor';
@@ -106,7 +105,6 @@ export function TaskList({
           {selected.deadline && (
             <Text style={styles.muted}>Срок списка: {selected.deadline}</Text>
           )}
-          {selected.id === inboxId && <HouseholdTasks today={today} />}
           <TaskItems
             key={selected.id}
             list={selected}
