@@ -1,31 +1,44 @@
-import { StyleSheet, Text, View } from 'react-native';
+import {
+  Image,
+  type ImageSourcePropType,
+  StyleSheet,
+  View,
+} from 'react-native';
 
 import type { HabitIcon } from '../../diary';
 
 const icons: Record<
   HabitIcon,
-  [glyph: string, label: string, background: string]
+  [glyph: ImageSourcePropType, label: string, background: string]
 > = {
-  sprout: ['❧', 'Росток', '#DCEBC9'],
-  languages: ['Aa', 'Языки', '#ECDCF4'],
-  book: ['▤', 'Чтение', '#D8EDF4'],
-  walk: ['↟', 'Прогулка', '#DCEBC9'],
-  moon: ['☾', 'Сон', '#E5E3F7'],
-  heart: ['♡', 'Забота о себе', '#F6D9D8'],
-  star: ['✧', 'Звезда', '#F7E1AC'],
-  water: ['♢', 'Вода', '#D8EDF4'],
-  workout: ['↟↟', 'Тренировка', '#DCEBC9'],
-  stretch: ['≋', 'Растяжка', '#F6D9D8'],
-  bike: ['⚬⚬', 'Велосипед', '#D8EDF4'],
-  sun: ['☼', 'Утро', '#F7E1AC'],
-  coffee: ['♨', 'Кофе', '#F3E2D2'],
-  food: ['❋', 'Питание', '#DCEBC9'],
-  journal: ['✎', 'Дневник', '#ECDCF4'],
-  music: ['♪', 'Музыка', '#E5E3F7'],
-  focus: ['◷', 'Фокус', '#F7E1AC'],
-  home: ['⌂', 'Дом', '#DCEBC9'],
-  medication: ['✚', 'Лекарства', '#F6D9D8'],
-  mindfulness: ['◎', 'Медитация', '#ECDCF4'],
+  sprout: [require('./assets/habits/sprout.png'), 'Росток', '#DCEBC9'],
+  languages: [require('./assets/habits/languages.png'), 'Языки', '#ECDCF4'],
+  book: [require('./assets/habits/book.png'), 'Чтение', '#D8EDF4'],
+  walk: [require('./assets/habits/walk.png'), 'Прогулка', '#DCEBC9'],
+  moon: [require('./assets/habits/moon.png'), 'Сон', '#E5E3F7'],
+  heart: [require('./assets/habits/heart.png'), 'Забота о себе', '#F6D9D8'],
+  star: [require('./assets/habits/star.png'), 'Звезда', '#F7E1AC'],
+  water: [require('./assets/habits/water.png'), 'Вода', '#D8EDF4'],
+  workout: [require('./assets/habits/workout.png'), 'Тренировка', '#DCEBC9'],
+  stretch: [require('./assets/habits/stretch.png'), 'Растяжка', '#F6D9D8'],
+  bike: [require('./assets/habits/bike.png'), 'Велосипед', '#D8EDF4'],
+  sun: [require('./assets/habits/sun.png'), 'Утро', '#F7E1AC'],
+  coffee: [require('./assets/habits/coffee.png'), 'Кофе', '#F3E2D2'],
+  food: [require('./assets/habits/food.png'), 'Питание', '#DCEBC9'],
+  journal: [require('./assets/habits/journal.png'), 'Дневник', '#ECDCF4'],
+  music: [require('./assets/habits/music.png'), 'Музыка', '#E5E3F7'],
+  focus: [require('./assets/habits/focus.png'), 'Фокус', '#F7E1AC'],
+  home: [require('./assets/habits/home.png'), 'Дом', '#DCEBC9'],
+  medication: [
+    require('./assets/habits/medication.png'),
+    'Лекарства',
+    '#F6D9D8',
+  ],
+  mindfulness: [
+    require('./assets/habits/mindfulness.png'),
+    'Медитация',
+    '#ECDCF4',
+  ],
 };
 
 export const habitIconLabel = (icon: HabitIcon) => icons[icon][1];
@@ -41,7 +54,7 @@ export function HabitBadge({
   const [glyph] = icons[icon];
   return (
     <View aria-hidden style={[local.badge, small && local.smallBadge]}>
-      <Text style={[local.glyph, small && local.smallGlyph]}>{glyph}</Text>
+      <Image source={glyph} style={[local.glyph, small && local.smallGlyph]} />
     </View>
   );
 }
@@ -53,12 +66,7 @@ const local = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  glyph: {
-    color: '#304B35',
-    fontSize: 24,
-    lineHeight: 32,
-    textAlign: 'center',
-  },
+  glyph: { width: 26, height: 26, resizeMode: 'contain' },
   smallBadge: { width: 22, height: 22 },
-  smallGlyph: { fontSize: 14, lineHeight: 18 },
+  smallGlyph: { width: 17, height: 17 },
 });

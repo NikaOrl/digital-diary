@@ -12,6 +12,7 @@ import {
   finishedInCalendar,
 } from '../planning/calendarCompletion';
 import { dayLimit, tasksForDay, transferTasks } from '../planning/dayPlan';
+import { recurringPlacement } from '../planning/recurringPlan';
 import { taskPlanMode } from '../planning/taskLists';
 import { Checkbox } from '../ui/Checkbox';
 import { Button, Card } from '../ui/components';
@@ -86,6 +87,7 @@ export function Calendar({
       !task.done &&
       !householdTaskId(task.id) &&
       !task.id.startsWith('timed:') &&
+      !recurringPlacement(task.id) &&
       taskPlanMode(data, task) !== 'off',
   );
   const selectedForTransfer = eligible.filter((task) =>
@@ -373,7 +375,8 @@ export function Calendar({
                   task.transferredTo ||
                   task.done ||
                   householdTaskId(task.id) ||
-                  task.id.startsWith('timed:') ? (
+                  task.id.startsWith('timed:') ||
+                  recurringPlacement(task.id) ? (
                     <Text key={task.id} style={styles.muted}>
                       {task.title} ·{' '}
                       {task.transferredTo
@@ -382,7 +385,9 @@ export function Calendar({
                           ? 'семейное дело'
                           : task.id.startsWith('timed:')
                             ? 'дело по таймеру'
-                            : 'публикация готова'}
+                            : recurringPlacement(task.id)
+                              ? 'повторяющееся дело'
+                              : 'публикация готова'}
                     </Text>
                   ) : (
                     <Checkbox

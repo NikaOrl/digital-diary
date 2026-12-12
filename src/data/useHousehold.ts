@@ -11,12 +11,20 @@ export function useHousehold(session?: CloudSession) {
   const [tasks, setTasks] = useState<
     Awaited<ReturnType<CloudSession['householdTasks']>>
   >([]);
+  const [assignedRecurring, setAssignedRecurring] = useState<
+    Awaited<ReturnType<CloudSession['assignedRecurringTasks']>>
+  >([]);
   const [error, setError] = useState(false);
   const refresh = useCallback(async () => {
     if (!session) return;
     try {
       const people = await session.householdMembers();
       setTasks(people.length ? await session.householdTasks() : []);
+      if (people.length)
+        setAssignedRecurring(
+          await session.assignedRecurringTasks().catch(() => []),
+        );
+      else setAssignedRecurring([]);
       setMembers(people);
       setError(false);
     } catch {
@@ -39,7 +47,7 @@ export function useHousehold(session?: CloudSession) {
       if (Platform.OS === 'web') window.removeEventListener('online', update);
     };
   }, [refresh, session]);
-  return { members, tasks, session, refresh, error };
+  return { members, tasks, assignedRecurring, session, refresh, error };
 }
 
 export const Household = createContext<ReturnType<typeof useHousehold> | null>(

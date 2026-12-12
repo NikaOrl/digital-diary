@@ -1,14 +1,16 @@
 import { Platform, StyleSheet } from 'react-native';
 
+import { journalPalette } from './journalPalette';
+
 const palette = {
-  sage: '#E3E7DE',
-  forest: '#1F3A12',
+  sage: journalPalette.sage,
+  forest: journalPalette.forest,
   lilac: '#C98FD3',
   lime: '#B6D98C',
   ink: '#243321',
   muted: '#53634E',
   paper: '#FFFFFF',
-  journal: '#FFFDF6',
+  journal: journalPalette.paper,
   border: '#DFE5D9',
   field: '#F1F4EC',
 };
@@ -155,8 +157,11 @@ export const styles = StyleSheet.create({
     backgroundColor: '#DBEDDE',
   },
   todayHero: {
-    ...gradient('linear-gradient(110deg, #F8E9BA, #F0F0E3 54%, #DFE9D6)'),
-    backgroundColor: '#F0F0E3',
+    ...gradient(
+      `linear-gradient(110deg, ${journalPalette.goldWash}, ${journalPalette.paper} 60%, ${journalPalette.wash})`,
+    ),
+    backgroundColor: journalPalette.paper,
+    borderColor: journalPalette.goldBorder,
   },
   calendarHero: {
     ...gradient('linear-gradient(120deg, #F1DFF1, #EBDEEE 56%, #DFEAD4)'),
@@ -208,11 +213,6 @@ export const styles = StyleSheet.create({
     borderRadius: 20,
     gap: 7,
   },
-  track: {
-    height: 52,
-    position: 'relative',
-    justifyContent: 'center',
-  },
   rewardTrack: {
     height: 9,
     borderRadius: 5,
@@ -227,27 +227,6 @@ export const styles = StyleSheet.create({
     backgroundColor: palette.lime,
     opacity: 0.56,
   },
-  catRail: {
-    position: 'absolute',
-    left: 4,
-    right: 68,
-    top: 0,
-    bottom: 0,
-    justifyContent: 'center',
-  },
-  cat: { position: 'absolute', width: 64, height: 50, resizeMode: 'contain' },
-  yarn: { position: 'absolute', right: 3, bottom: 9, fontSize: 21 },
-  yarnTrack: {
-    position: 'absolute',
-    bottom: 10,
-    left: 3,
-    right: 20,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: '#EEE0CF',
-    overflow: 'hidden',
-  },
-  yarnFill: { height: 4, backgroundColor: '#C58D49', borderRadius: 2 },
   points: {
     fontFamily: sans,
     color: '#543656',

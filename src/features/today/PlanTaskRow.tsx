@@ -2,6 +2,7 @@ import { StyleSheet } from 'react-native';
 
 import { type Task, taskCompletion } from '../../../diary';
 import { Button } from '../../ui/components';
+import { journalPalette } from '../../ui/journalPalette';
 import { TaskRow, TaskRowBadge } from '../../ui/TaskRow';
 
 export function PlanTaskRow({
@@ -26,6 +27,7 @@ export function PlanTaskRow({
   onActions: () => void;
 }) {
   const completion = taskCompletion(task);
+  const content = task.source?.kind === 'content';
   const timed = completion.kind === 'focus';
   const description = timed
     ? done
@@ -39,14 +41,13 @@ export function PlanTaskRow({
       checkLabel={(done ? 'Снять отметку: ' : 'Выполнить: ') + task.title}
       onToggle={timed ? undefined : onToggle}
       highlighted={main}
+      style={content && local.content}
       detail={description}
       badge={
-        (main || task.source?.kind === 'content') && (
+        (main || content) && (
           <>
             {main && <TaskRowBadge label="Главное" tone="lavender" />}
-            {task.source?.kind === 'content' && (
-              <TaskRowBadge label="Контент" tone="mint" />
-            )}
+            {content && <TaskRowBadge label="Контент" tone="mint" />}
           </>
         )
       }
@@ -69,6 +70,10 @@ export function PlanTaskRow({
 }
 
 const local = StyleSheet.create({
+  content: {
+    backgroundColor: journalPalette.goldWash,
+    borderColor: journalPalette.goldBorder,
+  },
   timer: {
     alignSelf: 'center',
     backgroundColor: '#36542D',

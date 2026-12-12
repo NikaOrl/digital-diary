@@ -2,6 +2,7 @@ import { type Diary, type Task } from '../../diary';
 import { fillContentPlan } from '../data/content';
 import { householdPlacementId, type HouseholdTask } from '../data/household';
 import {
+  addRecurringToDay,
   addToDay,
   automaticTaskId,
   dayLimit,
@@ -10,6 +11,10 @@ import {
   tasksForDay,
   transferTasks,
 } from './dayPlan';
+import {
+  type AssignedRecurringTask,
+  recurringPlanCandidates,
+} from './recurringPlan';
 
 export function startDayComplete(diary: Diary, date: string) {
   const day = diary.days[date];
@@ -25,6 +30,7 @@ export function startDayCandidates(
   date: string,
   rows: HouseholdTask[],
   ownerId?: string,
+  assigned: AssignedRecurringTask[] = [],
 ) {
   const relocated = relocatedTasks(rows, ownerId);
   const local = taskPlanCandidates(diary, date, relocated);
@@ -63,7 +69,13 @@ export function startDayCandidates(
   const available =
     diary.days[date]?.planGenerated || planned.length >= dayLimit
       ? planned
-      : [...planned, ...local, ...shared, ...content];
+      : [
+          ...planned,
+          ...local,
+          ...recurringPlanCandidates(diary, date, ownerId, assigned),
+          ...shared,
+          ...content,
+        ];
   const unique = [
     ...new Map(available.map((task) => [task.id, task])).values(),
   ];
@@ -93,6 +105,7 @@ export function prepareStartPlan(
   date: string,
   localMainId?: string,
   reserveShared = false,
+  recurring: Task[] = [],
 ) {
   if (reserveShared && tasksForDay(diary, date).length >= dayLimit - 1)
     return diary;
@@ -116,7 +129,10 @@ export function prepareStartPlan(
       (task) =>
         task.id === localMainId && task.inPlan !== false && task.date < date,
     );
-    if (older) {
+    const recurringMain = recurring.find((task) => task.id === localMainId);
+    if (recurringMain) {
+      prepared = addRecurringToDay(withoutDraft, recurringMain, date, true);
+    } else if (older) {
       const copy = automaticTaskId(older.id, date);
       prepared = addToDay(
         transferTasks(

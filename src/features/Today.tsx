@@ -65,6 +65,7 @@ export function Today({
     today,
     household?.tasks ?? [],
     household?.session?.ownerId,
+    household?.assignedRecurring,
   );
   const main =
     tasks.find((task) => task.id === day.mainTaskId) ??

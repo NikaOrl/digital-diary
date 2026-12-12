@@ -7,17 +7,19 @@ import {
   habitsOn,
   id,
   saveItem,
+  shift,
   streak,
   toggleHabitDate,
 } from '../../diary';
 import type { UpdateDiary } from '../data/types';
 import { Checkbox } from '../ui/Checkbox';
 import { Button, Card } from '../ui/components';
-import { HabitBadge, habitIconLabel } from '../ui/HabitBadge';
+import { HabitBadge, habitIconLabel, habitTint } from '../ui/HabitBadge';
 import { HabitRow } from '../ui/HabitRow';
-import { MonthGrid } from '../ui/MonthGrid';
 import { SectionColumns } from '../ui/SectionColumns';
 import { styles } from '../ui/styles';
+import { TouchPressable } from '../ui/TouchPressable';
+import { CalendarMonth } from './CalendarMonth';
 import { HabitIconPicker } from './HabitIconPicker';
 
 export function Habits({
@@ -36,17 +38,29 @@ export function Habits({
   const [deleting, setDeleting] = useState<string>();
   const [picker, setPicker] = useState(false);
   const [selected, setSelected] = useState(today);
-  const active = habitsOn(data, today);
-  const completed = active.filter((item) => item.dates.includes(today)).length;
-  const marked = new Set(data.habits.flatMap((item) => item.dates));
-  const shining = new Set(
-    [...marked].filter((day) => {
-      const habits = habitsOn(data, day);
-      return (
-        habits.length > 0 && habits.every((item) => item.dates.includes(day))
-      );
-    }),
-  );
+  const active = habitsOn(data, mode ? today : selected);
+  const completed = active.filter((habit) =>
+    habit.dates.includes(selected),
+  ).length;
+  const month = selected.slice(0, 7);
+  const dayFormat = new Intl.DateTimeFormat('ru', {
+    day: 'numeric',
+    month: 'long',
+  });
+  const selectedLabel = dayFormat.format(new Date(`${selected}T12:00:00`));
+  const counts = new Map<string, { done: number; count: number }>();
+  for (
+    let day = `${month}-01`;
+    day.startsWith(month) && day <= today;
+    day = shift(day, 1)
+  ) {
+    const habits = habitsOn(data, day);
+    if (habits.length)
+      counts.set(day, {
+        done: habits.filter((habit) => habit.dates.includes(day)).length,
+        count: habits.length,
+      });
+  }
   function reset() {
     setEditing(undefined);
     setName('');
@@ -84,12 +98,19 @@ export function Habits({
         onChangeText={setName}
       />
       <View style={styles.row}>
-        <HabitBadge icon={icon} />
-        <Button
-          label={habitIconLabel(icon)}
+        <TouchPressable
+          accessibilityRole="button"
           accessibilityLabel={`Выбрать иконку: ${habitIconLabel(icon)}`}
+          style={[
+            styles.button,
+            styles.row,
+            { backgroundColor: habitTint(icon) },
+          ]}
           onPress={() => setPicker(true)}
-        />
+        >
+          <HabitBadge icon={icon} />
+          <Text style={styles.buttonLabel}>{habitIconLabel(icon)}</Text>
+        </TouchPressable>
         {edit && <Button label="Отмена" onPress={reset} />}
         <Button
           label={edit ? 'Сохранить' : 'Добавить'}
@@ -106,7 +127,13 @@ export function Habits({
         primary={
           <>
             <Card
-              title={mode ? 'Редактирование' : 'Привычки сегодня'}
+              title={
+                mode
+                  ? 'Редактирование'
+                  : selected === today
+                    ? 'Привычки сегодня'
+                    : `Привычки · ${selectedLabel}`
+              }
               accessory={
                 <Button
                   label={mode ? '✓ Готово' : '✎ Редактировать'}
@@ -121,7 +148,9 @@ export function Habits({
               }
             >
               <Text style={styles.muted}>
-                {completed} из {active.length} отмечено сегодня
+                {mode
+                  ? 'Управление активными привычками'
+                  : `${completed} из ${active.length} отмечено`}
               </Text>
               {mode && (
                 <Text style={styles.muted}>
@@ -137,7 +166,7 @@ export function Habits({
                 <View key={item.id} style={mode ? styles.task : styles.group}>
                   <HabitRow
                     habit={item}
-                    detail={`Серия · ${streak(item.dates, today, data.restDays)} дн.`}
+                    detail={`Серия · ${streak(item.dates, mode ? today : selected, data.restDays)} дн.`}
                     actions={
                       mode ? (
                         <>
@@ -156,17 +185,22 @@ export function Habits({
                             onPress={() => setDeleting(item.id)}
                           />
                         </>
-                      ) : (
+                      ) : selected <= today ? (
                         <Checkbox
-                          label={`Отметить сегодня — ${item.title}`}
-                          checked={item.dates.includes(today)}
+                          label={`Отметить за ${selectedLabel} — ${item.title}`}
+                          checked={item.dates.includes(selected)}
                           onToggle={() =>
                             setData((current) =>
-                              toggleHabitDate(current, item.id, today),
+                              selected <= today &&
+                              habitsOn(current, selected).some(
+                                (habit) => habit.id === item.id,
+                              )
+                                ? toggleHabitDate(current, item.id, selected)
+                                : current,
                             )
                           }
                         />
-                      )
+                      ) : null
                     }
                   />
                   {editing === item.id && form(true)}
@@ -209,55 +243,12 @@ export function Habits({
           </>
         }
         secondary={
-          <>
-            <MonthGrid
-              title="Календарь привычек"
-              selected={selected}
-              marks={
-                new Map(
-                  [...marked].map((date) => [
-                    date,
-                    shining.has(date) ? 'Сияющий день' : 'Привычки выполнены',
-                  ]),
-                )
-              }
-              tone={(date) =>
-                shining.has(date)
-                  ? 'gold'
-                  : marked.has(date)
-                    ? 'lilac'
-                    : undefined
-              }
-              decoration={(date) => (
-                <View
-                  style={{
-                    flexDirection: 'row',
-                    flexWrap: 'wrap',
-                    justifyContent: 'center',
-                  }}
-                >
-                  {data.habits
-                    .filter((item) => item.dates.includes(date))
-                    .slice(0, 4)
-                    .map((item) => (
-                      <HabitBadge key={item.id} icon={item.icon} small />
-                    ))}
-                </View>
-              )}
-              move={setSelected}
-              select={setSelected}
-            />
-            <Card title="✧ Сияющий день">
-              <Text style={styles.muted}>
-                Золотая обложка — выполнены все привычки.
-              </Text>
-              {data.habits
-                .filter((item) => item.dates.includes(selected))
-                .map((item) => (
-                  <HabitRow key={item.id} habit={item} />
-                ))}
-            </Card>
-          </>
+          <CalendarMonth
+            today={today}
+            selected={selected}
+            habitCounts={counts}
+            choose={setSelected}
+          />
         }
       />
       {picker && (

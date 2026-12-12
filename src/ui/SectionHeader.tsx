@@ -9,20 +9,21 @@ import {
 } from 'react-native';
 
 import type { Destination } from '../navigation/routes';
+import { journalPalette } from './journalPalette';
 import { styles } from './styles';
 
 type Stamp = { symbol: string; color: string } | { image: ImageSourcePropType };
 
 const stamps: Record<Destination, Stamp> = {
   today: { symbol: '☀', color: '#F9E2AD' },
-  tasks: { symbol: '☷', color: '#DDEBC9' },
+  tasks: { symbol: '☷', color: journalPalette.wash },
   calendar: { image: require('./assets/Z0x1TF.png') },
   habits: { symbol: '❋', color: '#F9E1A5' },
   dutch: { symbol: 'Nl', color: '#F5D6BC' },
   english: { symbol: 'En', color: '#D5E6F3' },
   content: { image: require('./assets/QZNCq.png') },
   health: { symbol: '♡', color: '#D8EACB' },
-  rewards: { symbol: '☆', color: '#F5DC9D' },
+  rewards: { symbol: '✧', color: journalPalette.goldWash },
   account: { symbol: '☁', color: '#DDEBC9' },
   sections: { symbol: '⊞', color: '#EAD9EF' },
 };

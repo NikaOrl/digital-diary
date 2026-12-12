@@ -1,8 +1,10 @@
-import { useState } from 'react';
+import { useCallback, useContext, useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import type { Diary } from '../../diary';
+import type { CloudSession } from '../data/supabase';
 import type { UpdateDiary } from '../data/types';
+import { Household } from '../data/useHousehold';
 import {
   diaryLists,
   inboxId,
@@ -13,6 +15,7 @@ import {
 import { Button } from '../ui/components';
 import { EditorDialog } from '../ui/EditorDialog';
 import { styles } from '../ui/styles';
+import { AssignedRecurringTasks } from './AssignedRecurringTasks';
 import { RecurringList } from './RecurringList';
 import { ShoppingList } from './ShoppingList';
 import { TaskItems } from './TaskItems';
@@ -27,6 +30,21 @@ export function TaskList({
   setData: UpdateDiary;
   today: string;
 }) {
+  const household = useContext(Household);
+  const session = household?.session;
+  const hasHousehold = Boolean(household?.members?.length);
+  const [assigned, setAssigned] = useState<
+    Awaited<ReturnType<CloudSession['assignedRecurringTasks']>>
+  >([]);
+  const [showAssigned, setShowAssigned] = useState(false);
+  const refreshAssigned = useCallback(async () => {
+    if (session && hasHousehold)
+      setAssigned(await session.assignedRecurringTasks());
+  }, [session, hasHousehold]);
+  useEffect(() => {
+    void refreshAssigned().catch(() => setAssigned([]));
+  }, [refreshAssigned]);
+  const assignedOpen = showAssigned && assigned.length > 0 && session;
   const [selectedId, setSelectedId] = useState<string>();
   const [editor, setEditor] = useState<'create' | 'edit'>();
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -46,10 +64,23 @@ export function TaskList({
             <Button
               key={list.id}
               label={list.title}
-              active={selected.id === list.id}
-              onPress={() => setSelectedId(list.id)}
+              active={!assignedOpen && selected.id === list.id}
+              onPress={() => {
+                setShowAssigned(false);
+                setSelectedId(list.id);
+              }}
             />
           ))}
+          {assigned.length > 0 && (
+            <Button
+              label="Назначено мне"
+              active={Boolean(assignedOpen)}
+              onPress={() => {
+                setShowAssigned(true);
+                void refreshAssigned().catch(() => {});
+              }}
+            />
+          )}
         </View>
         <View style={[styles.row, local.actions]}>
           <Button
@@ -57,15 +88,20 @@ export function TaskList({
             icon="+"
             accessibilityLabel="Добавить список"
             style={local.action}
-            onPress={() => setEditor('create')}
+            onPress={() => {
+              setShowAssigned(false);
+              setEditor('create');
+            }}
           />
-          <Button
-            label="Настройки списка"
-            icon="⚙"
-            accessibilityLabel={`Настройки списка «${selected.title}»`}
-            style={local.action}
-            onPress={() => setEditor('edit')}
-          />
+          {!assignedOpen && (
+            <Button
+              label="Настройки списка"
+              icon="⚙"
+              accessibilityLabel={`Настройки списка «${selected.title}»`}
+              style={local.action}
+              onPress={() => setEditor('edit')}
+            />
+          )}
         </View>
       </View>
       {editor && (
@@ -106,7 +142,16 @@ export function TaskList({
           />
         </EditorDialog>
       )}
-      {selected.kind === 'recurring' ? (
+      {assignedOpen ? (
+        <AssignedRecurringTasks
+          tasks={assigned}
+          data={data}
+          setData={setData}
+          session={assignedOpen}
+          today={today}
+          refresh={refreshAssigned}
+        />
+      ) : selected.kind === 'recurring' ? (
         <RecurringList
           key={selected.id}
           list={selected}

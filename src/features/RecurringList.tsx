@@ -1,14 +1,21 @@
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { type Diary, type DiaryList, type RecurringTask } from '../../diary';
 import type { UpdateDiary } from '../data/types';
+import { Household } from '../data/useHousehold';
+import { addRecurringToDay, dayLimit, tasksForDay } from '../planning/dayPlan';
 import { nextOccurrence } from '../planning/recurrence';
+import {
+  markRecurringPlanTask,
+  recurringPlacementId,
+  recurringPlanCandidates,
+} from '../planning/recurringPlan';
 import { listMoveTargets, moveListItem } from '../planning/taskLists';
 import { Button, Card } from '../ui/components';
-import { DialogPanel, EditorDialog } from '../ui/EditorDialog';
+import { ItemActionsDialog } from '../ui/ItemActionsDialog';
 import { styles } from '../ui/styles';
-import { TaskRow } from '../ui/TaskRow';
+import { TaskRow, TaskRowBadge } from '../ui/TaskRow';
 import { MoveListItemDialog } from './MoveListItemDialog';
 import { RecurringTaskEditor } from './RecurringTaskEditor';
 
@@ -51,6 +58,10 @@ export function RecurringList({
   setData: UpdateDiary;
   today: string;
 }) {
+  const household = useContext(Household);
+  const members = [...(household?.members ?? [])].sort((a, b) =>
+    a.owner_id.localeCompare(b.owner_id),
+  );
   const [dialog, setDialog] = useState<
     | { kind: 'edit' | 'actions' | 'move' | 'delete'; id: string }
     | { kind: 'create' }
@@ -84,6 +95,7 @@ export function RecurringList({
                     title: task.title,
                     interval: task.interval,
                     unit: task.unit,
+                    assigneeId: task.assigneeId,
                   }
                 : entry,
             )
@@ -94,9 +106,20 @@ export function RecurringList({
     close();
   }
 
+  const candidate =
+    selected &&
+    recurringPlanCandidates(data, today, household?.session?.ownerId).find(
+      (task) => task.id === recurringPlacementId(selected.id, today),
+    );
+
   function toggleTask(taskId: string) {
     setData((current) => ({
-      ...current,
+      ...markRecurringPlanTask(
+        current,
+        recurringPlacementId(taskId, today),
+        today,
+        !showWaiting,
+      ),
       recurringTasks: current.recurringTasks?.map((entry) => {
         if (entry.id !== taskId) return entry;
         const next = nextOccurrence(entry);
@@ -135,6 +158,10 @@ export function RecurringList({
         </Text>
       )}
       {visible.map(({ task, next }) => {
+        const index = members.findIndex(
+          (member) => member.owner_id === task.assigneeId,
+        );
+        const assignee = members[index];
         const interval = intervalFormats[task.unit].format(task.interval);
         const timing = next
           ? `${showWaiting ? 'Снова' : 'К выполнению с'} ${dateFormat.format(new Date(`${next}T12:00:00`))}`
@@ -145,6 +172,21 @@ export function RecurringList({
             title={task.title}
             checked={showWaiting}
             strikeThrough={false}
+            badge={
+              members.length > 0 && (
+                <TaskRowBadge
+                  label={assignee?.display_name ?? 'Без исполнителя'}
+                  tone={
+                    assignee
+                      ? index % 2 === 0
+                        ? 'lavender'
+                        : 'mint'
+                      : 'neutral'
+                  }
+                  accessibilityLabel={`Исполнитель: ${assignee?.display_name ?? 'без исполнителя'}`}
+                />
+              )
+            }
             detail={[`Интервал: ${interval}`, timing]
               .filter(Boolean)
               .join(' · ')}
@@ -159,6 +201,7 @@ export function RecurringList({
           key={selected?.id ?? 'new'}
           task={selected}
           listId={list.id}
+          members={members}
           onSave={save}
           onClose={close}
         />
@@ -176,50 +219,65 @@ export function RecurringList({
           }}
         />
       )}
-      {selected &&
-        (dialog?.kind === 'actions' || dialog?.kind === 'delete') && (
-          <EditorDialog onClose={close}>
-            <DialogPanel
-              title={
-                dialog.kind === 'delete' ? 'Удалить дело?' : 'Действия с делом'
-              }
-              onClose={close}
-            >
-              <Text style={styles.taskTitle}>{selected.title}</Text>
-              {dialog.kind === 'actions' ? (
-                <>
-                  <Button
-                    label="Перенести в список"
-                    onPress={() => setDialog({ kind: 'move', id: selected.id })}
-                  />
-                  <Button
-                    label="Удалить"
-                    onPress={() =>
-                      setDialog({ kind: 'delete', id: selected.id })
-                    }
-                  />
-                </>
-              ) : (
-                <View style={styles.row}>
-                  <Button label="Отмена" onPress={close} />
-                  <Button
-                    label="Удалить"
-                    active
-                    onPress={() => {
-                      setData((current) => ({
-                        ...current,
-                        recurringTasks: current.recurringTasks?.filter(
-                          (task) => task.id !== selected.id,
-                        ),
-                      }));
-                      close();
-                    }}
-                  />
-                </View>
-              )}
-            </DialogPanel>
-          </EditorDialog>
-        )}
+      {selected && dialog?.kind === 'actions' && (
+        <ItemActionsDialog
+          item={selected.title}
+          onClose={close}
+          actions={[
+            !!candidate &&
+              !!data.days[today]?.planGenerated && {
+                label: 'Добавить в сегодня',
+                tone: 'primary',
+                disabled: tasksForDay(data, today).length >= dayLimit,
+                onPress: () => {
+                  setData((current) => {
+                    const available = recurringPlanCandidates(
+                      current,
+                      today,
+                      household?.session?.ownerId,
+                    ).find((task) => task.id === candidate.id);
+                    return available
+                      ? addRecurringToDay(current, available, today)
+                      : current;
+                  });
+                  close();
+                },
+              },
+            {
+              label: 'Перенести в список',
+              onPress: () => setDialog({ kind: 'move', id: selected.id }),
+            },
+            {
+              label: 'Удалить',
+              tone: 'danger',
+              onPress: () => setDialog({ kind: 'delete', id: selected.id }),
+            },
+          ]}
+        />
+      )}
+      {selected && dialog?.kind === 'delete' && (
+        <ItemActionsDialog
+          title="Удалить дело?"
+          item={selected.title}
+          onClose={close}
+          actions={[
+            { label: 'Отмена', onPress: close },
+            {
+              label: 'Удалить',
+              tone: 'danger',
+              onPress: () => {
+                setData((current) => ({
+                  ...current,
+                  recurringTasks: current.recurringTasks?.filter(
+                    (task) => task.id !== selected.id,
+                  ),
+                }));
+                close();
+              },
+            },
+          ]}
+        />
+      )}
     </Card>
   );
 }

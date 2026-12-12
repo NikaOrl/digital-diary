@@ -1,5 +1,11 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import {
+  type StyleProp,
+  StyleSheet,
+  Text,
+  View,
+  type ViewStyle,
+} from 'react-native';
 
 import { Checkbox } from './Checkbox';
 import { Button } from './components';
@@ -15,6 +21,7 @@ export function TaskRow({
   detail,
   badge,
   highlighted,
+  style,
   extraAction,
   onEdit,
   onActions,
@@ -28,6 +35,7 @@ export function TaskRow({
   detail?: string;
   badge?: ReactNode;
   highlighted?: boolean;
+  style?: StyleProp<ViewStyle>;
   extraAction?: ReactNode;
   onEdit?: () => void;
   onActions?: () => void;
@@ -48,7 +56,7 @@ export function TaskRow({
     </View>
   );
   return (
-    <View style={[local.row, highlighted && local.highlighted]}>
+    <View style={[local.row, highlighted && local.highlighted, style]}>
       {onToggle && toggleOnTitle ? (
         <Checkbox
           label={checkLabel ?? title}

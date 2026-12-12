@@ -2,8 +2,10 @@ import { Image, StyleSheet, Text, View } from 'react-native';
 
 import { formatPoints } from '../../diary';
 import { DashboardCard } from '../ui/DashboardCard';
+import { journalPalette } from '../ui/journalPalette';
 import { styles } from '../ui/styles';
 import { TouchPressable } from '../ui/TouchPressable';
+import { DragonFlight } from './today/DragonFlight';
 import { VoiceMessage } from './voice/VoiceMessage';
 
 export function DailyProgress({
@@ -23,54 +25,35 @@ export function DailyProgress({
   addTask: (title: string, requestId: string) => void | Promise<void>;
   openRewards: () => void;
 }) {
-  const progress = total ? completed / total : 0;
-
   return (
     <DashboardCard
-      title="У Клубочка важная миссия"
-      style={wide && local.wide}
+      title="Полёт к замку"
+      style={[local.card, wide && local.wide]}
       headerStyle={wide && local.identityWide}
       accessory={
         <TouchPressable
           accessibilityRole="button"
           accessibilityLabel={`Баллы за всё время: ${formatPoints(points)}`}
           onPress={openRewards}
-          style={local.points}
+          style={[local.points, wide && local.pointsWide]}
+          hitSlop={wide ? 8 : 6}
         >
-          <Text style={styles.points}>{formatPoints(points)} за всё время</Text>
+          <View style={local.pointsBadge}>
+            <Image
+              aria-hidden
+              accessible={false}
+              source={require('../ui/assets/diary-sword.png')}
+              style={local.sword}
+            />
+            <Text style={[styles.points, local.pointsLabel]}>
+              {formatPoints(points)}
+            </Text>
+          </View>
         </TouchPressable>
       }
     >
-      <View style={wide && local.progressWide}>
-        <View
-          style={[styles.track, wide && local.trackWide]}
-          accessibilityRole="progressbar"
-          accessibilityLabel="Прогресс дел"
-          accessibilityValue={{
-            min: 0,
-            max: 100,
-            now: Math.round(progress * 100),
-          }}
-        >
-          <View style={[styles.yarnTrack, wide && local.yarnTrackWide]}>
-            <View style={[styles.yarnFill, { width: `${progress * 100}%` }]} />
-          </View>
-          <View style={[styles.catRail, wide && local.catRailWide]}>
-            <Image
-              accessible={false}
-              source={require('../ui/assets/MqZ5a.png')}
-              style={[
-                styles.cat,
-                wide && local.catWide,
-                { left: `${progress * 100}%` },
-              ]}
-            />
-          </View>
-          <Text style={[styles.yarn, wide && local.yarnWide]}>🧶</Text>
-        </View>
-        <Text style={styles.smallLabel}>
-          {completed} из {total} дел на сегодня
-        </Text>
+      <View style={wide ? local.progressWide : local.progress}>
+        <DragonFlight completed={completed} total={total} compact={wide} />
       </View>
       <VoiceMessage context={context} compact={wide} addTask={addTask} />
     </DashboardCard>
@@ -78,22 +61,39 @@ export function DailyProgress({
 }
 
 const local = StyleSheet.create({
+  card: { borderColor: journalPalette.goldBorder, paddingVertical: 6, gap: 6 },
   wide: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 6,
+    paddingVertical: 5,
     gap: 12,
   },
   identityWide: {
     flexDirection: 'column',
     alignItems: 'flex-start',
     flexShrink: 1,
+    gap: 0,
   },
-  points: { alignSelf: 'flex-start' },
-  progressWide: { flex: 1, minWidth: 100, paddingBottom: 2 },
-  trackWide: { height: 35 },
-  yarnTrackWide: { bottom: 5 },
-  catRailWide: { right: 49 },
-  catWide: { width: 47, height: 36 },
-  yarnWide: { fontSize: 16, bottom: 4 },
+  points: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 44,
+  },
+  pointsWide: { minHeight: 28 },
+  pointsBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 10,
+    backgroundColor: journalPalette.goldWash,
+    paddingLeft: 4,
+  },
+  sword: { width: 23, height: 25, resizeMode: 'contain' },
+  pointsLabel: {
+    color: journalPalette.goldInk,
+    backgroundColor: 'transparent',
+    paddingLeft: 1,
+  },
+  progressWide: { flex: 1, minWidth: 155, paddingBottom: 2 },
+  progress: { minHeight: 62 },
 });

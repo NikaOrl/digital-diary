@@ -1,0 +1,124 @@
+import { useState } from 'react';
+import { Text } from 'react-native';
+
+import type { Diary, RecurringTask } from '../../diary';
+import type { CloudSession } from '../data/supabase';
+import type { UpdateDiary } from '../data/types';
+import { addRecurringToDay, dayLimit, tasksForDay } from '../planning/dayPlan';
+import { nextOccurrence } from '../planning/recurrence';
+import {
+  markRecurringPlanTask,
+  recurringPlacementId,
+  recurringPlanCandidates,
+} from '../planning/recurringPlan';
+import { Button, Card } from '../ui/components';
+import { styles } from '../ui/styles';
+import { TaskRow } from '../ui/TaskRow';
+
+const dateFormat = new Intl.DateTimeFormat('ru', {
+  day: 'numeric',
+  month: 'long',
+});
+
+export function AssignedRecurringTasks({
+  tasks,
+  data,
+  setData,
+  session,
+  today,
+  refresh,
+}: {
+  data: Diary;
+  setData: UpdateDiary;
+  tasks: (RecurringTask & { ownerId: string })[];
+  session: CloudSession;
+  today: string;
+  refresh: () => Promise<void>;
+}) {
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState(false);
+
+  async function toggle(task: (typeof tasks)[number], waiting: boolean) {
+    if (saving) return;
+    setSaving(true);
+    setError(false);
+    try {
+      if (
+        !(await session.checkAssignedRecurringTask(
+          task,
+          waiting ? undefined : today,
+        ))
+      )
+        setError(true);
+      else
+        setData((current) =>
+          markRecurringPlanTask(
+            current,
+            recurringPlacementId(task.id, today, task.ownerId),
+            today,
+            !waiting,
+          ),
+        );
+      await refresh();
+    } catch {
+      setError(true);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Card title="Назначено мне">
+      {error && (
+        <Text accessibilityRole="alert" style={styles.error}>
+          Не удалось сохранить отметку.
+        </Text>
+      )}
+      {tasks.map((task) => {
+        const next = nextOccurrence(task);
+        const waiting = !!next && next > today;
+        const id = recurringPlacementId(task.id, today, task.ownerId);
+        const canAdd =
+          !waiting &&
+          data.days[today]?.planGenerated &&
+          tasksForDay(data, today).length < dayLimit &&
+          !data.tasks.some((entry) => entry.id === id);
+
+        return (
+          <TaskRow
+            key={`${task.ownerId}:${task.id}`}
+            title={task.title}
+            checked={waiting}
+            strikeThrough={false}
+            detail={
+              waiting
+                ? `Снова ${dateFormat.format(new Date(`${next}T12:00:00`))}`
+                : 'К выполнению'
+            }
+            onToggle={() => void toggle(task, waiting)}
+            extraAction={
+              canAdd && (
+                <Button
+                  label="В сегодня"
+                  onPress={() =>
+                    setData((current) => {
+                      const candidate = recurringPlanCandidates(
+                        current,
+                        today,
+                        session.ownerId,
+                        tasks,
+                      ).find((entry) => entry.id === id);
+                      return candidate
+                        ? addRecurringToDay(current, candidate, today)
+                        : current;
+                    })
+                  }
+                />
+              )
+            }
+          />
+        );
+      })}
+    </Card>
+  );
+}

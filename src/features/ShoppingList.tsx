@@ -10,7 +10,7 @@ import {
   moveListItem,
 } from '../planning/taskLists';
 import { Button, Card } from '../ui/components';
-import { DialogPanel, EditorDialog } from '../ui/EditorDialog';
+import { ItemActionsDialog } from '../ui/ItemActionsDialog';
 import { styles } from '../ui/styles';
 import { TaskRow } from '../ui/TaskRow';
 import { MoveListItemDialog } from './MoveListItemDialog';
@@ -88,15 +88,14 @@ export function ShoppingList({
             }}
           />
         ) : (
-          <EditorDialog onClose={closeActions}>
-            <DialogPanel title="Действия с покупкой" onClose={closeActions}>
-              <Text style={styles.taskTitle}>{actionItem.title}</Text>
-              <Button
-                label="Перенести в список"
-                onPress={() => setMoving(true)}
-              />
-            </DialogPanel>
-          </EditorDialog>
+          <ItemActionsDialog
+            title="Действия с покупкой"
+            item={actionItem.title}
+            onClose={closeActions}
+            actions={[
+              { label: 'Перенести в список', onPress: () => setMoving(true) },
+            ]}
+          />
         ))}
       <View style={[styles.row, local.entry]}>
         <TextInput

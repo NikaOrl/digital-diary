@@ -1,4 +1,10 @@
-import { decode, type Diary, initial, type Task } from '../../diary';
+import {
+  decode,
+  type Diary,
+  initial,
+  type RecurringTask,
+  type Task,
+} from '../../diary';
 import type { HouseholdMember, HouseholdTask, PlanPriority } from './household';
 import { tabSessionStorage } from './webSessionStorage';
 
@@ -221,6 +227,50 @@ function createSession(initialCredentials: Credentials) {
       return request<HouseholdMember[]>(
         '/rest/v1/diary_household_members?select=owner_id,display_name',
         undefined,
+        await accessToken(),
+      );
+    },
+    async assignedRecurringTasks(): Promise<
+      (RecurringTask & { ownerId: string })[]
+    > {
+      const ownerId = credentials.user.id;
+      const rows = await request<
+        {
+          owner_id: string;
+          id: string;
+          list_id: string;
+          title: string;
+          repeat_every: number;
+          repeat_unit: RecurringTask['unit'];
+          completed_on: string | null;
+        }[]
+      >(
+        `/rest/v1/diary_recurring_tasks?select=owner_id,id,list_id,title,repeat_every,repeat_unit,completed_on&assignee_id=eq.${ownerId}&owner_id=neq.${ownerId}`,
+        undefined,
+        await accessToken(),
+      );
+      return rows.map((row) => ({
+        ownerId: row.owner_id,
+        id: row.id,
+        listId: row.list_id,
+        title: row.title,
+        interval: row.repeat_every,
+        unit: row.repeat_unit,
+        completedOn: row.completed_on ?? undefined,
+      }));
+    },
+    async checkAssignedRecurringTask(
+      task: RecurringTask & { ownerId: string },
+      completedOn?: string,
+    ) {
+      return request<boolean>(
+        '/rest/v1/rpc/check_assigned_recurring_task',
+        {
+          task_owner: task.ownerId,
+          task_id: task.id,
+          previous_date: task.completedOn ?? null,
+          completion_date: completedOn ?? null,
+        },
         await accessToken(),
       );
     },

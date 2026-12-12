@@ -8,6 +8,7 @@ import {
 } from '../../diary';
 import { timedPlacementOrigin } from '../data/focusReference';
 import { householdTaskId } from '../data/household';
+import { recurringPlacement } from './recurringPlan';
 import { taskPlanMode, taskSchedule } from './taskLists';
 
 export const dayLimit = 5;
@@ -65,23 +66,31 @@ export function taskDetails(task: Task, schedule = task.schedule) {
   return 'Без даты';
 }
 
-function byDayPriority(diary: Diary, date: string) {
-  function dueDate(task: Task) {
-    const schedule = taskSchedule(diary, task);
-    return schedule && schedule.date <= date ? schedule.date : undefined;
-  }
+export function dayTaskPriority(diary: Diary, task: Task, date: string) {
+  const schedule = taskSchedule(diary, task);
+  return {
+    priority: recurringPlacement(task.id)
+      ? 1
+      : schedule?.kind === 'date' && schedule.date === date
+        ? 0
+        : schedule
+          ? 2
+          : 3,
+    due_on:
+      schedule?.date ??
+      (recurringPlacement(task.id) ? (task.createdOn ?? date) : null),
+    created_on: task.createdOn ?? task.date,
+  };
+}
 
+function byDayPriority(diary: Diary, date: string) {
   return (left: Task, right: Task) => {
-    const leftDue = dueDate(left);
-    const rightDue = dueDate(right);
-    if (leftDue || rightDue) {
-      if (!leftDue) return 1;
-      if (!rightDue) return -1;
-      const dueOrder = leftDue.localeCompare(rightDue);
-      if (dueOrder) return dueOrder;
-    }
-    return (left.createdOn ?? left.date).localeCompare(
-      right.createdOn ?? right.date,
+    const first = dayTaskPriority(diary, left, date);
+    const second = dayTaskPriority(diary, right, date);
+    return (
+      first.priority - second.priority ||
+      (first.due_on ?? '').localeCompare(second.due_on ?? '') ||
+      first.created_on.localeCompare(second.created_on)
     );
   };
 }
@@ -216,6 +225,7 @@ export function taskPlanCandidates(
     .filter((task) => {
       if (
         task.source?.kind === 'content' ||
+        Boolean(recurringPlacement(task.id)) ||
         Boolean(timedPlacementOrigin(task.id)) ||
         (taskCompletion(task).kind === 'focus' &&
           diary.tasks.some(
@@ -242,12 +252,20 @@ export function fillTaskPlan(
   diary: Diary,
   today: string,
   excluded?: ReadonlySet<string>,
+  recurring: Task[] = [],
 ): Diary {
   const room = dayLimit - tasksForDay(diary, today).length;
   if (room <= 0) return diary;
-  const candidates = taskPlanCandidates(diary, today, excluded).slice(0, room);
+  const candidates = [
+    ...taskPlanCandidates(diary, today, excluded),
+    ...recurring,
+  ]
+    .sort(byDayPriority(diary, today))
+    .slice(0, room);
 
   return candidates.reduce((current, task) => {
+    if (recurringPlacement(task.id))
+      return addRecurringToDay(current, task, today);
     if (task.inPlan === false) return addToDay(current, task.id, today);
     return transferTasks(
       current,
@@ -257,6 +275,20 @@ export function fillTaskPlan(
       new Map([[task.id, automaticTaskId(task.id, today)]]),
     );
   }, diary);
+}
+
+export function addRecurringToDay(
+  diary: Diary,
+  task: Task,
+  date: string,
+  asMain = false,
+): Diary {
+  if (!recurringPlacement(task.id) || !hasPlanSpace(diary, task, date))
+    return diary;
+  const tasks = diary.tasks.some((entry) => entry.id === task.id)
+    ? diary.tasks
+    : [...diary.tasks, task];
+  return addToDay({ ...diary, tasks }, task.id, date, asMain);
 }
 
 export function automaticTaskId(taskId: string, date: string) {
@@ -424,6 +456,7 @@ export function transferTasks(
       copies.has(task.id) &&
       !householdTaskId(task.id) &&
       !timedPlacementOrigin(task.id) &&
+      !recurringPlacement(task.id) &&
       taskPlanMode(diary, task) !== 'off' &&
       !taskDoneForDay(diary, task, source) &&
       !task.done &&

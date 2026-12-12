@@ -18,11 +18,14 @@ import {
   taskDetails,
   updatePlannedTask,
 } from '../../planning/dayPlan';
+import {
+  markRecurringPlanTask,
+  recurringPlacement,
+} from '../../planning/recurringPlan';
 import { taskSchedule } from '../../planning/taskLists';
 import { Button } from '../../ui/components';
 import { DashboardCard } from '../../ui/DashboardCard';
-import { DialogActionButton, DialogActions } from '../../ui/DialogActions';
-import { DialogPanel, EditorDialog } from '../../ui/EditorDialog';
+import { ItemActionsDialog } from '../../ui/ItemActionsDialog';
 import { styles } from '../../ui/styles';
 import { TaskAssigneePicker } from '../TaskAssigneePicker';
 import { TaskEditor } from '../TaskEditor';
@@ -159,6 +162,40 @@ export function DayPlanWidget({
           : item,
       ),
     });
+    const recurring = recurringPlacement(task.id);
+    if (recurring) {
+      const completedOn = task.done ? undefined : today;
+      if (!recurring.ownerId) {
+        setData((current) => ({
+          ...markRecurringPlanTask(current, task.id, today, !task.done),
+          recurringTasks: current.recurringTasks?.map((entry) =>
+            entry.id === recurring.taskId ? { ...entry, completedOn } : entry,
+          ),
+        }));
+      } else {
+        const assignment = household?.assignedRecurring.find(
+          (entry) =>
+            entry.id === recurring.taskId &&
+            entry.ownerId === recurring.ownerId,
+        );
+        if (!assignment || !household?.session) {
+          setHouseholdError(true);
+          return;
+        }
+        void household.session
+          .checkAssignedRecurringTask(assignment, completedOn)
+          .then(async (saved) => {
+            if (!saved) throw new Error('Recurring task unavailable');
+            setData((current) =>
+              markRecurringPlanTask(current, task.id, today, !task.done),
+            );
+            setHouseholdError(false);
+            await household.refresh();
+          })
+          .catch(() => setHouseholdError(true));
+      }
+      return;
+    }
     const shared = householdTaskId(task.id);
     if (!shared) {
       setData(update);
@@ -216,46 +253,39 @@ export function DayPlanWidget({
         />
       )}
       {selected && action?.kind === 'menu' && (
-        <EditorDialog onClose={closeAction}>
-          <DialogPanel journal title="Действия с делом" onClose={closeAction}>
-            <Text style={styles.taskTitle}>{selected.title}</Text>
-            {actionError && (
-              <Text accessibilityRole="alert" style={styles.error}>
-                {actionError}
-              </Text>
-            )}
-            <DialogActions>
-              <DialogActionButton
-                label="Редактировать"
-                disabled={saving}
-                onPress={() => {
-                  setAssignee(selectedShared?.assignee_id ?? 'unassigned');
-                  setActionError('');
-                  setAction({ id: selected.id, kind: 'edit' });
-                }}
-              />
-              {selected.id !== mainId && (
-                <DialogActionButton
-                  label="Сделать главным"
-                  tone="primary"
-                  disabled={saving}
-                  onPress={() => {
-                    setData((current) =>
-                      makePlannedTaskMain(current, selected.id, today),
-                    );
-                    closeAction();
-                  }}
-                />
-              )}
-              <DialogActionButton
-                label="Убрать из плана"
-                tone="danger"
-                disabled={saving}
-                onPress={() => void removeTask()}
-              />
-            </DialogActions>
-          </DialogPanel>
-        </EditorDialog>
+        <ItemActionsDialog
+          item={selected.title}
+          onClose={closeAction}
+          error={actionError}
+          actions={[
+            !recurringPlacement(selected.id) && {
+              label: 'Редактировать',
+              disabled: saving,
+              onPress: () => {
+                setAssignee(selectedShared?.assignee_id ?? 'unassigned');
+                setActionError('');
+                setAction({ id: selected.id, kind: 'edit' });
+              },
+            },
+            selected.id !== mainId && {
+              label: 'Сделать главным',
+              tone: 'primary',
+              disabled: saving,
+              onPress: () => {
+                setData((current) =>
+                  makePlannedTaskMain(current, selected.id, today),
+                );
+                closeAction();
+              },
+            },
+            {
+              label: 'Убрать из плана',
+              tone: 'danger',
+              disabled: saving,
+              onPress: () => void removeTask(),
+            },
+          ]}
+        />
       )}
       <DashboardCard
         title="План на сегодня"

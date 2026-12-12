@@ -44,6 +44,7 @@ export type RecurringTask = {
   title: string;
   interval: number;
   unit: RecurrenceUnit;
+  assigneeId?: string;
   completedOn?: string;
 };
 
@@ -427,6 +428,7 @@ export function decode(raw: string): Diary {
         task.interval >= 1 &&
         task.interval <= maxRecurrenceInterval &&
         recurrenceUnits.some((unit) => unit === task.unit) &&
+        (task.assigneeId === undefined || string(task.assigneeId)) &&
         (task.completedOn === undefined || date(task.completedOn)),
     ) ||
     !Array.isArray(value.tasks) ||

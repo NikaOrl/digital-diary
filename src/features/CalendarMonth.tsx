@@ -24,25 +24,39 @@ export const calendarMonthLabel = (date: string) => {
 };
 const weekdays = ['ПН', 'ВТ', 'СР', 'ЧТ', 'ПТ', 'СБ', 'ВС'];
 
+const noCounts = new Map<string, number>();
+const noDays = new Map<
+  string,
+  { count: number; done: number; mainDone: boolean }
+>();
+const noSport = new Map<string, 'mint' | 'gold'>();
+const noEvents = new Set<string>();
+const noFocus: Record<string, number> = {};
+
 export function CalendarMonth({
   selected,
   today,
-  days,
-  focus,
+  days = noDays,
+  focus = noFocus,
   goal,
-  sport,
-  plannedCounts,
-  eventDates,
+  sport = noSport,
+  plannedCounts = noCounts,
+  eventDates = noEvents,
+  habitCounts,
   choose,
 }: {
   selected: string;
   today: string;
-  days: ReadonlyMap<string, { count: number; done: number; mainDone: boolean }>;
-  focus: Record<string, number>;
-  goal: number;
-  sport: ReadonlyMap<string, 'mint' | 'gold'>;
-  plannedCounts: ReadonlyMap<string, number>;
-  eventDates: ReadonlySet<string>;
+  days?: ReadonlyMap<
+    string,
+    { count: number; done: number; mainDone: boolean }
+  >;
+  focus?: Record<string, number>;
+  goal?: number;
+  sport?: ReadonlyMap<string, 'mint' | 'gold'>;
+  plannedCounts?: ReadonlyMap<string, number>;
+  eventDates?: ReadonlySet<string>;
+  habitCounts?: ReadonlyMap<string, { done: number; count: number }>;
   choose: (date: string) => void;
 }) {
   const wide = useWindowDimensions().width >= 920;
@@ -95,6 +109,8 @@ export function CalendarMonth({
             const date = shift(row, index);
             if (!date.startsWith(month))
               return <View key={date} style={local.column} />;
+            const habitDay = habitCounts?.get(date);
+            const habitComplete = habitDay && habitDay.done === habitDay.count;
             const history = date < today;
             const entry = days.get(date);
             const training = sport.get(date);
@@ -108,13 +124,17 @@ export function CalendarMonth({
                     ? 'main'
                     : undefined
                 : undefined;
-            const count = entry
-              ? `${entry.done}/${entry.count}`
-              : planned
-                ? `0/${planned}`
-                : undefined;
+            const count = habitDay
+              ? `${habitDay.done}/${habitDay.count}`
+              : entry
+                ? `${entry.done}/${entry.count}`
+                : planned
+                  ? `0/${planned}`
+                  : undefined;
             const minutes =
-              history && (entry || focus[date] !== undefined)
+              goal !== undefined &&
+              history &&
+              (entry || focus[date] !== undefined)
                 ? `${focus[date] ?? 0}/${goal}`
                 : undefined;
             const active = selected === date;
@@ -123,17 +143,21 @@ export function CalendarMonth({
               ? training
                 ? '#2F5645'
                 : '#1F3A12'
-              : training === 'mint'
-                ? '#D6ECD7'
-                : training === 'gold'
-                  ? '#F5E7CA'
-                  : award === 'all'
-                    ? '#F2EAF4'
-                    : award === 'main'
-                      ? '#FBF3E4'
-                      : entry || planned || hasEvents
-                        ? '#F0F3EB'
-                        : '#FFFFFF';
+              : habitComplete
+                ? '#F5E7CA'
+                : habitDay?.done
+                  ? '#F2EAF4'
+                  : training === 'mint'
+                    ? '#D6ECD7'
+                    : training === 'gold'
+                      ? '#F5E7CA'
+                      : award === 'all'
+                        ? '#F2EAF4'
+                        : award === 'main'
+                          ? '#FBF3E4'
+                          : entry || planned || hasEvents
+                            ? '#F0F3EB'
+                            : '#FFFFFF';
             const border = actual
               ? '#C98FD3'
               : active
@@ -152,7 +176,7 @@ export function CalendarMonth({
                   accessibilityLabel={[
                     date,
                     actual ? 'Сегодня' : '',
-                    count && `Дела ${count}`,
+                    count && `${habitCounts ? 'Привычки' : 'Дела'} ${count}`,
                     !entry && planned && `Запланировано: ${planned}`,
                     hasEvents && 'События',
                     minutes && `Фокус ${minutes}`,
@@ -226,36 +250,45 @@ export function CalendarMonth({
           })}
         </View>
       ))}
-      <View style={local.legend}>
-        <View style={[styles.row, { gap: 16 }]}>
-          <View style={styles.row}>
-            <Image source={calendarArt.main} style={local.legendStamp} />
-            <Text style={styles.smallLabel}>Главное дело</Text>
-          </View>
-          <View style={styles.row}>
-            <Image source={calendarArt.all} style={local.legendStamp} />
-            <Text style={styles.smallLabel}>Все дела</Text>
-          </View>
-        </View>
+      {habitCounts ? (
         <Text style={styles.smallLabel}>
-          3/5 — выполненные дела · 35/60 — фокус в минутах
+          Золотая ячейка — все привычки отмечены.
         </Text>
-        <Text style={styles.smallLabel}>
-          В будущих датах учтены задачи на дату и дедлайны · точка — событие
-          Google
-        </Text>
-        {wide && (
+      ) : (
+        <View style={local.legend}>
+          <View style={[styles.row, { gap: 16 }]}>
+            <View style={styles.row}>
+              <Image source={calendarArt.main} style={local.legendStamp} />
+              <Text style={styles.smallLabel}>Главное дело</Text>
+            </View>
+            <View style={styles.row}>
+              <Image source={calendarArt.all} style={local.legendStamp} />
+              <Text style={styles.smallLabel}>Все дела</Text>
+            </View>
+          </View>
           <Text style={styles.smallLabel}>
-            Звезда за главное. Цветок вместо звезды, когда сделано всё.
+            3/5 — выполненные дела · 35/60 — фокус в минутах
           </Text>
-        )}
-        <View style={styles.row}>
-          <Image source={calendarArt.mint} style={{ width: 14, height: 14 }} />
-          <Text style={[styles.smallLabel, { flex: 1 }]}>
-            Обложка спорта: мятная — из расписания, золотая — вручную
+          <Text style={styles.smallLabel}>
+            В будущих датах учтены задачи на дату и дедлайны · точка — событие
+            Google
           </Text>
+          {wide && (
+            <Text style={styles.smallLabel}>
+              Звезда за главное. Цветок вместо звезды, когда сделано всё.
+            </Text>
+          )}
+          <View style={styles.row}>
+            <Image
+              source={calendarArt.mint}
+              style={{ width: 14, height: 14 }}
+            />
+            <Text style={[styles.smallLabel, { flex: 1 }]}>
+              Обложка спорта: мятная — из расписания, золотая — вручную
+            </Text>
+          </View>
         </View>
-      </View>
+      )}
     </Card>
   );
 }

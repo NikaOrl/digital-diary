@@ -4,17 +4,18 @@ import type { Diary } from '../../diary';
 import {
   clearMainTask,
   dayLimit,
+  dayTaskPriority,
   fillTaskPlan,
   taskPlanCandidates,
   tasksForDay,
 } from '../planning/dayPlan';
+import { recurringPlanCandidates } from '../planning/recurringPlan';
 import {
   markPlanGenerated,
   prepareStartPlan,
   relocatedTasks,
   startDayComplete,
 } from '../planning/startDay';
-import { taskSchedule } from '../planning/taskLists';
 import { householdTaskId } from './household';
 import type { CloudSession } from './supabase';
 import type { UpdateDiary } from './types';
@@ -28,7 +29,7 @@ export function useStartDayPlan(
   household: ReturnType<typeof useHousehold>,
   session?: CloudSession,
 ) {
-  const { members, tasks, refresh, error } = household;
+  const { members, tasks, assignedRecurring, refresh, error } = household;
   const [failedDay, setFailedDay] = useState<string>();
   const pending = useRef<string | undefined>(undefined);
 
@@ -66,6 +67,13 @@ export function useStartDayPlan(
       return;
     const sharedMainId = householdTaskId(mainId);
     const relocated = relocatedTasks(tasks, session?.ownerId);
+    const recurring = (diary: Diary) =>
+      recurringPlanCandidates(
+        diary,
+        today,
+        session?.ownerId,
+        assignedRecurring,
+      );
     const prepare = (diary: Diary) =>
       prepareStartPlan(
         diary,
@@ -73,6 +81,7 @@ export function useStartDayPlan(
         sharedMainId ? undefined : mainId,
         Boolean(sharedMainId) &&
           !tasksForDay(diary, today).some((task) => task.id === mainId),
+        recurring(diary),
       );
     const stillStarting = (diary: Diary) =>
       !diary.days[today]?.planGenerated &&
@@ -86,7 +95,7 @@ export function useStartDayPlan(
         if (!prepared.days[today]?.mainTaskId)
           return clearMainTask(current, today);
         return markPlanGenerated(
-          fillTaskPlan(prepared, today, relocated),
+          fillTaskPlan(prepared, today, relocated, recurring(prepared)),
           today,
         );
       });
@@ -107,15 +116,10 @@ export function useStartDayPlan(
           (task) => !householdTaskId(task.id) && !relocated.has(task.id),
         ).length,
     );
-    const priorities = taskPlanCandidates(prepared, today, relocated)
-      .slice(0, capacity)
-      .map((task) => {
-        const due = taskSchedule(prepared, task)?.date;
-        return {
-          due_on: due && due <= today ? due : null,
-          created_on: task.createdOn ?? task.date,
-        };
-      });
+    const priorities = [
+      ...taskPlanCandidates(prepared, today, relocated),
+      ...recurring(prepared),
+    ].map((task) => dayTaskPriority(prepared, task, today));
     pending.current = key;
     void session
       .generateHouseholdPlan(today, capacity, priorities, sharedMainId)
@@ -142,7 +146,7 @@ export function useStartDayPlan(
               ? clearMainTask(placed, today)
               : placed;
           return markPlanGenerated(
-            fillTaskPlan(withMain, today, relocated),
+            fillTaskPlan(withMain, today, relocated, recurring(withMain)),
             today,
           );
         });
@@ -153,6 +157,7 @@ export function useStartDayPlan(
       });
   }, [
     data,
+    assignedRecurring,
     error,
     failedDay,
     members,

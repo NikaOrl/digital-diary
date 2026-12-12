@@ -24,6 +24,7 @@ import {
   tasksForDay,
   timedPlacementId,
 } from '../planning/dayPlan';
+import { recurringPlacement } from '../planning/recurringPlan';
 import {
   diaryLists,
   inboxId,
@@ -34,7 +35,7 @@ import {
   taskSchedule,
 } from '../planning/taskLists';
 import { Button, Card } from '../ui/components';
-import { DialogPanel, EditorDialog } from '../ui/EditorDialog';
+import { ItemActionsDialog } from '../ui/ItemActionsDialog';
 import { styles } from '../ui/styles';
 import { TaskRow, TaskRowBadge } from '../ui/TaskRow';
 import { FocusHistory } from './FocusHistory';
@@ -127,6 +128,7 @@ export function TaskItems({
         taskListId(data, task) === list.id &&
         !task.transferredTo &&
         !timedPlacementOrigin(task.id) &&
+        !recurringPlacement(task.id) &&
         !householdTaskId(task.id) &&
         !origins.has(task.id) &&
         task.source?.kind !== 'content',
@@ -439,36 +441,29 @@ export function TaskItems({
         />
       )}
       {actionsTask && !moving && !historyOpen && (
-        <EditorDialog maxWidth={380} onClose={closeActions}>
-          <DialogPanel
-            title={confirmingDelete ? 'Удалить дело?' : 'Действия с делом'}
-            onClose={closeActions}
-          >
-            <Text style={styles.muted}>{actionsTask.title}</Text>
-            {!planGenerated && !confirmingDelete && usesPlan && (
-              <Text style={styles.muted}>
-                Чтобы добавить дело на сегодня, заполни «Старт дня».
-              </Text>
-            )}
-            {shareError && (
-              <Text accessibilityRole="alert" style={styles.error}>
-                Не удалось изменить общее дело.
-              </Text>
-            )}
-            {confirmingDelete ? (
-              <>
-                <Text style={styles.muted}>
-                  Дело исчезнет из списка и календаря.
-                </Text>
-                <View style={[styles.row, local.confirmActions]}>
-                  <Button
-                    label="Отмена"
-                    onPress={() => setConfirmingDelete(false)}
-                  />
-                  <Button
-                    label="Удалить"
-                    style={local.danger}
-                    onPress={() => {
+        <ItemActionsDialog
+          title={confirmingDelete ? 'Удалить дело?' : undefined}
+          item={actionsTask.title}
+          onClose={closeActions}
+          note={
+            confirmingDelete
+              ? 'Дело исчезнет из списка и календаря.'
+              : !planGenerated && usesPlan
+                ? 'Чтобы добавить дело на сегодня, заполни «Старт дня».'
+                : undefined
+          }
+          error={shareError ? 'Не удалось изменить общее дело.' : undefined}
+          actions={
+            confirmingDelete
+              ? [
+                  {
+                    label: 'Отмена',
+                    onPress: () => setConfirmingDelete(false),
+                  },
+                  {
+                    label: 'Удалить',
+                    tone: 'danger',
+                    onPress: () => {
                       const shared = sharedById.get(actionsTask.id);
                       if (shared) {
                         void removeShared(shared.id);
@@ -476,52 +471,38 @@ export function TaskItems({
                       }
                       setData((current) => deleteTask(current, actionsTask.id));
                       closeActions();
-                    }}
-                  />
-                </View>
-              </>
-            ) : (
-              <>
-                {getActions(actionsTask).map((action) => (
-                  <View key={action.label} style={styles.group}>
-                    <Button
-                      label={action.label}
-                      style={local.menuAction}
-                      disabled={action.disabled}
-                      onPress={() => {
-                        if ('perform' in action) action.perform();
-                        else {
-                          setData(action.update);
-                          closeActions();
-                        }
-                      }}
-                    />
-                    {action.hint && (
-                      <Text style={styles.muted}>{action.hint}</Text>
-                    )}
-                  </View>
-                ))}
-                {timed && (
-                  <Button
-                    label="История фокуса"
-                    style={local.menuAction}
-                    onPress={() => setHistoryOpen(true)}
-                  />
-                )}
-                <Button
-                  label="Перенести в список"
-                  style={local.menuAction}
-                  onPress={() => setMoving(true)}
-                />
-                <Button
-                  label="Удалить"
-                  style={[local.menuAction, local.danger]}
-                  onPress={() => setConfirmingDelete(true)}
-                />
-              </>
-            )}
-          </DialogPanel>
-        </EditorDialog>
+                    },
+                  },
+                ]
+              : [
+                  ...getActions(actionsTask).map((action) => ({
+                    label: action.label,
+                    disabled: action.disabled,
+                    hint: action.hint,
+                    onPress: () => {
+                      if ('perform' in action) action.perform();
+                      else {
+                        setData(action.update);
+                        closeActions();
+                      }
+                    },
+                  })),
+                  timed && {
+                    label: 'История фокуса',
+                    onPress: () => setHistoryOpen(true),
+                  },
+                  {
+                    label: 'Перенести в список',
+                    onPress: () => setMoving(true),
+                  },
+                  {
+                    label: 'Удалить',
+                    tone: 'danger',
+                    onPress: () => setConfirmingDelete(true),
+                  },
+                ]
+          }
+        />
       )}
       <Card title={list.title}>
         <View style={[styles.row, local.toolbar]}>
@@ -616,13 +597,6 @@ export function TaskItems({
 }
 
 const local = StyleSheet.create({
-  menuAction: {
-    alignSelf: 'stretch',
-    alignItems: 'flex-start',
-    paddingHorizontal: 12,
-  },
-  confirmActions: { justifyContent: 'flex-end' },
-  danger: { backgroundColor: '#F7E5E3' },
   toolbar: { justifyContent: 'space-between', columnGap: 12 },
   controls: { marginLeft: 'auto' },
 });

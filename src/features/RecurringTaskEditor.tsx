@@ -7,10 +7,12 @@ import {
   recurrenceUnits,
   type RecurringTask,
 } from '../../diary';
+import type { HouseholdMember } from '../data/household';
 import { Button } from '../ui/components';
 import { DialogActionButton, DialogActions } from '../ui/DialogActions';
 import { DialogPanel, EditorDialog } from '../ui/EditorDialog';
 import { styles } from '../ui/styles';
+import { TaskAssigneePicker } from './TaskAssigneePicker';
 
 const unitLabels = {
   days: 'Дни',
@@ -22,14 +24,17 @@ const unitLabels = {
 export function RecurringTaskEditor({
   task,
   listId,
+  members,
   onSave,
   onClose,
 }: {
   task?: RecurringTask;
   listId: string;
+  members: HouseholdMember[];
   onSave: (task: RecurringTask) => void;
   onClose: () => void;
 }) {
+  const [assignee, setAssignee] = useState(task?.assigneeId ?? 'unassigned');
   const [title, setTitle] = useState(task?.title ?? '');
   const [count, setCount] = useState(String(task?.interval ?? 1));
   const [unit, setUnit] = useState(task?.unit ?? 'months');
@@ -70,6 +75,13 @@ export function RecurringTaskEditor({
             />
           ))}
         </View>
+        {!!members.length && (
+          <TaskAssigneePicker
+            members={members}
+            value={assignee}
+            onChange={setAssignee}
+          />
+        )}
         <DialogActions>
           <DialogActionButton label="Отмена" onPress={onClose} />
           <DialogActionButton
@@ -84,6 +96,7 @@ export function RecurringTaskEditor({
                   title: title.trim(),
                   interval,
                   unit,
+                  assigneeId: assignee === 'unassigned' ? undefined : assignee,
                   completedOn: task?.completedOn,
                 });
             }}
