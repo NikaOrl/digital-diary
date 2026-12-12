@@ -7,13 +7,20 @@ import { DatePicker } from '../ui/DatePicker';
 import { DialogPanel } from '../ui/EditorDialog';
 import { styles } from '../ui/styles';
 
-const listTypes = { tasks: 'Дела', shopping: 'Покупки' } as const;
+const listTypes = {
+  tasks: 'Дела',
+  shopping: 'Покупки',
+  recurring: 'Повторяющиеся дела',
+  timer: 'Дела по таймеру',
+} as const;
 export function TaskListEditor({
   list,
   today,
   onSave,
   onCancel,
   onDelete,
+  onMoveFirst,
+  isFirst,
   confirmingDelete,
   onCancelDelete,
   onConfirmDelete,
@@ -23,6 +30,8 @@ export function TaskListEditor({
   onSave: (list: DiaryList) => void;
   onCancel: () => void;
   onDelete?: () => void;
+  onMoveFirst?: () => void;
+  isFirst: boolean;
   confirmingDelete: boolean;
   onCancelDelete: () => void;
   onConfirmDelete: () => void;
@@ -30,25 +39,26 @@ export function TaskListEditor({
   const [title, setTitle] = useState(list?.title ?? '');
   const [kind, setKind] = useState<DiaryList['kind']>(list?.kind ?? 'tasks');
   const [planMode, setPlanMode] = useState<PlanMode>(
-    list?.kind === 'tasks' ? list.planMode : 'manual',
+    list && 'planMode' in list ? list.planMode : 'manual',
   );
   const [deadline, setDeadline] = useState(
-    list?.kind === 'tasks' ? (list.deadline ?? '') : '',
+    list && 'planMode' in list ? (list.deadline ?? '') : '',
   );
+  const usesSchedule = kind === 'tasks' || kind === 'timer';
   const pastDeadline =
-    !list && kind === 'tasks' && Boolean(deadline) && deadline < today;
+    !list && usesSchedule && Boolean(deadline) && deadline < today;
   const canSave =
     !!title.trim() &&
     !pastDeadline &&
-    (kind === 'shopping' || !deadline || isDiaryDate(deadline));
+    (!usesSchedule || !deadline || isDiaryDate(deadline));
 
   function save() {
     if (!canSave) return;
     const entry = { id: list?.id ?? id(), title: title.trim() };
     onSave(
-      kind === 'shopping'
-        ? { ...entry, kind }
-        : { ...entry, kind, planMode, deadline: deadline || undefined },
+      usesSchedule
+        ? { ...entry, kind, planMode, deadline: deadline || undefined }
+        : { ...entry, kind },
     );
   }
 
@@ -56,9 +66,9 @@ export function TaskListEditor({
     return (
       <DialogPanel title={`Удалить «${list.title}»?`} onClose={onCancel}>
         <Text style={styles.muted}>
-          {list.kind === 'tasks'
-            ? 'Все дела этого списка также будут удалены, включая дела в плане дня.'
-            : 'Все покупки этого списка также будут удалены.'}
+          {list.kind === 'shopping'
+            ? 'Все покупки этого списка также будут удалены.'
+            : 'Все дела этого списка также будут удалены.'}
         </Text>
         <View style={styles.row}>
           <Button
@@ -84,19 +94,31 @@ export function TaskListEditor({
         onChangeText={setTitle}
         style={styles.input}
       />
-      {!list && (
-        <View style={styles.row}>
-          {(['tasks', 'shopping'] as const).map((option) => (
-            <Button
-              key={option}
-              label={listTypes[option]}
-              active={kind === option}
-              onPress={() => setKind(option)}
-            />
-          ))}
+      {onMoveFirst && (
+        <View style={[styles.row, local.order]}>
+          <Text style={styles.smallLabel}>Порядок списков</Text>
+          <Button
+            label={isFirst ? 'Уже первый' : 'Сделать первым'}
+            disabled={isFirst}
+            onPress={onMoveFirst}
+          />
         </View>
       )}
-      {kind === 'tasks' && (
+      {!list && (
+        <View style={styles.row}>
+          {(['tasks', 'shopping', 'recurring', 'timer'] as const).map(
+            (option) => (
+              <Button
+                key={option}
+                label={listTypes[option]}
+                active={kind === option}
+                onPress={() => setKind(option)}
+              />
+            ),
+          )}
+        </View>
+      )}
+      {usesSchedule && (
         <>
           <View style={styles.row}>
             <Button
@@ -157,6 +179,7 @@ export function TaskListEditor({
 }
 
 const local = StyleSheet.create({
+  order: { justifyContent: 'space-between' },
   footer: { justifyContent: 'flex-end' },
   editorActions: { flexWrap: 'nowrap' },
   compactButton: { paddingHorizontal: 8 },

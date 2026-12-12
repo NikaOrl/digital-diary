@@ -97,6 +97,14 @@ export function mainTaskSuggestions(diary: Diary, date: string, tasks: Task[]) {
     .slice(0, 3);
 }
 
+export function timedPlacementOrigin(id: string) {
+  return /^timed:(.+):\d{4}-\d{2}-\d{2}$/.exec(id)?.[1];
+}
+
+export function timedPlacementId(id: string, date: string) {
+  return `timed:${id}:${date}`;
+}
+
 export function addToDay(
   diary: Diary,
   id: string,
@@ -119,6 +127,28 @@ export function addToDay(
     )
   )
     return diary;
+  if (
+    task.inPlan === false &&
+    taskCompletion(task).kind === 'focus' &&
+    task.source?.kind !== 'content' &&
+    !householdTaskId(task.id)
+  ) {
+    const placementId = timedPlacementId(id, date);
+    const placement = { ...task, id: placementId, date, inPlan: true };
+    return {
+      ...diary,
+      tasks: [
+        ...diary.tasks.filter((item) => item.id !== placementId),
+        placement,
+      ],
+      days: asMain
+        ? {
+            ...diary.days,
+            [date]: { ...diary.days[date], mainTaskId: placementId },
+          }
+        : diary.days,
+    };
+  }
   return {
     ...diary,
     tasks: diary.tasks.map((item) =>
@@ -139,37 +169,63 @@ export function addToDay(
   };
 }
 
-export function removeFromDay(diary: Diary, id: string, date: string): Diary {
-  const task = diary.tasks.find(
-    (item) => item.id === id && planned(item, date),
-  );
+export function makePlannedTaskMain(
+  diary: Diary,
+  id: string,
+  date: string,
+): Diary {
   if (
-    !task ||
-    taskDoneForDay(diary, task, date) ||
-    diary.days[date]?.mainTaskId === id
+    diary.days[date]?.mainTaskId === id ||
+    !diary.tasks.some(
+      (task) => task.id === id && planned(task, date) && !task.transferredTo,
+    )
   )
     return diary;
   return {
     ...diary,
-    tasks: diary.tasks.map((item) =>
-      item.id === id
-        ? {
-            ...item,
-            inPlan: false,
-            createdOn: item.createdOn ?? item.date,
-            skipAutoPlanOn: date,
-          }
-        : item,
-    ),
+    days: { ...diary.days, [date]: { ...diary.days[date], mainTaskId: id } },
   };
 }
 
-export function taskPlanCandidates(diary: Diary, today: string) {
+export function removeFromDay(diary: Diary, id: string, date: string): Diary {
+  const task = diary.tasks.find(
+    (item) => item.id === id && planned(item, date),
+  );
+  if (!task) return diary;
+  const next =
+    diary.days[date]?.mainTaskId === id ? clearMainTask(diary, date) : diary;
+  const origin = timedPlacementOrigin(id);
+  return {
+    ...next,
+    tasks: next.tasks.map((item) => {
+      if (item.id === id)
+        return {
+          ...item,
+          inPlan: false,
+          createdOn: item.createdOn ?? item.date,
+          skipAutoPlanOn: date,
+        };
+      return item.id === origin ? { ...item, skipAutoPlanOn: date } : item;
+    }),
+  };
+}
+
+export function taskPlanCandidates(
+  diary: Diary,
+  today: string,
+  excluded?: ReadonlySet<string>,
+) {
   return diary.tasks
     .filter((task) => {
       if (
         task.source?.kind === 'content' ||
+        Boolean(timedPlacementOrigin(task.id)) ||
+        (taskCompletion(task).kind === 'focus' &&
+          diary.tasks.some(
+            (item) => item.id === timedPlacementId(task.id, today),
+          )) ||
         Boolean(householdTaskId(task.id)) ||
+        excluded?.has(task.id) ||
         taskPlanMode(diary, task) === 'off' ||
         task.done ||
         task.transferredTo ||
@@ -185,10 +241,14 @@ export function taskPlanCandidates(diary: Diary, today: string) {
     .sort(byDayPriority(diary, today));
 }
 
-export function fillTaskPlan(diary: Diary, today: string): Diary {
+export function fillTaskPlan(
+  diary: Diary,
+  today: string,
+  excluded?: ReadonlySet<string>,
+): Diary {
   const room = dayLimit - tasksForDay(diary, today).length;
   if (room <= 0) return diary;
-  const candidates = taskPlanCandidates(diary, today).slice(0, room);
+  const candidates = taskPlanCandidates(diary, today, excluded).slice(0, room);
 
   return candidates.reduce((current, task) => {
     if (task.inPlan === false) return addToDay(current, task.id, today);
@@ -213,6 +273,7 @@ export function updateTask(
   today: string,
   title: string,
   schedule: Task['schedule'],
+  focusMinutes?: number,
 ): Diary {
   const task = diary.tasks.find((item) => item.id === taskId);
   const name = title.trim();
@@ -235,8 +296,11 @@ export function updateTask(
     reschedule && hasPlanSpace(diary, task, schedule.date)
       ? schedule.date
       : undefined;
-  const updated = {
+  const updated: Task = {
     ...task,
+    ...(focusMinutes !== undefined && {
+      completion: { kind: 'focus', minutes: focusMinutes },
+    }),
     title: name,
     schedule,
     ...(reschedule && {
@@ -253,6 +317,60 @@ export function updateTask(
     ...withoutMain,
     tasks: diary.tasks.map((item) => (item.id === task.id ? updated : item)),
   };
+}
+
+export function updatePlannedTask(
+  diary: Diary,
+  id: string,
+  today: string,
+  title: string,
+  schedule: Task['schedule'],
+  focusMinutes?: number,
+): Diary {
+  const task = diary.tasks.find(
+    (item) => item.id === id && planned(item, today) && !item.transferredTo,
+  );
+  if (!task || !title.trim()) return diary;
+  if (task.source?.kind === 'content') {
+    return {
+      ...diary,
+      tasks: diary.tasks.map((item) =>
+        item.id === id ? { ...item, title: title.trim() } : item,
+      ),
+    };
+  }
+  const origin = timedPlacementOrigin(id);
+  if (!origin)
+    return updateTask(diary, id, today, title, schedule, focusMinutes);
+  const updated = updateTask(
+    diary,
+    origin,
+    today,
+    title,
+    schedule,
+    focusMinutes,
+  );
+  const amended: Diary = {
+    ...updated,
+    tasks: updated.tasks.map((item) =>
+      item.id === id
+        ? {
+            ...item,
+            title: title.trim(),
+            schedule,
+            completion:
+              focusMinutes === undefined
+                ? item.completion
+                : { kind: 'focus', minutes: focusMinutes },
+          }
+        : item,
+    ),
+  };
+  return schedule?.kind === 'date' &&
+    schedule.date > today &&
+    !taskDoneForDay(diary, task, today)
+    ? removeFromDay(amended, id, today)
+    : amended;
 }
 
 export function deleteTask(diary: Diary, taskId: string): Diary {
@@ -308,6 +426,7 @@ export function transferTasks(
     (task) =>
       copies.has(task.id) &&
       !householdTaskId(task.id) &&
+      !timedPlacementOrigin(task.id) &&
       taskPlanMode(diary, task) !== 'off' &&
       !taskDoneForDay(diary, task, source) &&
       !task.done &&

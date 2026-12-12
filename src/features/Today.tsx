@@ -1,3 +1,4 @@
+import { useContext } from 'react';
 import { Text, useWindowDimensions, View } from 'react-native';
 
 import {
@@ -11,7 +12,9 @@ import {
 } from '../../diary';
 import { useCalendarMonth } from '../data/googleCalendar';
 import type { UpdateDiary } from '../data/types';
+import { Household } from '../data/useHousehold';
 import { createInboxTask, tasksForDay } from '../planning/dayPlan';
+import { startDayCandidates, startDayComplete } from '../planning/startDay';
 import { Checkbox } from '../ui/Checkbox';
 import { Button, Card } from '../ui/components';
 import { HabitBadge } from '../ui/HabitBadge';
@@ -34,6 +37,7 @@ export function Today({
   openRewards,
   openTimer,
   timerBusy,
+  startPlan,
 }: {
   data: Diary;
   setData: UpdateDiary;
@@ -45,14 +49,26 @@ export function Today({
   openRewards: () => void;
   openTimer: (taskId: string) => void;
   timerBusy: boolean;
+  startPlan: { failed: boolean; retry: () => void };
 }) {
+  const household = useContext(Household);
   const { width } = useWindowDimensions();
   const columns = width >= 1200 ? 3 : width >= 640 ? 2 : 1;
   const calendar = useCalendarMonth(today);
   const habits = habitsOn(data, today);
   const day = data.days[today] ?? {};
-  const tasks = tasksForDay(data, today);
-  const main = tasks.find((task) => task.id === day.mainTaskId);
+  const planGenerated = Boolean(day.planGenerated);
+  const tasks = planGenerated ? tasksForDay(data, today) : [];
+  const candidates = startDayCandidates(
+    data,
+    today,
+    household?.tasks ?? [],
+    household?.session?.ownerId,
+  );
+  const main =
+    tasks.find((task) => task.id === day.mainTaskId) ??
+    candidates.find((task) => task.id === day.mainTaskId);
+  const starting = !planGenerated && startDayComplete(data, today);
   const startSteps =
     Number(day.energy !== undefined) +
     Number(day.mood !== undefined) +
@@ -73,12 +89,12 @@ export function Today({
     id: 'start-day',
     content: (
       <StartDayWidget
-        data={data}
         setData={setData}
         date={today}
         day={day}
-        tasks={tasks}
+        candidates={candidates}
         main={main}
+        starting={starting}
         steps={startSteps}
         openTasks={openTasks}
       />
@@ -87,7 +103,20 @@ export function Today({
   const widgets: Widget[] = [
     {
       id: 'day-plan',
-      content: (
+      content: !planGenerated ? (
+        <Card title="План на сегодня" style={styles.dashboardCard}>
+          <Text style={styles.muted}>
+            {startPlan.failed && starting
+              ? 'Не удалось собрать план. Попробуй ещё раз.'
+              : starting
+                ? 'Собираю план на сегодня…'
+                : 'Сначала заполни «Старт дня».'}
+          </Text>
+          {startPlan.failed && starting && (
+            <Button label="Повторить" onPress={startPlan.retry} />
+          )}
+        </Card>
+      ) : (
         <DayPlanWidget
           data={data}
           energy={day.energy}
@@ -185,9 +214,23 @@ export function Today({
         points={points}
         openRewards={openRewards}
         wide={wide}
-        addTask={(title, requestId) => {
+        addTask={async (title, requestId) => {
           const task = createInboxTask(title, today, undefined, requestId);
           if (!task.title) return;
+          if (household?.session && household.members?.length) {
+            await household.session.saveHouseholdTask({
+              title: task.title,
+              schedule: undefined,
+              assignee: null,
+              listId: 'inbox',
+              autoPlan: true,
+              originalId: requestId,
+            });
+            await household.refresh();
+            return;
+          }
+          if (household?.session && (!household.members || household.error))
+            throw new Error('Household status unavailable');
           setData((current) =>
             current.tasks.some((item) => item.id === requestId)
               ? current

@@ -13,13 +13,23 @@ export function TaskEditor({
   close,
   options,
   save,
+  timed,
+  titleOnly,
+  saving,
 }: {
   task: Task;
   today: string;
   setData: UpdateDiary;
   close: () => void;
   options?: ReactNode;
-  save?: (title: string, schedule: Task['schedule']) => void;
+  save?: (
+    title: string,
+    schedule: Task['schedule'],
+    focusMinutes?: number,
+  ) => void;
+  timed?: boolean;
+  titleOnly?: boolean;
+  saving?: boolean;
 }) {
   return (
     <EditorDialog onClose={close}>
@@ -29,12 +39,22 @@ export function TaskEditor({
           key={task.id}
           task={task}
           today={today}
+          timed={timed}
+          titleOnly={titleOnly}
+          disabled={saving}
           onCancel={close}
           onSave={
             save ??
-            ((title, schedule) => {
+            ((title, schedule, focusMinutes) => {
               setData((current) =>
-                updateTask(current, task.id, today, title, schedule),
+                updateTask(
+                  current,
+                  task.id,
+                  today,
+                  title,
+                  schedule,
+                  focusMinutes,
+                ),
               );
               close();
             })

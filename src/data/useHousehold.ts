@@ -46,10 +46,20 @@ export const Household = createContext<ReturnType<typeof useHousehold> | null>(
   null,
 );
 
+function ownCompletion(
+  row: Awaited<ReturnType<CloudSession['householdTasks']>>[number],
+  ownerId: string,
+  day: string,
+) {
+  return row.completed_by === ownerId && row.completed_on === day;
+}
+
 export function mergeHouseholdPlan(
   diary: Diary,
-  rows: Awaited<ReturnType<CloudSession['claimHouseholdTasks']>>,
+  rows: Awaited<ReturnType<CloudSession['householdTasks']>>,
   today: string,
+  ownerId: string,
+  relocated: ReadonlySet<string>,
 ): Diary {
   const placements = new Map(
     rows.map((row) => [row.id, householdPlacementId(row.id, today)]),
@@ -64,8 +74,11 @@ export function mergeHouseholdPlan(
         title: row.title,
         time: '',
         date: today,
-        done: Boolean(row.completed_on),
-        completedOn: row.completed_on ?? undefined,
+        done: ownCompletion(row, ownerId, today),
+        completedOn: ownCompletion(row, ownerId, today) ? today : undefined,
+        completion: row.focus_minutes
+          ? { kind: 'focus', minutes: row.focus_minutes }
+          : undefined,
         inPlan: true,
         schedule:
           row.schedule_kind && row.schedule_date
@@ -88,25 +101,44 @@ export function mergeHouseholdPlan(
       )
       .map((task) => task.id),
   );
-  const day = diary.days[today];
+  for (const task of diary.tasks) {
+    if (task.date === today && relocated.has(task.id)) stale.add(task.id);
+  }
+  const mainTaskId = diary.days[today]?.mainTaskId;
+  const replacement = rows.find(
+    (row) =>
+      row.origin_owner_id === ownerId && row.origin_task_id === mainTaskId,
+  );
   const days =
-    day?.mainTaskId && stale.has(day.mainTaskId)
-      ? { ...diary.days, [today]: { ...day, mainTaskId: undefined } }
+    mainTaskId && stale.has(mainTaskId)
+      ? {
+          ...diary.days,
+          [today]: {
+            ...diary.days[today],
+            mainTaskId: replacement
+              ? householdPlacementId(replacement.id, today)
+              : undefined,
+          },
+        }
       : diary.days;
   if (stale.size) changed = true;
   const tasks = diary.tasks
     .filter((task) => !stale.has(task.id))
-    .map((task) => {
+    .map((task): Task => {
       const row = updates.get(task.id);
       if (row) {
         const schedule: Task['schedule'] =
           row.schedule_kind && row.schedule_date
             ? { kind: row.schedule_kind, date: row.schedule_date }
             : undefined;
-        const done = Boolean(row.completed_on);
+        const done = ownCompletion(row, ownerId, today);
+        const minutes = row.focus_minutes ?? undefined;
         if (
           task.title === row.title &&
           task.done === done &&
+          (task.completion?.kind === 'focus'
+            ? task.completion.minutes
+            : undefined) === minutes &&
           task.schedule?.kind === schedule?.kind &&
           task.schedule?.date === schedule?.date
         )
@@ -117,7 +149,8 @@ export function mergeHouseholdPlan(
           title: row.title,
           done,
           schedule,
-          completedOn: row.completed_on ?? undefined,
+          completedOn: done ? today : undefined,
+          completion: minutes ? { kind: 'focus', minutes } : undefined,
         };
       }
       const source = householdTaskId(task.id);

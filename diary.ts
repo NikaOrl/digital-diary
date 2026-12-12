@@ -22,11 +22,24 @@ export type DiaryList =
   | {
       id: string;
       title: string;
-      kind: 'tasks';
+      kind: 'tasks' | 'timer';
       planMode: PlanMode;
       deadline?: string;
     }
-  | { id: string; title: string; kind: 'shopping' };
+  | { id: string; title: string; kind: 'shopping' }
+  | { id: string; title: string; kind: 'recurring' };
+
+export const recurrenceUnits = ['days', 'weeks', 'months', 'years'] as const;
+export type RecurrenceUnit = (typeof recurrenceUnits)[number];
+export const maxRecurrenceInterval = 999;
+export type RecurringTask = {
+  id: string;
+  listId: string;
+  title: string;
+  interval: number;
+  unit: RecurrenceUnit;
+  completedOn?: string;
+};
 
 export type ShoppingItem = {
   id: string;
@@ -64,6 +77,7 @@ export type Habit = {
   archivedOn?: string;
 };
 export type Day = {
+  planGenerated?: boolean;
   mainTaskId?: string;
   energy?: number;
   mood?: number;
@@ -155,6 +169,7 @@ export type Diary = {
   lists?: DiaryList[];
   listCatalog?: DiaryList[];
   shoppingItems?: ShoppingItem[];
+  recurringTasks?: RecurringTask[];
   habits: Habit[];
   restDays?: string[];
   days: Record<string, Day>;
@@ -226,11 +241,14 @@ export function taskCompletion(task: Task): TaskCompletion {
 }
 
 export function taskTimerMinutes(data: Diary, taskId: string, day: string) {
+  const acceptsManual =
+    taskId.startsWith('timed:') || taskId.startsWith('household:');
   return (data.focusLog ?? []).reduce(
     (total, entry) =>
       entry.taskId === taskId &&
       entry.date === day &&
       (entry.source === 'timer' ||
+        (entry.source === 'manual' && acceptsManual) ||
         (entry.source === undefined && entry.id.startsWith('timer:')))
         ? total + entry.minutes
         : total,
@@ -362,7 +380,8 @@ function normalizeSavedDiary(value: Record<string, unknown>) {
 const validDiaryList = (list: Record<string, unknown>) =>
   string(list.title) &&
   (list.kind === 'shopping' ||
-    (list.kind === 'tasks' &&
+    list.kind === 'recurring' ||
+    ((list.kind === 'tasks' || list.kind === 'timer') &&
       (list.planMode === 'manual' ||
         list.planMode === 'deadline' ||
         list.planMode === 'off') &&
@@ -382,6 +401,18 @@ export function decode(raw: string): Diary {
         string(item.listId) &&
         string(item.title) &&
         typeof item.needed === 'boolean',
+    ) ||
+    !optionalList(
+      value.recurringTasks,
+      (task) =>
+        string(task.listId) &&
+        string(task.title) &&
+        typeof task.interval === 'number' &&
+        Number.isInteger(task.interval) &&
+        task.interval >= 1 &&
+        task.interval <= maxRecurrenceInterval &&
+        recurrenceUnits.some((unit) => unit === task.unit) &&
+        (task.completedOn === undefined || date(task.completedOn)),
     ) ||
     !Array.isArray(value.tasks) ||
     !value.tasks.every(
@@ -448,6 +479,8 @@ export function decode(raw: string): Diary {
         rating(day.energy) &&
         rating(day.mood) &&
         (day.mainTaskId === undefined || string(day.mainTaskId)) &&
+        (day.planGenerated === undefined ||
+          typeof day.planGenerated === 'boolean') &&
         (day.priority === undefined || string(day.priority)) &&
         (day.reflection === undefined || string(day.reflection)) &&
         (day.word === undefined || string(day.word)) &&

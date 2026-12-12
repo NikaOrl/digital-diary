@@ -29,6 +29,7 @@ type DiaryRouteContentProps = {
   account?: ReactNode;
   timerBusy: boolean;
   openTimer: (taskId: string) => void;
+  startPlan: { failed: boolean; retry: () => void };
 };
 
 export function DiaryRouteContent({
@@ -42,6 +43,7 @@ export function DiaryRouteContent({
   account,
   timerBusy,
   openTimer,
+  startPlan,
 }: DiaryRouteContentProps) {
   const { destination, navigate } = useDiaryRouter();
   const dayProps = { data, setData, today };
@@ -76,6 +78,7 @@ export function DiaryRouteContent({
             openHabits={() => navigate('habits')}
             timerBusy={timerBusy}
             openTimer={openTimer}
+            startPlan={startPlan}
             openTasks={() => navigate('tasks')}
             openRewards={() => navigate('rewards')}
           />

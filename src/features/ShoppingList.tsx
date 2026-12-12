@@ -3,10 +3,17 @@ import { StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { type Diary, type DiaryList, id } from '../../diary';
 import type { UpdateDiary } from '../data/types';
-import { addNeededItem } from '../planning/taskLists';
+import {
+  addNeededItem,
+  findShoppingItem,
+  listMoveTargets,
+  moveListItem,
+} from '../planning/taskLists';
 import { Checkbox } from '../ui/Checkbox';
 import { Button, Card } from '../ui/components';
+import { DialogPanel, EditorDialog } from '../ui/EditorDialog';
 import { styles } from '../ui/styles';
+import { MoveListItemDialog } from './MoveListItemDialog';
 import { ShoppingItemEditor } from './ShoppingItemEditor';
 
 const byTitle = new Intl.Collator('ru', { sensitivity: 'base' });
@@ -22,11 +29,20 @@ export function ShoppingList({
 }) {
   const [title, setTitle] = useState('');
   const [editingId, setEditingId] = useState<string>();
+  const [actionsId, setActionsId] = useState<string>();
+  const [moving, setMoving] = useState(false);
   const items = (data.shoppingItems ?? [])
     .filter((item) => item.listId === list.id)
     .sort((left, right) => byTitle.compare(left.title, right.title));
 
   const editing = items.find((item) => item.id === editingId);
+
+  const actionItem = items.find((item) => item.id === actionsId);
+
+  function closeActions() {
+    setActionsId(undefined);
+    setMoving(false);
+  }
 
   function add() {
     if (!title.trim()) return;
@@ -51,6 +67,37 @@ export function ShoppingList({
           close={() => setEditingId(undefined)}
         />
       )}
+      {actionItem &&
+        (moving ? (
+          <MoveListItemDialog
+            title={actionItem.title}
+            targets={listMoveTargets(data, list)}
+            onClose={closeActions}
+            onMove={(targetId) => {
+              if (
+                findShoppingItem(data.shoppingItems ?? [], {
+                  ...actionItem,
+                  listId: targetId,
+                })
+              )
+                return false;
+              setData((current) =>
+                moveListItem(current, actionItem.id, list, targetId),
+              );
+              return true;
+            }}
+          />
+        ) : (
+          <EditorDialog onClose={closeActions}>
+            <DialogPanel title="Действия с покупкой" onClose={closeActions}>
+              <Text style={styles.taskTitle}>{actionItem.title}</Text>
+              <Button
+                label="Перенести в список"
+                onPress={() => setMoving(true)}
+              />
+            </DialogPanel>
+          </EditorDialog>
+        ))}
       <View style={[styles.row, local.entry]}>
         <TextInput
           accessibilityLabel="Название покупки"
@@ -123,6 +170,12 @@ export function ShoppingList({
                   accessibilityLabel={`Редактировать покупку — ${item.title}`}
                   style={local.editButton}
                   onPress={() => setEditingId(item.id)}
+                />
+                <Button
+                  icon="⋯"
+                  accessibilityLabel={`Действия — ${item.title}`}
+                  style={local.editButton}
+                  onPress={() => setActionsId(item.id)}
                 />
               </View>
             ))}

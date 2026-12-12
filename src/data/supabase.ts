@@ -226,19 +226,25 @@ function createSession(initialCredentials: Credentials) {
     },
     async householdTasks() {
       return request<HouseholdTask[]>(
-        '/rest/v1/diary_household_tasks?select=id,title,list_id,origin_owner_id,origin_task_id,created_at,schedule_date,schedule_kind,assignee_id,claimed_by,claimed_day,completed_on&order=created_at.asc',
+        '/rest/v1/diary_household_tasks?select=*&order=created_at.asc',
         undefined,
         await accessToken(),
       );
     },
-    async claimHouseholdTasks(
+    async generateHouseholdPlan(
       today: string,
       capacity: number,
       privateTasks: PlanPriority[],
+      mainId?: string,
     ) {
-      return request<HouseholdTask[]>(
-        '/rest/v1/rpc/claim_diary_household_tasks',
-        { plan_day: today, max_tasks: capacity, private_tasks: privateTasks },
+      return request<HouseholdTask[] | null>(
+        '/rest/v1/rpc/generate_diary_household_plan',
+        {
+          plan_day: today,
+          max_tasks: capacity,
+          private_tasks: privateTasks,
+          main_task: mainId ?? null,
+        },
         await accessToken(),
       );
     },
@@ -250,6 +256,8 @@ function createSession(initialCredentials: Credentials) {
       listId,
       autoPlan,
       originalId,
+      originalCreatedOn,
+      focusMinutes,
     }: {
       id?: string;
       title: string;
@@ -258,6 +266,8 @@ function createSession(initialCredentials: Credentials) {
       listId: string;
       autoPlan: boolean;
       originalId?: string;
+      originalCreatedOn?: string;
+      focusMinutes?: number;
     }) {
       return request<HouseholdTask>(
         '/rest/v1/rpc/save_diary_list_task',
@@ -270,6 +280,10 @@ function createSession(initialCredentials: Credentials) {
           target_list: listId,
           auto_schedule: autoPlan,
           original_id: originalId ?? null,
+          original_created_on: originalCreatedOn ?? null,
+          ...(focusMinutes === undefined
+            ? {}
+            : { focus_minutes_per_session: focusMinutes }),
         },
         await accessToken(),
       );
@@ -278,6 +292,13 @@ function createSession(initialCredentials: Credentials) {
       return request<boolean>(
         '/rest/v1/rpc/plan_diary_list_task',
         { task_id: id, plan_day: today, add_to_plan: add },
+        await accessToken(),
+      );
+    },
+    async moveHouseholdTask(id: string, sourceId: string, targetId: string) {
+      return request<boolean>(
+        '/rest/v1/rpc/move_diary_list_task',
+        { task_id: id, source_list: sourceId, target_list: targetId },
         await accessToken(),
       );
     },
@@ -290,10 +311,10 @@ function createSession(initialCredentials: Credentials) {
     },
     async finishHouseholdTask(taskId: string, today: string, done: boolean) {
       return request<boolean>(
-        '/rest/v1/rpc/finish_diary_household_task',
+        '/rest/v1/rpc/set_diary_list_task_completion',
         {
           task_id: taskId,
-          plan_day: today,
+          completion_day: today,
           complete: done,
         },
         await accessToken(),

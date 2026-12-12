@@ -5,7 +5,6 @@ import {
   type Diary,
   type DiaryList,
   type Task,
-  taskCompletion,
   taskDoneForDay,
 } from '../../diary';
 import { householdPlacementId, householdTaskId } from '../data/household';
@@ -17,17 +16,27 @@ import {
   dayLimit,
   deleteTask,
   hasPlanSpace,
-  oldestFirst,
   planned,
   removeFromDay,
   taskDetails,
   tasksForDay,
+  timedPlacementId,
+  timedPlacementOrigin,
 } from '../planning/dayPlan';
-import { inboxId, taskListId, taskSchedule } from '../planning/taskLists';
+import {
+  diaryLists,
+  inboxId,
+  listMoveTargets,
+  moveListItem,
+  sortTasksBySchedule,
+  taskListId,
+  taskSchedule,
+} from '../planning/taskLists';
 import { Checkbox } from '../ui/Checkbox';
 import { Button, Card } from '../ui/components';
 import { DialogPanel, EditorDialog } from '../ui/EditorDialog';
 import { styles } from '../ui/styles';
+import { MoveListItemDialog } from './MoveListItemDialog';
 import { type TaskAssignee, TaskAssigneePicker } from './TaskAssigneePicker';
 import { TaskEditor } from './TaskEditor';
 import { TaskForm } from './TaskForm';
@@ -41,25 +50,35 @@ export function TaskItems({
   data: Diary;
   setData: UpdateDiary;
   today: string;
-  list: Extract<DiaryList, { kind: 'tasks' }>;
+  list: Extract<DiaryList, { planMode: unknown }>;
 }) {
   const household = useContext(Household);
-  const [assignee, setAssignee] = useState<TaskAssignee>('personal');
-  const [editAssignee, setEditAssignee] = useState<TaskAssignee>('personal');
+  const [assignee, setAssignee] = useState<TaskAssignee>('unassigned');
+  const [editAssignee, setEditAssignee] = useState<TaskAssignee>('unassigned');
   const [shareError, setShareError] = useState(false);
   const [savingShared, setSavingShared] = useState(false);
+  const checkingGroup = Boolean(
+    household?.session && (!household.members || household.error),
+  );
   const [editingId, setEditingId] = useState<string>();
   const [actionsId, setActionsId] = useState<string>();
+  const [moving, setMoving] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
-  const [newest, setNewest] = useState(false);
   const [showDone, setShowDone] = useState(false);
   const plan = tasksForDay(data, today);
   const main = data.days[today]?.mainTaskId;
+  const planGenerated = Boolean(data.days[today]?.planGenerated);
+  const timed = list.kind === 'timer';
   const usesPlan = list.planMode !== 'off';
   const full = plan.length >= dayLimit;
+  const memberColors = [...(household?.members ?? [])].sort((a, b) =>
+    a.owner_id.localeCompare(b.owner_id),
+  );
   const householdTasks = household?.tasks ?? [];
   const sharedById = new Map(
-    householdTasks.map((task) => [householdPlacementId(task.id, today), task]),
+    householdTasks
+      .filter((task) => !task.deleted_at)
+      .map((task) => [householdPlacementId(task.id, today), task]),
   );
   const origins = new Set(
     householdTasks
@@ -67,11 +86,15 @@ export function TaskItems({
       .map((task) => task.origin_task_id),
   );
   const sharedItems: Task[] = [...sharedById].flatMap(([id, task]) => {
+    if (Boolean(task.focus_minutes) !== timed) return [];
     const actualList =
       task.list_id === list.id ||
-      (list.id === inboxId &&
-        !(data.listCatalog ?? data.lists ?? []).some(
-          (entry) => entry.id === task.list_id,
+      (list.id ===
+        (timed
+          ? diaryLists(data).find((entry) => entry.kind === 'timer')?.id
+          : inboxId) &&
+        !diaryLists(data).some(
+          (entry) => entry.id === task.list_id && entry.kind === list.kind,
         ));
     if (!actualList) return [];
     return [
@@ -85,6 +108,9 @@ export function TaskItems({
           task.claimed_by === household?.session?.ownerId &&
           task.claimed_day === today,
         done: Boolean(task.completed_on),
+        completion: task.focus_minutes
+          ? { kind: 'focus', minutes: task.focus_minutes }
+          : undefined,
         schedule:
           task.schedule_kind && task.schedule_date
             ? { kind: task.schedule_kind, date: task.schedule_date }
@@ -92,25 +118,34 @@ export function TaskItems({
       },
     ];
   });
-  const items = oldestFirst([
+  const items = [
     ...data.tasks.filter(
       (task) =>
         taskListId(data, task) === list.id &&
         !task.transferredTo &&
+        !timedPlacementOrigin(task.id) &&
         !householdTaskId(task.id) &&
         !origins.has(task.id) &&
         task.source?.kind !== 'content',
     ),
     ...sharedItems,
-  ]);
-  if (newest) items.reverse();
+  ];
 
-  const visible = items
-    .filter((task) => task.done === showDone)
-    .sort(
-      (left, right) =>
-        Number(planned(right, today)) - Number(planned(left, today)),
-    );
+  const visible = sortTasksBySchedule(
+    data,
+    items.filter((task) => task.done === showDone),
+    new Map([...sharedById].map(([id, task]) => [id, task.created_at])),
+  );
+  const focusTotals = new Map<string, number>();
+  if (timed) {
+    for (const entry of data.focusLog ?? []) {
+      if (!entry.taskId) continue;
+      const key =
+        householdTaskId(entry.taskId) ?? timedPlacementOrigin(entry.taskId);
+      if (key)
+        focusTotals.set(key, (focusTotals.get(key) ?? 0) + entry.minutes);
+    }
+  }
   const editing = items.find((task) => task.id === editingId);
   const actionsTask = visible.find((task) => task.id === actionsId);
 
@@ -119,6 +154,7 @@ export function TaskItems({
     schedule: Task['schedule'],
     assigned: TaskAssignee,
     original?: Task,
+    focusMinutes?: number,
   ) {
     if (!household?.session || savingShared) return;
     setSavingShared(true);
@@ -138,6 +174,8 @@ export function TaskItems({
         listId: list.id,
         autoPlan: usesPlan,
         originalId: sharedId ? undefined : original?.id,
+        originalCreatedOn: original?.createdOn ?? original?.date,
+        focusMinutes,
       });
       if (original && !sharedId)
         setData((current) => deleteTask(current, original.id));
@@ -149,6 +187,33 @@ export function TaskItems({
     } finally {
       setSavingShared(false);
     }
+  }
+
+  function toggleTask(task: Task) {
+    const shared = sharedById.get(task.id);
+    if (shared && household?.session) {
+      setShareError(false);
+      void household.session
+        .finishHouseholdTask(shared.id, today, !task.done)
+        .then((saved) => {
+          if (!saved) throw new Error('Task unavailable');
+          return household.refresh();
+        })
+        .catch(() => setShareError(true));
+      return;
+    }
+    setData((current) => ({
+      ...current,
+      tasks: current.tasks.map((item) =>
+        item.id === task.id && !item.transferredTo
+          ? {
+              ...item,
+              done: !item.done,
+              completedOn: item.done ? undefined : today,
+            }
+          : item,
+      ),
+    }));
   }
 
   async function removeShared(id: string) {
@@ -175,13 +240,20 @@ export function TaskItems({
     }
   }
 
-  function add(title: string, schedule: Task['schedule']) {
-    if (assignee !== 'personal' && household?.members?.length) {
-      void saveShared(title, schedule, assignee);
+  function add(
+    title: string,
+    schedule: Task['schedule'],
+    focusMinutes?: number,
+  ) {
+    if (household?.members?.length) {
+      void saveShared(title, schedule, assignee, undefined, focusMinutes);
       return;
     }
     const task = {
       ...createInboxTask(title, today, schedule),
+      ...(focusMinutes !== undefined && {
+        completion: { kind: 'focus' as const, minutes: focusMinutes },
+      }),
       listId: list.id === inboxId ? undefined : list.id,
     };
     setData((current) => ({ ...current, tasks: [...current.tasks, task] }));
@@ -189,8 +261,13 @@ export function TaskItems({
   }
 
   function getActions(task: Task) {
-    const onDay = planned(task, today);
-    const isMain = task.id === main;
+    const placement =
+      timed && !sharedById.has(task.id)
+        ? plan.find((item) => item.id === timedPlacementId(task.id, today))
+        : undefined;
+    const planTask = placement ?? task;
+    const onDay = planned(planTask, today);
+    const isMain = planTask.id === main;
     const schedule = taskSchedule(data, task);
     const date =
       schedule?.kind === 'date' && schedule.date > today
@@ -203,7 +280,8 @@ export function TaskItems({
         (person) => person && person !== household?.session?.ownerId,
       ),
     );
-    const waiting = task.inPlan === false;
+    if (!planGenerated && (shared || date === today)) return [];
+    const waiting = !onDay && task.inPlan === false;
     if (shared)
       return [
         {
@@ -240,13 +318,16 @@ export function TaskItems({
           !task.done &&
           !main &&
           (onDay || (canAdd && date === today)),
-        update: (current: Diary) => addToDay(current, task.id, today, true),
+        update: (current: Diary) => addToDay(current, planTask.id, today, true),
       },
       {
         label: 'Убрать из дня',
         available:
-          usesPlan && onDay && !isMain && !taskDoneForDay(data, task, today),
-        update: (current: Diary) => removeFromDay(current, task.id, today),
+          usesPlan &&
+          onDay &&
+          !isMain &&
+          !taskDoneForDay(data, planTask, today),
+        update: (current: Diary) => removeFromDay(current, planTask.id, today),
       },
       {
         label: date === today ? 'Добавить в сегодня' : 'В план на дату',
@@ -264,6 +345,7 @@ export function TaskItems({
 
   function closeActions() {
     setActionsId(undefined);
+    setMoving(false);
     setConfirmingDelete(false);
   }
 
@@ -273,7 +355,6 @@ export function TaskItems({
         {household?.members?.length ? (
           <TaskAssigneePicker
             members={household.members}
-            allowPersonal
             value={assignee}
             onChange={setAssignee}
           />
@@ -283,11 +364,22 @@ export function TaskItems({
             Не удалось сохранить общее дело или изменить его план.
           </Text>
         )}
-        <TaskForm today={today} onSave={add} />
+        {checkingGroup && (
+          <Text style={styles.muted}>
+            Подключись к сети, чтобы проверить общий список.
+          </Text>
+        )}
+        <TaskForm
+          today={today}
+          onSave={add}
+          timed={timed}
+          disabled={checkingGroup || savingShared}
+        />
       </Card>
       {editing && (
         <TaskEditor
           task={editing}
+          timed={timed}
           today={today}
           setData={setData}
           close={() => setEditingId(undefined)}
@@ -296,27 +388,64 @@ export function TaskItems({
               <TaskAssigneePicker
                 members={household.members}
                 value={editAssignee}
-                allowPersonal={!sharedById.has(editing.id)}
                 onChange={setEditAssignee}
               />
             ) : undefined
           }
           save={
-            editAssignee !== 'personal'
-              ? (title, schedule) => {
-                  void saveShared(title, schedule, editAssignee, editing);
+            household?.members?.length
+              ? (title, schedule, focusMinutes) => {
+                  void saveShared(
+                    title,
+                    schedule,
+                    editAssignee,
+                    editing,
+                    focusMinutes,
+                  );
                 }
               : undefined
           }
         />
       )}
-      {actionsTask && (
+      {actionsTask && moving && (
+        <MoveListItemDialog
+          title={actionsTask.title}
+          targets={listMoveTargets(data, list)}
+          onClose={closeActions}
+          onMove={async (targetId) => {
+            const shared = sharedById.get(actionsTask.id);
+            if (shared) {
+              if (
+                !household?.session ||
+                !(await household.session.moveHouseholdTask(
+                  shared.id,
+                  shared.list_id,
+                  targetId,
+                ))
+              )
+                return false;
+              await household.refresh();
+            } else {
+              setData((current) =>
+                moveListItem(current, actionsTask.id, list, targetId),
+              );
+            }
+            return true;
+          }}
+        />
+      )}
+      {actionsTask && !moving && (
         <EditorDialog maxWidth={380} onClose={closeActions}>
           <DialogPanel
             title={confirmingDelete ? 'Удалить дело?' : 'Действия с делом'}
             onClose={closeActions}
           >
             <Text style={styles.muted}>{actionsTask.title}</Text>
+            {!planGenerated && !confirmingDelete && usesPlan && (
+              <Text style={styles.muted}>
+                Чтобы добавить дело на сегодня, заполни «Старт дня».
+              </Text>
+            )}
             {shareError && (
               <Text accessibilityRole="alert" style={styles.error}>
                 Не удалось изменить общее дело.
@@ -369,6 +498,11 @@ export function TaskItems({
                   </View>
                 ))}
                 <Button
+                  label="Перенести в список"
+                  style={local.menuAction}
+                  onPress={() => setMoving(true)}
+                />
+                <Button
                   label="Удалить"
                   style={[local.menuAction, local.danger]}
                   onPress={() => setConfirmingDelete(true)}
@@ -393,10 +527,6 @@ export function TaskItems({
             />
           </View>
           <View style={[styles.row, local.controls]}>
-            <Button
-              label={newest ? 'Сначала новые' : 'Сначала старые'}
-              onPress={() => setNewest((value) => !value)}
-            />
             {usesPlan && !showDone && (
               <Text style={styles.points}>
                 {full
@@ -411,82 +541,86 @@ export function TaskItems({
             {showDone ? 'Пока нет выполненных дел.' : 'Нет активных дел.'}
           </Text>
         )}
-        {visible.map((task) => (
-          <View key={task.id} style={[styles.task, local.taskCard]}>
-            {!sharedById.has(task.id) &&
-              taskCompletion(task).kind === 'manual' && (
-                <Checkbox
-                  checked={task.done}
-                  label={task.title}
-                  onToggle={() =>
-                    setData((current) => ({
-                      ...current,
-                      tasks: current.tasks.map((item) =>
-                        item.id === task.id &&
-                        !item.transferredTo &&
-                        taskCompletion(item).kind === 'manual'
-                          ? {
-                              ...item,
-                              done: !item.done,
-                              completedOn: item.done ? undefined : today,
-                            }
-                          : item,
-                      ),
-                    }))
-                  }
-                />
-              )}
-            <View style={local.summary}>
-              <Text
-                style={[
-                  styles.taskTitle,
-                  local.taskTitle,
-                  task.done && styles.crossed,
-                ]}
-              >
-                {task.title}
-              </Text>
-              <Text style={styles.smallLabel}>
-                {[
-                  taskDetails(task, taskSchedule(data, task)),
-                  sharedById.has(task.id) &&
-                    (household?.members?.find(
-                      (person) =>
-                        person.owner_id ===
-                        sharedById.get(task.id)?.assignee_id,
-                    )?.display_name ??
-                      'Без исполнителя'),
-                  task.id === main
-                    ? 'Главное дело'
-                    : planned(task, today)
-                      ? 'В плане на сегодня'
-                      : undefined,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </Text>
+        {visible.map((task) => {
+          const shared = sharedById.get(task.id);
+          const memberIndex = memberColors.findIndex(
+            (person) => person.owner_id === shared?.assignee_id,
+          );
+          const member = memberColors[memberIndex];
+          const focusMinutesLogged = focusTotals.get(shared?.id ?? task.id);
+          const completedBy = memberColors.find(
+            (person) => person.owner_id === shared?.completed_by,
+          );
+          return (
+            <View key={task.id} style={[styles.task, local.taskCard]}>
+              <Checkbox
+                checked={task.done}
+                label={task.title}
+                onToggle={() => toggleTask(task)}
+              />
+              <View style={local.summary}>
+                <View style={[styles.row, local.titleRow]}>
+                  <Text
+                    style={[
+                      styles.taskTitle,
+                      local.taskTitle,
+                      task.done && styles.crossed,
+                    ]}
+                  >
+                    {task.title}
+                  </Text>
+                  {shared && (
+                    <Text
+                      accessibilityLabel={`Исполнитель: ${member?.display_name ?? 'без исполнителя'}`}
+                      style={[
+                        local.assignee,
+                        member &&
+                          (memberIndex % 2 === 0
+                            ? local.assigneeLavender
+                            : local.assigneeMint),
+                      ]}
+                    >
+                      {member?.display_name ?? 'Без исполнителя'}
+                    </Text>
+                  )}
+                </View>
+                <Text style={styles.smallLabel}>
+                  {[
+                    taskDetails(task, taskSchedule(data, task)),
+                    completedBy && `Отметил(а): ${completedBy.display_name}`,
+                    task.completion?.kind === 'focus' &&
+                      `${task.completion.minutes} мин за подход`,
+                    focusMinutesLogged && `${focusMinutesLogged} мин накоплено`,
+                    task.id === main
+                      ? 'Главное дело'
+                      : planned(task, today)
+                        ? 'В плане на сегодня'
+                        : undefined,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </Text>
+              </View>
+              <Button
+                icon="✎"
+                accessibilityLabel={`Редактировать — ${task.title}`}
+                onPress={() => {
+                  const shared = sharedById.get(task.id);
+                  setEditAssignee(shared?.assignee_id ?? 'unassigned');
+                  setEditingId(task.id);
+                }}
+              />
+              <Button
+                icon="⋯"
+                accessibilityLabel={`Действия — ${task.title}`}
+                onPress={() => {
+                  setShareError(false);
+                  setActionsId(task.id);
+                }}
+              />
             </View>
-            <Button
-              icon="✎"
-              accessibilityLabel={`Редактировать — ${task.title}`}
-              onPress={() => {
-                const shared = sharedById.get(task.id);
-                setEditAssignee(
-                  shared ? (shared.assignee_id ?? 'unassigned') : 'personal',
-                );
-                setEditingId(task.id);
-              }}
-            />
-            <Button
-              icon="⋯"
-              accessibilityLabel={`Действия — ${task.title}`}
-              onPress={() => {
-                setShareError(false);
-                setActionsId(task.id);
-              }}
-            />
-          </View>
-        ))}
+          );
+        })}
       </Card>
     </>
   );
@@ -510,5 +644,17 @@ const local = StyleSheet.create({
     gap: 5,
   },
   summary: { flex: 1, minWidth: 0, gap: 2 },
-  taskTitle: { minWidth: 0, flex: 0, fontSize: 16, fontWeight: '700' },
+  titleRow: { gap: 6 },
+  taskTitle: { minWidth: 64, flex: 1, fontSize: 16, fontWeight: '700' },
+  assignee: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#475045',
+    backgroundColor: '#E4E9DF',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 9,
+  },
+  assigneeLavender: { color: '#673179', backgroundColor: '#ECD9F2' },
+  assigneeMint: { color: '#225841', backgroundColor: '#CDEBD9' },
 });

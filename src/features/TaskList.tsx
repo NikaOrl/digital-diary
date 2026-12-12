@@ -6,12 +6,14 @@ import type { UpdateDiary } from '../data/types';
 import {
   diaryLists,
   inboxId,
+  moveDiaryListFirst,
   removeDiaryList,
   saveDiaryList,
 } from '../planning/taskLists';
 import { Button } from '../ui/components';
 import { EditorDialog } from '../ui/EditorDialog';
 import { styles } from '../ui/styles';
+import { RecurringList } from './RecurringList';
 import { ShoppingList } from './ShoppingList';
 import { TaskItems } from './TaskItems';
 import { TaskListEditor } from './TaskListEditor';
@@ -25,7 +27,7 @@ export function TaskList({
   setData: UpdateDiary;
   today: string;
 }) {
-  const [selectedId, setSelectedId] = useState(inboxId);
+  const [selectedId, setSelectedId] = useState<string>();
   const [editor, setEditor] = useState<'create' | 'edit'>();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const lists = diaryLists(data);
@@ -78,6 +80,17 @@ export function TaskList({
               setSelectedId(list.id);
               closeEditor();
             }}
+            isFirst={selected.id === lists[0].id}
+            onMoveFirst={
+              editor === 'edit'
+                ? () => {
+                    setData((current) =>
+                      moveDiaryListFirst(current, selected.id),
+                    );
+                    closeEditor();
+                  }
+                : undefined
+            }
             onDelete={
               editor === 'edit' && selected.id !== inboxId
                 ? () => setConfirmDelete(true)
@@ -87,13 +100,21 @@ export function TaskList({
             onCancelDelete={() => setConfirmDelete(false)}
             onConfirmDelete={() => {
               setData((current) => removeDiaryList(current, selected.id));
-              setSelectedId(inboxId);
+              setSelectedId(undefined);
               closeEditor();
             }}
           />
         </EditorDialog>
       )}
-      {selected.kind === 'shopping' ? (
+      {selected.kind === 'recurring' ? (
+        <RecurringList
+          key={selected.id}
+          list={selected}
+          data={data}
+          setData={setData}
+          today={today}
+        />
+      ) : selected.kind === 'shopping' ? (
         <ShoppingList
           key={selected.id}
           list={selected}

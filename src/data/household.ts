@@ -9,12 +9,18 @@ export type HouseholdTask = {
   origin_owner_id: string | null;
   origin_task_id: string | null;
   created_at: string;
+  deleted_at?: string | null;
   title: string;
   schedule_date: string | null;
   schedule_kind: 'date' | 'deadline' | null;
   assignee_id: string | null;
   claimed_by: string | null;
+  auto_plan?: boolean;
+  skipped_by?: string | null;
+  skipped_day?: string | null;
   claimed_day: string | null;
+  completed_by?: string | null;
+  focus_minutes?: number | null;
   completed_on: string | null;
 };
 

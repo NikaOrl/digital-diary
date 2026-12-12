@@ -1,0 +1,175 @@
+import { useEffect, useRef, useState } from 'react';
+
+import type { Diary } from '../../diary';
+import {
+  clearMainTask,
+  dayLimit,
+  fillTaskPlan,
+  taskPlanCandidates,
+  tasksForDay,
+} from '../planning/dayPlan';
+import {
+  markPlanGenerated,
+  prepareStartPlan,
+  relocatedTasks,
+  startDayComplete,
+} from '../planning/startDay';
+import { taskSchedule } from '../planning/taskLists';
+import { householdTaskId } from './household';
+import type { CloudSession } from './supabase';
+import type { UpdateDiary } from './types';
+import { mergeHouseholdPlan, type useHousehold } from './useHousehold';
+
+export function useStartDayPlan(
+  data: Diary,
+  setData: UpdateDiary,
+  today: string,
+  ready: boolean,
+  household: ReturnType<typeof useHousehold>,
+  session?: CloudSession,
+) {
+  const { members, tasks, refresh, error } = household;
+  const [failedDay, setFailedDay] = useState<string>();
+  const pending = useRef<string | undefined>(undefined);
+
+  useEffect(() => {
+    if (!session || !members?.length || error) return;
+    const rows = tasks.filter(
+      (task) =>
+        !task.deleted_at &&
+        task.claimed_day === today &&
+        task.claimed_by === session.ownerId,
+    );
+    setData((current) =>
+      current.days[today]?.planGenerated
+        ? mergeHouseholdPlan(
+            current,
+            rows,
+            today,
+            session.ownerId,
+            relocatedTasks(tasks, session.ownerId),
+          )
+        : current,
+    );
+  }, [error, members, session, setData, tasks, today]);
+
+  useEffect(() => {
+    const mainId = data.days[today]?.mainTaskId;
+    if (
+      !ready ||
+      !mainId ||
+      !startDayComplete(data, today) ||
+      data.days[today]?.planGenerated ||
+      failedDay === today ||
+      (session && (!members || error))
+    )
+      return;
+    const sharedMainId = householdTaskId(mainId);
+    const relocated = relocatedTasks(tasks, session?.ownerId);
+    const prepare = (diary: Diary) =>
+      prepareStartPlan(
+        diary,
+        today,
+        sharedMainId ? undefined : mainId,
+        Boolean(sharedMainId) &&
+          !tasksForDay(diary, today).some((task) => task.id === mainId),
+      );
+    const stillStarting = (diary: Diary) =>
+      !diary.days[today]?.planGenerated &&
+      diary.days[today]?.mainTaskId === mainId &&
+      startDayComplete(diary, today);
+
+    if (!session || !members?.length) {
+      setData((current) => {
+        if (!stillStarting(current)) return current;
+        const prepared = prepare(current);
+        if (!prepared.days[today]?.mainTaskId)
+          return clearMainTask(current, today);
+        return markPlanGenerated(
+          fillTaskPlan(prepared, today, relocated),
+          today,
+        );
+      });
+      return;
+    }
+
+    const key = `${session.ownerId}:${today}`;
+    if (pending.current === key) return;
+    const prepared = prepare(data);
+    if (!prepared.days[today]?.mainTaskId) {
+      setData((current) => clearMainTask(current, today));
+      return;
+    }
+    const capacity = Math.max(
+      0,
+      dayLimit -
+        tasksForDay(prepared, today).filter(
+          (task) => !householdTaskId(task.id) && !relocated.has(task.id),
+        ).length,
+    );
+    const priorities = taskPlanCandidates(prepared, today, relocated)
+      .slice(0, capacity)
+      .map((task) => {
+        const due = taskSchedule(prepared, task)?.date;
+        return {
+          due_on: due && due <= today ? due : null,
+          created_on: task.createdOn ?? task.date,
+        };
+      });
+    pending.current = key;
+    void session
+      .generateHouseholdPlan(today, capacity, priorities, sharedMainId)
+      .then(async (rows) => {
+        if (!rows) {
+          await refresh();
+          setData((current) =>
+            stillStarting(current) ? clearMainTask(current, today) : current,
+          );
+          return;
+        }
+        await refresh();
+        setData((current) => {
+          if (!stillStarting(current)) return current;
+          const placed = mergeHouseholdPlan(
+            prepare(current),
+            rows,
+            today,
+            session.ownerId,
+            relocated,
+          );
+          const withMain =
+            sharedMainId && !rows.some((row) => row.id === sharedMainId)
+              ? clearMainTask(placed, today)
+              : placed;
+          return markPlanGenerated(
+            fillTaskPlan(withMain, today, relocated),
+            today,
+          );
+        });
+      })
+      .catch(() => setFailedDay(today))
+      .finally(() => {
+        if (pending.current === key) pending.current = undefined;
+      });
+  }, [
+    data,
+    error,
+    failedDay,
+    members,
+    ready,
+    refresh,
+    session,
+    setData,
+    tasks,
+    today,
+  ]);
+
+  return {
+    failed:
+      failedDay === today || Boolean(error && startDayComplete(data, today)),
+    retry: () => {
+      setFailedDay(undefined);
+      if (error) void refresh();
+    },
+  };
+}

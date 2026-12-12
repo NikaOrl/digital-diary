@@ -1,0 +1,93 @@
+import { useState } from 'react';
+import { Text, TextInput, View } from 'react-native';
+
+import {
+  id,
+  maxRecurrenceInterval,
+  recurrenceUnits,
+  type RecurringTask,
+} from '../../diary';
+import { Button } from '../ui/components';
+import { DialogPanel, EditorDialog } from '../ui/EditorDialog';
+import { styles } from '../ui/styles';
+
+const unitLabels = {
+  days: 'Дни',
+  weeks: 'Недели',
+  months: 'Месяцы',
+  years: 'Годы',
+};
+
+export function RecurringTaskEditor({
+  task,
+  listId,
+  onSave,
+  onClose,
+}: {
+  task?: RecurringTask;
+  listId: string;
+  onSave: (task: RecurringTask) => void;
+  onClose: () => void;
+}) {
+  const [title, setTitle] = useState(task?.title ?? '');
+  const [count, setCount] = useState(String(task?.interval ?? 1));
+  const [unit, setUnit] = useState(task?.unit ?? 'months');
+  const interval = Number(count);
+  const canSave =
+    Boolean(title.trim()) && interval >= 1 && interval <= maxRecurrenceInterval;
+
+  return (
+    <EditorDialog onClose={onClose}>
+      <DialogPanel
+        title={task ? 'Редактировать дело' : 'Новое повторяющееся дело'}
+        onClose={onClose}
+      >
+        <TextInput
+          accessibilityLabel="Название дела"
+          placeholder="Например, сменить зубную щётку"
+          style={styles.input}
+          value={title}
+          onChangeText={setTitle}
+        />
+        <Text style={styles.smallLabel}>Интервал после выполнения</Text>
+        <TextInput
+          accessibilityLabel="Число дней, недель, месяцев или лет"
+          keyboardType="number-pad"
+          style={styles.input}
+          value={count}
+          maxLength={3}
+          onChangeText={(text) => setCount(text.replace(/[^0-9]/g, ''))}
+        />
+        <View style={styles.row}>
+          {recurrenceUnits.map((option) => (
+            <Button
+              key={option}
+              label={unitLabels[option]}
+              active={option === unit}
+              onPress={() => setUnit(option)}
+            />
+          ))}
+        </View>
+        <View style={styles.row}>
+          <Button label="Отмена" onPress={onClose} />
+          <Button
+            label="Сохранить"
+            active
+            disabled={!canSave}
+            onPress={() => {
+              if (canSave)
+                onSave({
+                  id: task?.id ?? id(),
+                  listId,
+                  title: title.trim(),
+                  interval,
+                  unit,
+                  completedOn: task?.completedOn,
+                });
+            }}
+          />
+        </View>
+      </DialogPanel>
+    </EditorDialog>
+  );
+}

@@ -19,8 +19,8 @@ export function diaryLists(diary: Diary): DiaryList[] {
 
 function taskList(diary: Diary, task: Task) {
   return diaryLists(diary).find(
-    (list): list is Extract<DiaryList, { kind: 'tasks' }> =>
-      list.id === (task.listId ?? inboxId) && list.kind === 'tasks',
+    (list): list is Extract<DiaryList, { planMode: unknown }> =>
+      list.id === (task.listId ?? inboxId) && 'planMode' in list,
   );
 }
 
@@ -31,6 +31,74 @@ export function saveDiaryList(diary: Diary, entry: DiaryList): Diary {
     listCatalog: lists.some((list) => list.id === entry.id)
       ? lists.map((list) => (list.id === entry.id ? entry : list))
       : [...lists, entry],
+  };
+}
+
+export function moveDiaryListFirst(diary: Diary, listId: string): Diary {
+  const lists = diaryLists(diary);
+  const list = lists.find((entry) => entry.id === listId);
+  if (!list || list === lists[0]) return diary;
+  return {
+    ...diary,
+    listCatalog: [list, ...lists.filter((entry) => entry !== list)],
+  };
+}
+
+export function listMoveTargets(diary: Diary, source: DiaryList): DiaryList[] {
+  return diaryLists(diary).filter(
+    (entry) => entry.kind === source.kind && entry.id !== source.id,
+  );
+}
+
+export function moveListItem(
+  diary: Diary,
+  itemId: string,
+  source: DiaryList,
+  targetId: string,
+): Diary {
+  const currentSource = diaryLists(diary).find((list) => list.id === source.id);
+  if (
+    currentSource?.kind !== source.kind ||
+    !listMoveTargets(diary, currentSource).some(
+      (entry) => entry.id === targetId,
+    )
+  )
+    return diary;
+
+  if (source.kind === 'shopping') {
+    const item = diary.shoppingItems?.find(
+      (entry) => entry.id === itemId && entry.listId === source.id,
+    );
+    if (
+      !item ||
+      findShoppingItem(diary.shoppingItems ?? [], { ...item, listId: targetId })
+    )
+      return diary;
+    return {
+      ...diary,
+      shoppingItems: diary.shoppingItems?.map((entry) =>
+        entry.id === item.id ? { ...entry, listId: targetId } : entry,
+      ),
+    };
+  }
+  if (source.kind === 'recurring') {
+    return {
+      ...diary,
+      recurringTasks: diary.recurringTasks?.map((entry) =>
+        entry.id === itemId && entry.listId === source.id
+          ? { ...entry, listId: targetId }
+          : entry,
+      ),
+    };
+  }
+  return {
+    ...diary,
+    tasks: diary.tasks.map((task) =>
+      (task.id === itemId || task.id.startsWith(`timed:${itemId}:`)) &&
+      taskListId(diary, task) === source.id
+        ? { ...task, listId: targetId }
+        : task,
+    ),
   };
 }
 
@@ -67,6 +135,9 @@ export function removeDiaryList(diary: Diary, listId: string): Diary {
     shoppingItems: diary.shoppingItems?.filter(
       (item) => item.listId !== listId,
     ),
+    recurringTasks: diary.recurringTasks?.filter(
+      (task) => task.listId !== listId,
+    ),
     days,
     ...timer,
   };
@@ -86,6 +157,23 @@ export function taskSchedule(diary: Diary, task: Task): Task['schedule'] {
     task.schedule ??
     (deadline ? { kind: 'deadline', date: deadline } : undefined)
   );
+}
+
+export function sortTasksBySchedule(
+  diary: Diary,
+  tasks: Task[],
+  createdAt?: ReadonlyMap<string, string>,
+) {
+  return [...tasks].sort((left, right) => {
+    const leftDate = taskSchedule(diary, left)?.date;
+    const rightDate = taskSchedule(diary, right)?.date;
+    if (leftDate && !rightDate) return -1;
+    if (!leftDate && rightDate) return 1;
+    const due = leftDate && rightDate ? leftDate.localeCompare(rightDate) : 0;
+    const added = (task: Task) =>
+      createdAt?.get(task.id) ?? task.createdOn ?? task.date;
+    return due || added(left).localeCompare(added(right));
+  });
 }
 
 const normalizedTitle = (title: string) =>

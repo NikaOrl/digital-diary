@@ -1,39 +1,36 @@
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { type Day, type Diary, type Task } from '../../../diary';
+import { type Day, type Task } from '../../../diary';
 import type { UpdateDiary } from '../../data/types';
-import {
-  addToDay,
-  clearMainTask,
-  mainTaskSuggestions,
-} from '../../planning/dayPlan';
+import { clearMainTask } from '../../planning/dayPlan';
+import { selectStartTask } from '../../planning/startDay';
 import { Button, Card } from '../../ui/components';
 import { styles } from '../../ui/styles';
 
 export function StartDayWidget({
-  data,
   setData,
   date,
   day,
-  tasks,
+  candidates,
+  starting,
   main,
   steps,
   openTasks,
 }: {
-  data: Diary;
   setData: UpdateDiary;
   date: string;
   day: Day;
-  tasks: Task[];
+  candidates: Task[];
+  starting: boolean;
   main?: Task;
   steps: number;
   openTasks: () => void;
 }) {
   const [editing, setEditing] = useState(false);
   const startComplete = steps === 3;
-  const summary = startComplete && !editing;
-  const candidates = mainTaskSuggestions(data, date, tasks);
+  const summary = starting || (startComplete && !editing);
+  const suggestions = candidates.slice(0, 3);
   const updateDay = (delta: Day) =>
     setData((current) => ({
       ...current,
@@ -45,7 +42,7 @@ export function StartDayWidget({
       title="Старт дня"
       style={[styles.dashboardCard, !startComplete && local.startPending]}
       accessory={
-        summary ? (
+        summary && !starting ? (
           <Button
             label="Изменить"
             style={styles.compactButton}
@@ -56,7 +53,7 @@ export function StartDayWidget({
             style={startComplete ? styles.smallLabel : local.startCount}
             accessibilityLiveRegion="polite"
           >
-            {startComplete ? 'Заполнено' : `${steps} из 3`}
+            {starting || startComplete ? 'Заполнено' : `${steps} из 3`}
           </Text>
         )
       }
@@ -110,21 +107,23 @@ export function StartDayWidget({
           ) : (
             <>
               <Text style={styles.muted}>
-                {candidates.length
-                  ? 'Выбери одно из дел на сегодня.'
+                {suggestions.length
+                  ? 'Выбери главное дело. Оно войдёт в план вместе с остальными.'
                   : 'Добавь дело в один из списков.'}
               </Text>
-              {candidates.map((task) => (
+              {suggestions.map((task) => (
                 <Button
                   key={task.id}
                   label={task.title}
                   accessibilityLabel={`Выбрать главным — ${task.title}`}
                   onPress={() =>
-                    setData((current) => addToDay(current, task.id, date, true))
+                    setData((current) =>
+                      selectStartTask(current, date, task.id),
+                    )
                   }
                 />
               ))}
-              {candidates.length === 0 && (
+              {suggestions.length === 0 && (
                 <Button label="Открыть список дел" onPress={openTasks} />
               )}
             </>

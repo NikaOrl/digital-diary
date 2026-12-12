@@ -30,9 +30,12 @@ export function ManualTime({
   const [date, setDate] = useState(today);
   const [duration, setDuration] = useState('');
   const minutes = Number(duration);
+  const fixedDay =
+    task?.id.startsWith('timed:') || task?.id.startsWith('household:');
   const valid =
     isDiaryDate(date) &&
     date <= today &&
+    (!fixedDay || date === today) &&
     /^\d+$/.test(duration) &&
     minutes >= 1 &&
     minutes <= 1440;
@@ -40,13 +43,15 @@ export function ManualTime({
     <EditorDialog maxWidth={420} onClose={close}>
       <DialogPanel title="Внести время вручную" onClose={close}>
         <Text style={styles.muted}>{task?.title ?? focusLabels[category]}</Text>
-        <DatePicker
-          label="Дата записи фокуса"
-          value={date}
-          today={today}
-          onChange={setDate}
-          maxDate={today}
-        />
+        {!fixedDay && (
+          <DatePicker
+            label="Дата записи фокуса"
+            value={date}
+            today={today}
+            onChange={setDate}
+            maxDate={today}
+          />
+        )}
         <TextInput
           style={styles.input}
           accessibilityLabel="Длительность фокуса в минутах"

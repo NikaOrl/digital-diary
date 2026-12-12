@@ -11,11 +11,19 @@ import {
 import { householdTaskId } from '../../data/household';
 import type { UpdateDiary } from '../../data/types';
 import { Household } from '../../data/useHousehold';
-import { dayLimit, taskDetails } from '../../planning/dayPlan';
+import {
+  dayLimit,
+  makePlannedTaskMain,
+  removeFromDay,
+  taskDetails,
+  updatePlannedTask,
+} from '../../planning/dayPlan';
 import { taskSchedule } from '../../planning/taskLists';
 import { Checkbox } from '../../ui/Checkbox';
 import { Button, Card } from '../../ui/components';
+import { DialogPanel, EditorDialog } from '../../ui/EditorDialog';
 import { styles } from '../../ui/styles';
+import { TaskAssigneePicker } from '../TaskAssigneePicker';
 import { TaskEditor } from '../TaskEditor';
 
 export function DayPlanWidget({
@@ -42,10 +50,92 @@ export function DayPlanWidget({
   const household = useContext(Household);
   const [householdError, setHouseholdError] = useState(false);
   const [showPlan, setShowPlan] = useState(false);
-  const [editingId, setEditingId] = useState<string>();
-  const editing = tasks.find(
-    (task) => task.id === editingId && !task.transferredTo,
+  const [action, setAction] = useState<{ id: string; kind: 'menu' | 'edit' }>();
+  const [assignee, setAssignee] = useState('unassigned');
+  const [saving, setSaving] = useState(false);
+  const [actionError, setActionError] = useState('');
+  const selected = tasks.find(
+    (task) => task.id === action?.id && !task.transferredTo,
   );
+  const selectedSharedId = selected && householdTaskId(selected.id);
+  const selectedShared = household?.tasks.find(
+    (task) => task.id === selectedSharedId,
+  );
+
+  function closeAction() {
+    if (saving) return;
+    setAction(undefined);
+    setActionError('');
+  }
+
+  async function saveTask(
+    title: string,
+    schedule: Task['schedule'],
+    focusMinutes?: number,
+  ) {
+    if (!selected || saving) return;
+    if (!selectedSharedId) {
+      setData((current) =>
+        updatePlannedTask(
+          current,
+          selected.id,
+          today,
+          title,
+          schedule,
+          focusMinutes,
+        ),
+      );
+      closeAction();
+      return;
+    }
+    setSaving(true);
+    setActionError('');
+    try {
+      if (!household?.session || !selectedShared)
+        throw new Error('Shared task unavailable');
+      await household.session.saveHouseholdTask({
+        id: selectedSharedId,
+        listId: selectedShared.list_id,
+        autoPlan: selectedShared.auto_plan ?? true,
+        title,
+        schedule,
+        assignee: assignee === 'unassigned' ? null : assignee,
+        focusMinutes,
+      });
+      await household.refresh();
+      setAction(undefined);
+    } catch {
+      setActionError('Не удалось сохранить дело. Попробуй ещё раз.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function removeTask() {
+    if (!selected || saving) return;
+    setSaving(true);
+    setActionError('');
+    try {
+      if (selectedSharedId) {
+        if (
+          !household?.session ||
+          !(await household.session.planHouseholdTask(
+            selectedSharedId,
+            today,
+            false,
+          ))
+        )
+          throw new Error('Shared task unavailable');
+      }
+      setData((current) => removeFromDay(current, selected.id, today));
+      setAction(undefined);
+      if (selectedSharedId) await household?.refresh();
+    } catch {
+      setActionError('Не удалось убрать дело из плана. Попробуй ещё раз.');
+    } finally {
+      setSaving(false);
+    }
+  }
 
   function toggleTask(task: Task) {
     const update: Parameters<UpdateDiary>[0] = (current) => ({
@@ -85,13 +175,84 @@ export function DayPlanWidget({
 
   return (energy ?? 5) > 2 || showPlan ? (
     <>
-      {editing && (
+      {selected && action?.kind === 'edit' && (
         <TaskEditor
-          task={editing}
+          task={selected}
           today={today}
           setData={setData}
-          close={() => setEditingId(undefined)}
+          timed={
+            selected.source?.kind !== 'content' &&
+            taskCompletion(selected).kind === 'focus'
+          }
+          titleOnly={selected.source?.kind === 'content'}
+          saving={saving}
+          save={(title, schedule, minutes) =>
+            void saveTask(title, schedule, minutes)
+          }
+          close={closeAction}
+          options={
+            <>
+              {selectedShared && household?.members?.length ? (
+                <TaskAssigneePicker
+                  members={household.members}
+                  value={assignee}
+                  onChange={setAssignee}
+                />
+              ) : null}
+              {actionError && (
+                <Text accessibilityRole="alert" style={styles.error}>
+                  {actionError}
+                </Text>
+              )}
+            </>
+          }
         />
+      )}
+      {selected && action?.kind === 'menu' && (
+        <EditorDialog onClose={closeAction}>
+          <DialogPanel title="Действия с делом" onClose={closeAction}>
+            <Text style={styles.taskTitle}>{selected.title}</Text>
+            {actionError && (
+              <Text accessibilityRole="alert" style={styles.error}>
+                {actionError}
+              </Text>
+            )}
+            <View style={local.actionRow}>
+              <Button
+                label="Редактировать"
+                style={local.actionButton}
+                labelStyle={local.actionLabel}
+                disabled={saving}
+                onPress={() => {
+                  setAssignee(selectedShared?.assignee_id ?? 'unassigned');
+                  setActionError('');
+                  setAction({ id: selected.id, kind: 'edit' });
+                }}
+              />
+              {selected.id !== mainId && (
+                <Button
+                  label="Сделать главным"
+                  style={[local.actionButton, local.primaryAction]}
+                  labelStyle={local.actionLabel}
+                  disabled={saving}
+                  onPress={() => {
+                    setData((current) =>
+                      makePlannedTaskMain(current, selected.id, today),
+                    );
+                    closeAction();
+                  }}
+                />
+              )}
+              <Button
+                label="Убрать из плана"
+                style={[local.actionButton, local.removeAction]}
+                labelStyle={[local.actionLabel, local.removeLabel]}
+                disabled={saving}
+                onPress={() => void removeTask()}
+              />
+            </View>
+          </DialogPanel>
+        </EditorDialog>
       )}
       <Card
         title="План на сегодня"
@@ -156,15 +317,6 @@ export function DayPlanWidget({
                       .join(' · ')}
                   </Text>
                 </View>
-                {task.source?.kind !== 'content' &&
-                  !householdTaskId(task.id) &&
-                  !task.transferredTo && (
-                    <Button
-                      icon="✎"
-                      accessibilityLabel={`Редактировать — ${task.title}`}
-                      onPress={() => setEditingId(task.id)}
-                    />
-                  )}
                 {timed && !done && (
                   <Button
                     label="Таймер"
@@ -172,6 +324,16 @@ export function DayPlanWidget({
                     accessibilityLabel={`Таймер — ${task.title}`}
                     disabled={timerBusy}
                     onPress={() => openTimer(task.id)}
+                  />
+                )}
+                {!task.transferredTo && (
+                  <Button
+                    icon="⋯"
+                    accessibilityLabel={`Действия — ${task.title}`}
+                    onPress={() => {
+                      setActionError('');
+                      setAction({ id: task.id, kind: 'menu' });
+                    }}
                   />
                 )}
               </View>
@@ -193,4 +355,18 @@ export function DayPlanWidget({
 
 const local = StyleSheet.create({
   task: { paddingHorizontal: 5, paddingVertical: 1 },
+  actionRow: { flexDirection: 'row', alignItems: 'stretch', gap: 6 },
+  actionButton: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 48,
+    paddingHorizontal: 4,
+    paddingVertical: 8,
+    alignSelf: 'stretch',
+    justifyContent: 'center',
+  },
+  actionLabel: { textAlign: 'center', fontSize: 13, lineHeight: 17 },
+  primaryAction: { backgroundColor: '#DFE9D7' },
+  removeAction: { backgroundColor: '#F7E5E3' },
+  removeLabel: { color: '#813935' },
 });

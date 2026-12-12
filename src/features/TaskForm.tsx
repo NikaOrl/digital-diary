@@ -19,12 +19,22 @@ export function TaskForm({
   task,
   onSave,
   onCancel,
+  disabled = false,
+  timed = false,
+  titleOnly = false,
 }: {
   today: string;
   task?: Task;
-  onSave: (title: string, schedule: Schedule) => void;
+  onSave: (title: string, schedule: Schedule, focusMinutes?: number) => void;
+  timed?: boolean;
+  titleOnly?: boolean;
   onCancel?: () => void;
+  disabled?: boolean;
 }) {
+  const [duration, setDuration] = useState(
+    String(task?.completion?.kind === 'focus' ? task.completion.minutes : 60),
+  );
+  const minutes = Number(duration);
   const [title, setTitle] = useState(task?.title ?? '');
   const [mode, setMode] = useState<(typeof dateModes)[number]['key']>(
     task?.schedule?.kind ?? 'none',
@@ -32,12 +42,18 @@ export function TaskForm({
   const [date, setDate] = useState(task?.schedule?.date ?? today);
   const pastDate = !task && mode !== 'none' && date < today;
   const canSave =
+    !disabled &&
     Boolean(title.trim()) &&
+    (!timed || (minutes >= 1 && minutes <= 1440)) &&
     (mode === 'none' || (isDiaryDate(date) && !pastDate));
 
   function submit() {
     if (!canSave) return;
-    onSave(title.trim(), mode === 'none' ? undefined : { kind: mode, date });
+    onSave(
+      title.trim(),
+      mode === 'none' ? undefined : { kind: mode, date },
+      timed ? minutes : undefined,
+    );
     if (!task) {
       setTitle('');
       setMode('none');
@@ -112,6 +128,19 @@ export function TaskForm({
         onSubmitEditing={submit}
         style={[styles.input, task && local.editTitle]}
       />
+      {timed && (
+        <View style={styles.group}>
+          <Text style={styles.smallLabel}>Минут за подход</Text>
+          <TextInput
+            accessibilityLabel="Минут за подход"
+            keyboardType="number-pad"
+            maxLength={4}
+            style={styles.input}
+            value={duration}
+            onChangeText={(text) => setDuration(text.replace(/[^0-9]/g, ''))}
+          />
+        </View>
+      )}
       {pastDate && (
         <Text style={styles.error}>Выбери сегодняшнюю дату или позже.</Text>
       )}
@@ -122,9 +151,9 @@ export function TaskForm({
         </View>
       ) : (
         <>
-          {timingLabel}
-          {timing}
-          {dateInput}
+          {!titleOnly && timingLabel}
+          {!titleOnly && timing}
+          {!titleOnly && dateInput}
           <View style={[styles.row, local.submit]}>
             {onCancel && <Button label="Отмена" onPress={onCancel} />}
             {submitButton}

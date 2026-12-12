@@ -25,7 +25,7 @@ export function VoiceMessage({
 }: {
   context: string;
   compact: boolean;
-  addTask: (title: string, requestId: string) => void;
+  addTask: (title: string, requestId: string) => void | Promise<void>;
 }) {
   const [expanded, setExpanded] = useState(false);
   const [draft, setDraft] = useState('');
@@ -217,11 +217,14 @@ export function VoiceMessage({
             <Button
               label="Добавить задачу"
               active
-              onPress={() => {
-                addTask(proposal.title, proposal.id);
-                setProposal(undefined);
-                setReply(`Добавлено в список дел: ${proposal.title}`);
-              }}
+              disabled={busy}
+              onPress={() =>
+                void run(async () => {
+                  await addTask(proposal.title, proposal.id);
+                  setProposal(undefined);
+                  setReply(`Добавлено в список дел: ${proposal.title}`);
+                })
+              }
             />
             <Button
               label="Отмена"

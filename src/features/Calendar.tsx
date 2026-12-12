@@ -1,16 +1,15 @@
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 
-import {
-  type Diary,
-  habitsOn,
-  id,
-  isDiaryDate,
-  taskDoneForDay,
-} from '../../diary';
+import { type Diary, habitsOn, id, isDiaryDate } from '../../diary';
 import { useCalendarMonth } from '../data/googleCalendar';
 import { householdTaskId } from '../data/household';
 import type { UpdateDiary } from '../data/types';
+import { Household } from '../data/useHousehold';
+import {
+  additionalCompletions,
+  finishedInCalendar,
+} from '../planning/calendarCompletion';
 import { dayLimit, tasksForDay, transferTasks } from '../planning/dayPlan';
 import { taskPlanMode } from '../planning/taskLists';
 import { Checkbox } from '../ui/Checkbox';
@@ -48,6 +47,11 @@ export function Calendar({
   today: string;
   openToday: () => void;
 }) {
+  const household = useContext(Household);
+  const ownerId = household?.session?.ownerId;
+  const sharedRows = new Map(
+    (household?.tasks ?? []).map((row) => [row.id, row]),
+  );
   const [selected, setSelected] = useState(today);
   const [target, setTarget] = useState(today);
   const [picked, setPicked] = useState<string[]>([]);
@@ -63,15 +67,22 @@ export function Calendar({
     data.workouts?.filter((item) => item.date === selected) ?? [];
   const habits = habitsOn(data, selected);
   const tasks = tasksForDay(data, selected);
-  const finished = tasks.filter((task) => taskDoneForDay(data, task, selected));
+  const finished = tasks.filter((task) =>
+    finishedInCalendar(data, task, selected, sharedRows, ownerId),
+  );
+  const completed = [
+    ...finished,
+    ...additionalCompletions(data, selected, tasks, sharedRows, ownerId),
+  ];
   const remaining = tasks.filter(
-    (task) => !taskDoneForDay(data, task, selected),
+    (task) => !finishedInCalendar(data, task, selected, sharedRows, ownerId),
   );
   const eligible = remaining.filter(
     (task) =>
       !task.transferredTo &&
       !task.done &&
       !householdTaskId(task.id) &&
+      !task.id.startsWith('timed:') &&
       taskPlanMode(data, task) !== 'off',
   );
   const selectedForTransfer = eligible.filter((task) =>
@@ -80,7 +91,9 @@ export function Calendar({
   const selectedIds = selectedForTransfer.map((task) => task.id);
   const day = data.days[selected];
   const mainDone = finished.some((task) => task.id === day?.mainTaskId);
-  const validTarget = isDiaryDate(target) && target >= today;
+  const waitingForStart = target === today && !data.days[today]?.planGenerated;
+  const validTarget =
+    isDiaryDate(target) && target >= today && !waitingForStart;
   const targetTasks = validTarget ? tasksForDay(data, target) : [];
   const targetCount = targetTasks.length;
   const overflow = validTarget && targetCount + selectedIds.length > dayLimit;
@@ -92,13 +105,24 @@ export function Calendar({
   const archived = selected < today;
 
   const calendarTasks = data.tasks.map((task) => ({
-    task,
+    task:
+      task.done &&
+      !finishedInCalendar(
+        data,
+        task,
+        task.completedOn ?? task.date,
+        sharedRows,
+        ownerId,
+      )
+        ? { ...task, done: false }
+        : task,
     dates: calendarTaskDates(data, task),
   }));
   const selectedTasks = calendarTasks
     .filter(
       ({ task, dates }) =>
-        dates.includes(selected) && (!archived || !tasks.includes(task)),
+        dates.includes(selected) &&
+        (!archived || !tasks.some((item) => item.id === task.id)),
     )
     .map(({ task }) => task);
   const month = selected.slice(0, 7);
@@ -119,7 +143,7 @@ export function Calendar({
       mainDone: false,
     };
     entry.count++;
-    if (taskDoneForDay(data, task)) {
+    if (finishedInCalendar(data, task, task.date, sharedRows, ownerId)) {
       entry.done++;
       if (data.days[task.date]?.mainTaskId === task.id) entry.mainDone = true;
     }
@@ -236,8 +260,8 @@ export function Calendar({
                 )}
                 <View style={local.finished}>
                   <Text style={local.metric}>Выполнено</Text>
-                  {finished.length ? (
-                    finished.map((task) => (
+                  {completed.length ? (
+                    completed.map((task) => (
                       <Text key={task.id} style={styles.smallLabel}>
                         ✓ {task.title}
                       </Text>
@@ -246,6 +270,17 @@ export function Calendar({
                     <Text style={styles.smallLabel}>Нет выполненных дел</Text>
                   )}
                 </View>
+              </Card>
+            )}
+            {!archived && completed.some((task) => task.inPlan === false) && (
+              <Card title="Выполнено вне плана">
+                {completed
+                  .filter((task) => task.inPlan === false)
+                  .map((task) => (
+                    <Text key={task.id} style={styles.taskTitle}>
+                      ✓ {task.title}
+                    </Text>
+                  ))}
               </Card>
             )}
             <CalendarDayPlan
@@ -300,14 +335,17 @@ export function Calendar({
                 {remaining.map((task) =>
                   task.transferredTo ||
                   task.done ||
-                  householdTaskId(task.id) ? (
+                  householdTaskId(task.id) ||
+                  task.id.startsWith('timed:') ? (
                     <Text key={task.id} style={styles.muted}>
                       {task.title} ·{' '}
                       {task.transferredTo
                         ? 'перенесено'
                         : householdTaskId(task.id)
                           ? 'семейное дело'
-                          : 'публикация готова'}
+                          : task.id.startsWith('timed:')
+                            ? 'дело по таймеру'
+                            : 'публикация готова'}
                     </Text>
                   ) : (
                     <Checkbox
@@ -344,13 +382,15 @@ export function Calendar({
                           : styles.muted
                       }
                     >
-                      {!validTarget
-                        ? 'Укажи сегодня или будущую дату.'
-                        : overflow
-                          ? 'На выбранную дату помещается не больше пяти дел.'
-                          : contentOverflow
-                            ? 'На день можно запланировать одно дело по контенту.'
-                            : `После переноса: ${targetCount + selectedIds.length} из ${dayLimit} дел.`}
+                      {waitingForStart
+                        ? 'Сначала заполни «Старт дня».'
+                        : !validTarget
+                          ? 'Укажи сегодня или будущую дату.'
+                          : overflow
+                            ? 'На выбранную дату помещается не больше пяти дел.'
+                            : contentOverflow
+                              ? 'На день можно запланировать одно дело по контенту.'
+                              : `После переноса: ${targetCount + selectedIds.length} из ${dayLimit} дел.`}
                     </Text>
                     <Button
                       label={

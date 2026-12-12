@@ -6,9 +6,13 @@ import {
   focusCategories,
   type FocusCategory,
   focusLabels,
+  taskCompletion,
+  taskTimerMinutes,
 } from '../../diary';
 import type { UpdateDiary } from '../data/types';
+import { tasksForDay } from '../planning/dayPlan';
 import { Button } from '../ui/components';
+import { DialogPanel, EditorDialog } from '../ui/EditorDialog';
 import { styles } from '../ui/styles';
 import { TouchPressable } from '../ui/TouchPressable';
 import { FocusProgress } from './FocusProgress';
@@ -31,6 +35,14 @@ export function FocusCard({
 }) {
   const running = data.timer !== null;
   const paused = !running && (data.timerRemaining ?? 0) > 0;
+  const [taskId, setTaskId] = useState<string>();
+  const [chooseTask, setChooseTask] = useState(false);
+  const timedTasks = !preferred
+    ? tasksForDay(data, today).filter(
+        (task) => !task.transferredTo && taskCompletion(task).kind === 'focus',
+      )
+    : [];
+  const selected = timedTasks.find((item) => item.id === taskId);
   const [manual, setManual] = useState(false);
   const [chooseCategory, setChooseCategory] = useState(false);
   const canChoose = !preferred && !running && !paused;
@@ -38,12 +50,26 @@ export function FocusCard({
     (running || paused
       ? data.focusCategory
       : (preferred ?? data.focusCategory)) ?? 'personal';
-  const task = data.tasks.find((item) => item.id === data.timerTaskId);
+  const task =
+    running || paused
+      ? data.tasks.find((item) => item.id === data.timerTaskId)
+      : selected;
+  const completion = selected && taskCompletion(selected);
+  const outstanding =
+    selected && completion?.kind === 'focus'
+      ? completion.minutes - taskTimerMinutes(data, selected.id, today)
+      : undefined;
+  const sessionMinutes =
+    completion?.kind === 'focus'
+      ? outstanding && outstanding > 0
+        ? outstanding
+        : completion.minutes
+      : minutes;
   const remaining = running
     ? Math.max(0, (data.timer ?? now) - now)
     : paused
       ? (data.timerRemaining ?? 0)
-      : minutes * 60000;
+      : sessionMinutes * 60000;
   const seconds = Math.ceil(remaining / 1000);
   function toggle() {
     const at = Date.now();
@@ -55,12 +81,15 @@ export function FocusCard({
       const duration = current.timerRemaining;
       return {
         ...current,
-        timer: at + (duration || minutes * 60000),
+        timer: at + (duration || sessionMinutes * 60000),
         timerRemaining: undefined,
-        timerMinutes: duration ? (current.timerMinutes ?? 25) : minutes,
-        focusCategory: category,
-        timerTaskId: duration ? current.timerTaskId : undefined,
-        timerDate: duration ? current.timerDate : undefined,
+        timerMinutes: duration ? (current.timerMinutes ?? 25) : sessionMinutes,
+        focusCategory:
+          !duration && selected?.source?.kind === 'content'
+            ? 'content'
+            : category,
+        timerTaskId: duration ? current.timerTaskId : selected?.id,
+        timerDate: duration ? current.timerDate : selected && today,
       };
     });
   }
@@ -118,6 +147,20 @@ export function FocusCard({
           <FocusProgress focus={data.focus} log={data.focusLog} today={today} />
         </View>
         <View style={[styles.focusCard, local.timer]}>
+          {canChoose && timedTasks.length > 0 && (
+            <Button
+              label={selected?.title ?? 'Выбрать дело для таймера'}
+              icon="◷"
+              accessibilityLabel={
+                selected
+                  ? `Дело для таймера — ${selected.title}`
+                  : 'Выбрать дело для таймера'
+              }
+              style={[local.control, local.secondary]}
+              labelStyle={local.secondaryLabel}
+              onPress={() => setChooseTask(true)}
+            />
+          )}
           <View style={local.timerRow}>
             <View style={[styles.focusDial, local.dial]}>
               <Text style={[styles.focusDigits, local.digits]}>
@@ -160,17 +203,45 @@ export function FocusCard({
               />
             </View>
           </View>
-          {task && (
+          {task && (running || paused) && (
             <Text style={[styles.smallLabel, styles.focusCaption]}>
               {task.title}
             </Text>
           )}
         </View>
       </View>
+      {chooseTask && (
+        <EditorDialog onClose={() => setChooseTask(false)}>
+          <DialogPanel
+            title="Дело для таймера фокуса"
+            onClose={() => setChooseTask(false)}
+          >
+            <Button
+              label="Свободный фокус"
+              active={!selected}
+              onPress={() => {
+                setTaskId(undefined);
+                setChooseTask(false);
+              }}
+            />
+            {timedTasks.map((item) => (
+              <Button
+                key={item.id}
+                label={item.title}
+                active={item.id === selected?.id}
+                onPress={() => {
+                  setTaskId(item.id);
+                  setChooseTask(false);
+                }}
+              />
+            ))}
+          </DialogPanel>
+        </EditorDialog>
+      )}
       {manual && (
         <ManualTime
           today={today}
-          category={category}
+          category={task?.source?.kind === 'content' ? 'content' : category}
           task={task}
           setData={setData}
           close={() => setManual(false)}

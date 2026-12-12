@@ -19,7 +19,7 @@ export function DailyProgress({
   points: number;
   wide: boolean;
   context: string;
-  addTask: (title: string, requestId: string) => void;
+  addTask: (title: string, requestId: string) => void | Promise<void>;
   openRewards: () => void;
 }) {
   const progress = total ? completed / total : 0;
