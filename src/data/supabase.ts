@@ -6,17 +6,17 @@ import {
   type Task,
 } from '../../diary';
 import type { HouseholdMember, HouseholdTask, PlanPriority } from './household';
-import { tabSessionStorage } from './webSessionStorage';
+import { webSessionStorage } from './webSessionStorage';
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL?.trim().replace(/\/+$/, '');
 const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim();
 export const cloudConfigured = Boolean(url && key);
-const savedSession = tabSessionStorage(url);
+const savedSession = webSessionStorage(url);
 const refreshPath = '/auth/v1/token?grant_type=refresh_token';
 
 class AuthRequestError extends Error {
   constructor(
-    readonly status: number,
+    status: number,
     readonly code: unknown,
   ) {
     super(`Ошибка восстановления сессии (${status}).`);
@@ -104,8 +104,9 @@ export function sendCode(email: string) {
 }
 
 function startSession(credentials: Credentials) {
-  savedSession.write(credentials.refresh_token);
-  return createSession(credentials);
+  const id = globalThis.crypto?.randomUUID?.() ?? String(Date.now());
+  savedSession.write({ id, token: credentials.refresh_token });
+  return createSession(credentials, id);
 }
 
 export async function verifyCode(email: string, token: string) {
@@ -127,27 +128,26 @@ export async function signInWithPassword(email: string, password: string) {
   );
 }
 
-async function refreshSession(token: string) {
+async function refreshSession(token: string, sessionId: string) {
   try {
     const credentials = await request<Credentials>(refreshPath, {
       refresh_token: token,
     });
-    if (savedSession.read() === token)
-      savedSession.write(credentials.refresh_token);
+    if (savedSession.read()?.token === token)
+      savedSession.write({ id: sessionId, token: credentials.refresh_token });
     return credentials;
   } catch (error) {
     const expired =
       error instanceof AuthRequestError &&
-      (error.status === 401 ||
-        [
-          'refresh_token_not_found',
-          'refresh_token_already_used',
-          'session_not_found',
-          'session_expired',
-          'invalid_grant',
-        ].includes(String(error.code)));
+      [
+        'refresh_token_not_found',
+        'refresh_token_already_used',
+        'session_not_found',
+        'session_expired',
+        'invalid_grant',
+      ].includes(String(error.code));
     if (!expired) throw error;
-    if (savedSession.read() === token) savedSession.clear();
+    if (savedSession.read()?.token === token) savedSession.clear();
     return null;
   }
 }
@@ -156,10 +156,14 @@ let restoring: Promise<CloudSession | null> | undefined;
 
 export function restoreCloudSession() {
   if (restoring) return restoring;
-  const token = savedSession.read();
-  if (!token) return Promise.resolve(null);
-  restoring = refreshSession(token)
-    .then((credentials) => (credentials ? createSession(credentials) : null))
+  restoring = savedSession
+    .lock(async () => {
+      const session = savedSession.read();
+      if (!session) return null;
+      const credentials = await refreshSession(session.token, session.id);
+      if (!credentials || savedSession.read()?.id !== session.id) return null;
+      return createSession(credentials, session.id);
+    })
     .finally(() => {
       restoring = undefined;
     });
@@ -170,14 +174,26 @@ export function clearCloudSession() {
   savedSession.clear();
 }
 
-function createSession(initialCredentials: Credentials) {
+function createSession(initialCredentials: Credentials, sessionId: string) {
+  const persistent = savedSession.read()?.id === sessionId;
   let credentials = initialCredentials;
   let renewalAt = Date.now() + (credentials.expires_in - 60) * 1000;
   let refreshing: Promise<void> | undefined;
 
   async function accessToken() {
+    if (persistent && savedSession.read()?.id !== sessionId)
+      throw new Error('Сессия дневника истекла. Войди снова.');
     if (Date.now() >= renewalAt) {
-      refreshing ??= refreshSession(credentials.refresh_token)
+      refreshing ??= savedSession
+        .lock(() => {
+          const stored = savedSession.read();
+          if (persistent && stored?.id !== sessionId)
+            return Promise.resolve(null);
+          return refreshSession(
+            stored?.token ?? credentials.refresh_token,
+            sessionId,
+          );
+        })
         .then((next) => {
           if (!next) throw new Error('Сессия дневника истекла. Войди снова.');
           credentials = next;

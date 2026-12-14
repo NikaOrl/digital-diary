@@ -9,7 +9,7 @@ const routes = {
   health: { path: '/health', label: 'Здоровье' },
   rewards: { path: '/rewards', label: 'Награды' },
   account: { path: '/account', label: 'Данные' },
-  sections: { path: '/sections', label: 'Разделы' },
+  sections: { path: '/sections', label: 'Далее' },
 } as const;
 
 export type Destination = keyof typeof routes;

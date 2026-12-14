@@ -5,17 +5,23 @@ import { Card } from '../ui/components';
 import { styles } from '../ui/styles';
 import { TouchPressable } from '../ui/TouchPressable';
 
+const primarySections = ['today', 'calendar', 'tasks'] as const;
 const groups = [
   {
     label: 'Планирование',
-    sections: ['today', 'tasks', 'calendar', 'habits'],
+    sections: [...primarySections, 'habits'],
   },
   { label: 'Языки', sections: ['dutch', 'english'] },
   { label: 'Дневник', sections: ['content', 'health', 'rewards', 'account'] },
 ] as const;
-const sections = groups.flatMap((group) => [...group.sections]);
-export type Section = (typeof sections)[number];
-const mobileDestinations = ['today', 'calendar', 'habits', 'sections'] as const;
+const mobileDestinations = [...primarySections, 'sections'] as const;
+export type Section = (typeof groups)[number]['sections'][number];
+const moreSections = groups.flatMap((group) =>
+  group.sections.filter(
+    (section) =>
+      !primarySections.some((destination) => destination === section),
+  ),
+);
 const symbols: Record<Destination, string> = {
   today: '☀',
   calendar: '▦',
@@ -151,7 +157,7 @@ export function SectionsMenu({
 }) {
   return (
     <Card title="Дневник">
-      {sections.map((section) => (
+      {moreSections.map((section) => (
         <TouchPressable
           key={section}
           accessibilityRole="button"
