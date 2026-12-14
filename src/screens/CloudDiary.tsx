@@ -21,6 +21,10 @@ import {
 } from '../data/supabase';
 import { useCloudDiary } from '../data/useCloudDiary';
 import { localDiaryKey, useLocalDiary } from '../data/useLocalDiary';
+import {
+  disableDeviceReminders,
+  ReminderSettings,
+} from '../features/ReminderSettings';
 import { Button, Card } from '../ui/components';
 import { styles } from '../ui/styles';
 import { DiaryScreen } from './DiaryScreen';
@@ -208,6 +212,8 @@ function AccountDiary({
     try {
       // Keep any pending changes available when this account signs in again.
       await sync.flush();
+      await disableDeviceReminders(session);
+
       onLogout();
     } catch {
       setSigningOut(false);
@@ -277,6 +283,8 @@ function AccountDiary({
               </Text>
             </View>
           </Card>
+          <ReminderSettings session={session} />
+
           {sync.emptyCloud && localCopy && (
             <Card title="Перенос локального дневника">
               <Text style={styles.muted}>

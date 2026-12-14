@@ -37,13 +37,14 @@ async function request<T>(
   path: string,
   body?: object,
   token?: string,
+  method = body ? 'POST' : 'GET',
 ): Promise<T> {
   if (!url || !key) throw new Error('Облачное хранилище не настроено.');
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 15000);
   try {
     const response = await fetch(url + path, {
-      method: body ? 'POST' : 'GET',
+      method,
       headers: {
         apikey: key,
         ...(token && { Authorization: `Bearer ${token}` }),
@@ -208,6 +209,29 @@ function createSession(initialCredentials: Credentials, sessionId: string) {
   }
 
   return {
+    async savePushSubscription(subscription: {
+      endpoint: string;
+      p256dh: string;
+      auth: string;
+    }) {
+      await request<void>(
+        '/rest/v1/rpc/save_diary_push_subscription',
+        {
+          push_endpoint: subscription.endpoint,
+          push_p256dh: subscription.p256dh,
+          push_auth: subscription.auth,
+        },
+        await accessToken(),
+      );
+    },
+    async removePushSubscription(endpoint: string) {
+      await request<void>(
+        `/rest/v1/diary_push_subscriptions?endpoint=eq.${encodeURIComponent(endpoint)}`,
+        undefined,
+        await accessToken(),
+        'DELETE',
+      );
+    },
     async calendar<T>(body: object, signal?: AbortSignal): Promise<T> {
       const controller = new AbortController();
       const cancel = () => controller.abort();

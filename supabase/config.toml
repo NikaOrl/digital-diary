@@ -2,3 +2,6 @@ project_id = "digital-diary"
 
 [functions.google-calendar]
 verify_jwt = false
+
+[functions.diary-reminders]
+verify_jwt = false

@@ -133,3 +133,55 @@ git remote add origin https://NikaOrl@github.com/NikaOrl/digital-diary.git
 Скажи «Добавь в список дел позвонить мастеру», отправь сообщение и проверь
 название предложенного дела. Кнопка «Добавить задачу» сохранит его в общем
 списке без даты. Из списка его можно отдельно включить в план дня.
+
+## Напоминания на Android
+
+Установи дневник из Chrome на Android и включи уведомления в разделе
+«Данные». В 10:00 приходит напоминание заполнить старт дня, если он ещё не
+заполнен. В 19:00 приходит сводка по плану аккаунта. Расписание использует
+часовой пояс `Europe/Amsterdam`.
+
+### Настройка отправки
+
+1. Сгенерируй пару ключей командой `npx web-push@3.6.7 generate-vapid-keys`.
+   В Supabase Edge Function Secrets добавь `DIARY_VAPID_PUBLIC_KEY`,
+   `DIARY_VAPID_PRIVATE_KEY` и `DIARY_VAPID_SUBJECT` с контактным адресом
+   в формате `mailto:you@example.com`. В GitHub Actions Variables добавь
+   **только публичный** ключ как `EXPO_PUBLIC_DIARY_VAPID_KEY`.
+2. Сгенерируй отдельный секрет командой `openssl rand -hex 32`. Добавь его
+   в Edge Function Secrets и Supabase Vault под именем
+   `DIARY_REMINDERS_CRON_SECRET`. В Vault добавь URL проекта под именем
+   `DIARY_REMINDERS_PROJECT_URL`.
+3. Примени миграцию к нужному проекту и опубликуй функцию командой
+   `npx supabase functions deploy diary-reminders --use-api`.
+4. Включи Cron и расширение `pg_net` в Supabase, затем выполни в SQL Editor:
+
+   ```sql
+   select cron.schedule(
+     'diary-android-reminders',
+     '0,5,10 8,9,17,18 * * *',
+     $$
+     select net.http_post(
+       url := (select decrypted_secret from vault.decrypted_secrets
+         where name = 'DIARY_REMINDERS_PROJECT_URL') || '/functions/v1/diary-reminders',
+       headers := jsonb_build_object(
+         'Content-Type', 'application/json',
+         'x-cron-secret', (select decrypted_secret from vault.decrypted_secrets
+           where name = 'DIARY_REMINDERS_CRON_SECRET')
+       ),
+       body := '{}'::jsonb,
+       timeout_milliseconds := 60000
+     );
+     $$
+   );
+   ```
+
+5. Опубликуй веб-сборку с публичным ключом и включи уведомления на телефоне.
+   Проверяй доставку с закрытым дневником. Секреты могут оставаться прежними
+   при новых деплоях. Смена VAPID-ключей требует новой подписки на Android.
+
+Cron запускается по UTC. Функция проверяет местный час, поэтому летнее
+и зимнее время учитываются без правок расписания. Повторные запуски дают
+возможность повторить отправку после ошибки без повторной отправки уже
+принятого push. Вечерний текст отражает последнее сохранённое в облаке
+состояние дел.

@@ -31,6 +31,7 @@ jobs:
         run: npm run build:web
         env:
           EXPO_BASE_URL: ${{ steps.pages.outputs.base_path }}
+          EXPO_PUBLIC_DIARY_VAPID_KEY: ${{ vars.EXPO_PUBLIC_DIARY_VAPID_KEY }}
           EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
           EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
       - name: Check cloud configuration
