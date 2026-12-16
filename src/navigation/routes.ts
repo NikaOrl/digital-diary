@@ -2,6 +2,7 @@ const routes = {
   today: { path: '/', label: 'Сегодня' },
   tasks: { path: '/tasks', label: 'Список дел' },
   calendar: { path: '/calendar', label: 'Календарь' },
+  trackers: { path: '/trackers', label: 'Трекеры' },
   habits: { path: '/habits', label: 'Привычки' },
   dutch: { path: '/languages/dutch', label: 'Нидерландский' },
   english: { path: '/languages/english', label: 'Английский' },

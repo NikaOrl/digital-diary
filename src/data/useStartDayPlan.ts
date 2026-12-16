@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Diary } from '../../diary';
 import {
   clearMainTask,
-  dayLimit,
+  dayPlanLimit,
   dayTaskPriority,
   fillTaskPlan,
   taskPlanCandidates,
@@ -111,7 +111,7 @@ export function useStartDayPlan(
     }
     const capacity = Math.max(
       0,
-      dayLimit -
+      dayPlanLimit(prepared, today) -
         tasksForDay(prepared, today).filter(
           (task) => !householdTaskId(task.id) && !relocated.has(task.id),
         ).length,

@@ -6,7 +6,7 @@ import type { UpdateDiary } from '../data/types';
 import { Household } from '../data/useHousehold';
 import {
   addAvailableRecurringToDay,
-  dayLimit,
+  dayPlanLimit,
   tasksForDay,
 } from '../planning/dayPlan';
 import { nextOccurrence } from '../planning/recurrence';
@@ -22,6 +22,7 @@ import { styles } from '../ui/styles';
 import { TaskRow, TaskRowBadge } from '../ui/TaskRow';
 import { MoveListItemDialog } from './MoveListItemDialog';
 import { RecurringTaskEditor } from './RecurringTaskEditor';
+import { planFullMessage } from './today/planMessages';
 
 const dateFormat = new Intl.DateTimeFormat('ru', {
   day: 'numeric',
@@ -110,6 +111,7 @@ export function RecurringList({
     close();
   }
 
+  const full = tasksForDay(data, today).length >= dayPlanLimit(data, today);
   const candidate =
     selected &&
     recurringPlanCandidates(data, today, household?.session?.ownerId).find(
@@ -232,7 +234,8 @@ export function RecurringList({
               !!data.days[today]?.planGenerated && {
                 label: 'Добавить в сегодня',
                 tone: 'primary',
-                disabled: tasksForDay(data, today).length >= dayLimit,
+                disabled: full,
+                hint: full ? planFullMessage : undefined,
                 onPress: () => {
                   setData((current) =>
                     addAvailableRecurringToDay(

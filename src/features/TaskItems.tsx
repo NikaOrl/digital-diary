@@ -15,7 +15,7 @@ import { Household } from '../data/useHousehold';
 import {
   addToDay,
   createInboxTask,
-  dayLimit,
+  dayPlanLimit,
   deleteTask,
   hasPlanSpace,
   planned,
@@ -43,6 +43,7 @@ import { MoveListItemDialog } from './MoveListItemDialog';
 import { type TaskAssignee, TaskAssigneePicker } from './TaskAssigneePicker';
 import { TaskEditor } from './TaskEditor';
 import { TaskForm } from './TaskForm';
+import { planFullMessage } from './today/planMessages';
 
 export function TaskItems({
   data,
@@ -74,7 +75,8 @@ export function TaskItems({
   const planGenerated = Boolean(data.days[today]?.planGenerated);
   const timed = list.kind === 'timer';
   const usesPlan = list.planMode !== 'off';
-  const full = plan.length >= dayLimit;
+  const limit = dayPlanLimit(data, today);
+  const full = plan.length >= limit;
   const memberColors = [...(household?.members ?? [])].sort((a, b) =>
     a.owner_id.localeCompare(b.owner_id),
   );
@@ -225,7 +227,7 @@ export function TaskItems({
   }
 
   async function setSharedPlan(id: string, addToPlan: boolean) {
-    if (!household?.session) return;
+    if (!household?.session || (addToPlan && full)) return;
     try {
       if (!(await household.session.planHouseholdTask(id, today, addToPlan)))
         throw new Error('Task unavailable');
@@ -287,7 +289,7 @@ export function TaskItems({
           hint: belongsToOther
             ? 'Дело назначено или уже добавлено в план другого участника.'
             : full
-              ? 'План на сегодня заполнен.'
+              ? planFullMessage
               : undefined,
           perform: () => void setSharedPlan(shared.id, true),
         },
@@ -331,8 +333,8 @@ export function TaskItems({
         disabled: !canAdd,
         hint: !canAdd
           ? date === today
-            ? 'В плане на сегодня уже пять дел. Освободи одно место, чтобы добавить это дело.'
-            : 'На выбранную дату уже запланировано пять дел.'
+            ? planFullMessage
+            : 'На выбранную дату уже достаточно дел.'
           : undefined,
         update: (current: Diary) => addToDay(current, task.id, date),
       },
@@ -523,7 +525,7 @@ export function TaskItems({
               <Text style={styles.points}>
                 {full
                   ? 'План на сегодня заполнен'
-                  : `Сегодня: ${plan.length} / ${dayLimit}`}
+                  : `Сегодня: ${plan.length} / ${limit}`}
               </Text>
             )}
           </View>

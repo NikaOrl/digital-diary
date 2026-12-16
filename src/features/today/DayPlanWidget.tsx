@@ -12,7 +12,7 @@ import { householdTaskId } from '../../data/household';
 import type { UpdateDiary } from '../../data/types';
 import { Household } from '../../data/useHousehold';
 import {
-  dayLimit,
+  dayPlanLimit,
   makePlannedTaskMain,
   removeFromDay,
   taskDetails,
@@ -29,6 +29,7 @@ import { ItemActionsDialog } from '../../ui/ItemActionsDialog';
 import { styles } from '../../ui/styles';
 import { TaskAssigneePicker } from '../TaskAssigneePicker';
 import { TaskEditor } from '../TaskEditor';
+import { dayPlanEncouragement } from './planMessages';
 import { PlanTaskRow } from './PlanTaskRow';
 
 export function DayPlanWidget({
@@ -54,7 +55,6 @@ export function DayPlanWidget({
 }) {
   const household = useContext(Household);
   const [householdError, setHouseholdError] = useState(false);
-  const [showPlan, setShowPlan] = useState(false);
   const [action, setAction] = useState<{ id: string; kind: 'menu' | 'edit' }>();
   const [assignee, setAssignee] = useState('unassigned');
   const [saving, setSaving] = useState(false);
@@ -216,7 +216,7 @@ export function DayPlanWidget({
       .catch(() => setHouseholdError(true));
   }
 
-  return (energy ?? 5) > 2 || showPlan ? (
+  return (
     <>
       {selected && action?.kind === 'edit' && (
         <TaskEditor
@@ -292,7 +292,7 @@ export function DayPlanWidget({
 
         accessory={
           <Text style={styles.points}>
-            {tasks.length} из {dayLimit}
+            {tasks.length} из {dayPlanLimit(data, today)}
           </Text>
         }
       >
@@ -325,15 +325,9 @@ export function DayPlanWidget({
             }}
           />
         ))}
+        <Text style={styles.muted}>{dayPlanEncouragement(energy)}</Text>
         <Button label="Открыть список дел" onPress={openTasks} />
       </DashboardCard>
-      {(energy ?? 5) <= 2 && (
-        <Button label="Свернуть план" onPress={() => setShowPlan(false)} />
-      )}
     </>
-  ) : (
-    <DashboardCard title="План на сегодня">
-      <Button label="Показать полный план" onPress={() => setShowPlan(true)} />
-    </DashboardCard>
   );
 }

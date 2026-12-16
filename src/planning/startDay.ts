@@ -5,7 +5,7 @@ import {
   addRecurringToDay,
   addToDay,
   automaticTaskId,
-  dayLimit,
+  dayPlanLimit,
   mainTaskSuggestions,
   taskPlanCandidates,
   tasksForDay,
@@ -67,7 +67,8 @@ export function startDayCandidates(
     }));
 
   const available =
-    diary.days[date]?.planGenerated || planned.length >= dayLimit
+    diary.days[date]?.planGenerated ||
+    planned.length >= dayPlanLimit(diary, date)
       ? planned
       : [
           ...planned,
@@ -107,8 +108,6 @@ export function prepareStartPlan(
   reserveShared = false,
   recurring: Task[] = [],
 ) {
-  if (reserveShared && tasksForDay(diary, date).length >= dayLimit - 1)
-    return diary;
   let prepared = diary;
   if (localMainId) {
     const isContent = tasksForDay(fillContentPlan(diary, date), date).some(
@@ -150,7 +149,11 @@ export function prepareStartPlan(
       prepared = addToDay(withoutDraft, localMainId, date, true);
     }
   }
-  return fillContentPlan(prepared, date);
+  const slots =
+    dayPlanLimit(prepared, date) - tasksForDay(prepared, date).length;
+  return slots > Number(reserveShared)
+    ? fillContentPlan(prepared, date)
+    : prepared;
 }
 
 export function markPlanGenerated(diary: Diary, date: string): Diary {

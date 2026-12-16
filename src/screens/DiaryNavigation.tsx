@@ -12,7 +12,10 @@ const groups = [
     sections: [...primarySections, 'habits'],
   },
   { label: 'Языки', sections: ['dutch', 'english'] },
-  { label: 'Дневник', sections: ['content', 'health', 'rewards', 'account'] },
+  {
+    label: 'Дневник',
+    sections: ['content', 'health', 'trackers', 'rewards', 'account'],
+  },
 ] as const;
 const mobileDestinations = [...primarySections, 'sections'] as const;
 export type Section = (typeof groups)[number]['sections'][number];
@@ -27,6 +30,7 @@ const symbols: Record<Destination, string> = {
   calendar: '▦',
   tasks: '☷',
   habits: '✓',
+  trackers: '▥',
   dutch: 'Nl',
   english: 'En',
   content: '✎',

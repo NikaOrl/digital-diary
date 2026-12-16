@@ -10,7 +10,11 @@ import {
   taskTimerMinutes,
   type Trip,
 } from '../../diary';
-import { automaticTaskId, dayLimit, tasksForDay } from '../planning/dayPlan';
+import {
+  automaticTaskId,
+  dayPlanLimit,
+  tasksForDay,
+} from '../planning/dayPlan';
 
 export const cellKey = (tripId: string, channel: ContentChannel) =>
   `${tripId}:${channel}`;
@@ -137,7 +141,7 @@ export function fillContentPlan(data: Diary, today: string): Diary {
     };
   }
 
-  if (planned.length >= dayLimit) return data;
+  if (planned.length >= dayPlanLimit(data, today)) return data;
   const [next] = data.tasks
     .filter(
       (task) =>

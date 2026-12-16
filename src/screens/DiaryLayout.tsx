@@ -14,6 +14,7 @@ const headings: Record<Destination, { title?: string; subtitle: string }> = {
   today: { subtitle: 'Ежедневник' },
   tasks: { subtitle: 'Выбери, что попадёт в план на день' },
   calendar: { subtitle: 'Планы, события и записи по дням' },
+  trackers: { subtitle: 'Год в цвете' },
   habits: { subtitle: 'Твой ритм и отметки' },
   dutch: { subtitle: 'Словарь и занятия на 20 минут' },
   english: { subtitle: 'Словарь и занятия на 20 минут' },

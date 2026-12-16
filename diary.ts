@@ -3,6 +3,7 @@ import {
   focusReferenceForEntry,
   focusTaskIndex,
 } from './src/data/focusReference';
+import { isTrackerPalette, type Tracker } from './src/data/trackers';
 
 export const dateKey = (date = new Date()) =>
   [
@@ -191,6 +192,7 @@ export type Diary = {
   shoppingItems?: ShoppingItem[];
   recurringTasks?: RecurringTask[];
   habits: Habit[];
+  trackers?: Tracker[];
   restDays?: string[];
   days: Record<string, Day>;
   weekGoals?: Record<string, string>;
@@ -409,6 +411,24 @@ export function decode(raw: string): Diary {
   if (
     !record(value) ||
     value.version !== 1 ||
+    !optionalList(
+      value.trackers,
+      (tracker) =>
+        string(tracker.title) &&
+        isTrackerPalette(tracker.palette) &&
+        Array.isArray(tracker.options) &&
+        tracker.options.length >= 1 &&
+        tracker.options.length <= 6 &&
+        optionalList(tracker.options, (option) => string(option.title)) &&
+        record(tracker.entries) &&
+        Object.entries(tracker.entries).every(
+          ([day, optionId]) =>
+            date(day) &&
+            (tracker.options as { id: string }[]).some(
+              (option) => option.id === optionId,
+            ),
+        ),
+    ) ||
     !optionalList(value.lists, validDiaryList) ||
     !optionalList(value.listCatalog, validDiaryList) ||
     !optionalList(

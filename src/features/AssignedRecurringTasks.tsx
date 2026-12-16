@@ -6,7 +6,7 @@ import type { CloudSession } from '../data/supabase';
 import type { UpdateDiary } from '../data/types';
 import {
   addAvailableRecurringToDay,
-  dayLimit,
+  dayPlanLimit,
   tasksForDay,
 } from '../planning/dayPlan';
 import { nextOccurrence } from '../planning/recurrence';
@@ -17,6 +17,7 @@ import {
 import { Button, Card } from '../ui/components';
 import { styles } from '../ui/styles';
 import { TaskRow } from '../ui/TaskRow';
+import { planFullMessage } from './today/planMessages';
 
 const dateFormat = new Intl.DateTimeFormat('ru', {
   day: 'numeric',
@@ -70,6 +71,8 @@ export function AssignedRecurringTasks({
     }
   }
 
+  const full = tasksForDay(data, today).length >= dayPlanLimit(data, today);
+
   return (
     <Card title="Назначено мне">
       {error && (
@@ -84,7 +87,6 @@ export function AssignedRecurringTasks({
         const canAdd =
           !waiting &&
           data.days[today]?.planGenerated &&
-          tasksForDay(data, today).length < dayLimit &&
           !data.tasks.some((entry) => entry.id === id);
 
         return (
@@ -103,6 +105,7 @@ export function AssignedRecurringTasks({
               canAdd && (
                 <Button
                   label="В сегодня"
+                  disabled={full}
                   onPress={() =>
                     setData((current) =>
                       addAvailableRecurringToDay(
@@ -120,6 +123,7 @@ export function AssignedRecurringTasks({
           />
         );
       })}
+      {full && <Text style={styles.muted}>{planFullMessage}</Text>}
     </Card>
   );
 }

@@ -26,6 +26,7 @@ import { DailyProgress } from './DailyProgress';
 import { FocusCard } from './FocusCard';
 import { DayPlanWidget } from './today/DayPlanWidget';
 import { StartDayWidget } from './today/StartDayWidget';
+import { EndDayWidget } from './trackers/EndDayWidget';
 
 export function Today({
   data,
@@ -34,6 +35,7 @@ export function Today({
   today,
   wide,
   openHabits,
+  openTrackers,
   openTasks,
   openRewards,
   openTimer,
@@ -45,6 +47,7 @@ export function Today({
   now: number;
   today: string;
   wide: boolean;
+  openTrackers: () => void;
   openHabits: () => void;
   openTasks: () => void;
   openRewards: () => void;
@@ -199,6 +202,18 @@ export function Today({
       ),
     },
   ];
+
+  widgets.push({
+    id: 'end-day',
+    content: (
+      <EndDayWidget
+        data={data}
+        setData={setData}
+        today={today}
+        openTrackers={openTrackers}
+      />
+    ),
+  });
 
   if (startSteps === 3) widgets.push(startWidget);
   else widgets.unshift(startWidget);

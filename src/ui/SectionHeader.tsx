@@ -19,6 +19,8 @@ const stamps: Record<Destination, Stamp> = {
   tasks: { symbol: '☷', color: journalPalette.wash },
   calendar: { image: require('./assets/Z0x1TF.png') },
   habits: { symbol: '❋', color: '#F9E1A5' },
+  trackers: { symbol: '▥', color: journalPalette.wash },
+
   dutch: { symbol: 'Nl', color: '#F5D6BC' },
   english: { symbol: 'En', color: '#D5E6F3' },
   content: { image: require('./assets/QZNCq.png') },

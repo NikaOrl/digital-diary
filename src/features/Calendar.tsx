@@ -13,7 +13,7 @@ import {
   finishedInCalendar,
   sharedTaskFor,
 } from '../planning/calendarCompletion';
-import { dayLimit, tasksForDay, transferTasks } from '../planning/dayPlan';
+import { dayPlanLimit, tasksForDay, transferTasks } from '../planning/dayPlan';
 import { recurringPlacement } from '../planning/recurringPlan';
 import { taskPlanMode } from '../planning/taskLists';
 import { Button, Card } from '../ui/components';
@@ -29,6 +29,7 @@ import {
 import { CalendarSchedule } from './CalendarSchedule';
 import { FocusHistory } from './FocusHistory';
 import { dailyFocusGoal } from './FocusProgress';
+import { planFullMessage } from './today/planMessages';
 
 const fullDate = new Intl.DateTimeFormat('ru', {
   weekday: 'long',
@@ -104,7 +105,9 @@ export function Calendar({
     isDiaryDate(target) && target >= today && !waitingForStart;
   const targetTasks = validTarget ? tasksForDay(data, target) : [];
   const targetCount = targetTasks.length;
-  const overflow = validTarget && targetCount + selectedIds.length > dayLimit;
+  const targetLimit = dayPlanLimit(data, target);
+  const overflow =
+    validTarget && targetCount + selectedIds.length > targetLimit;
   const contentOverflow =
     validTarget &&
     [...targetTasks, ...selectedForTransfer].filter(
@@ -466,10 +469,12 @@ export function Calendar({
                             : !validTarget
                               ? 'Укажи сегодня или будущую дату.'
                               : overflow
-                                ? 'На выбранную дату помещается не больше пяти дел.'
+                                ? target === today
+                                  ? planFullMessage
+                                  : `На выбранную дату можно запланировать до ${targetLimit} дел.`
                                 : contentOverflow
                                   ? 'На день можно запланировать одно дело по контенту.'
-                                  : `После переноса: ${targetCount + selectedIds.length} из ${dayLimit} дел.`}
+                                  : `После переноса: ${targetCount + selectedIds.length} из ${targetLimit} дел.`}
                         </Text>
                         <Button
                           label={

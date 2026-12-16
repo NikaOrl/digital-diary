@@ -108,7 +108,7 @@ export function CalendarSchedule({
       {mode !== 'calendar' && (
         <Text style={styles.muted}>
           {mode === 'today'
-            ? 'События не занимают места в плане из 5 дел.'
+            ? 'События не занимают места в плане дня.'
             : 'Спорт, здоровье и красота.'}
         </Text>
       )}

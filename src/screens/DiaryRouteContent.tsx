@@ -13,6 +13,7 @@ import { Language } from '../features/Language';
 import { Rewards } from '../features/Rewards';
 import { TaskList } from '../features/TaskList';
 import { Today } from '../features/Today';
+import { Trackers } from '../features/trackers/Trackers';
 import { ChatGPTSettings } from '../features/voice/ChatGPTSettings';
 import { useDiaryRouter } from '../navigation/DiaryRouter';
 import { styles } from '../ui/styles';
@@ -75,6 +76,7 @@ export function DiaryRouteContent({
             {...dayProps}
             now={now}
             wide={wide}
+            openTrackers={() => navigate('trackers')}
             openHabits={() => navigate('habits')}
             timerBusy={timerBusy}
             openTimer={openTimer}
@@ -87,6 +89,8 @@ export function DiaryRouteContent({
         return <TaskList {...dayProps} />;
       case 'calendar':
         return <Calendar {...dayProps} openToday={() => navigate('today')} />;
+      case 'trackers':
+        return <Trackers {...dayProps} />;
       case 'habits':
         return <Habits {...dayProps} />;
       case 'dutch':

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { type Day, type Task } from '../../../diary';
+import { startDayRatingLabels, startDayRatings } from '../../data/trackers';
 import type { UpdateDiary } from '../../data/types';
 import { clearMainTask } from '../../planning/dayPlan';
 import { selectStartTask } from '../../planning/startDay';
@@ -75,15 +76,13 @@ export function StartDayWidget({
         <>
           {(['energy', 'mood'] as const).map((key) => (
             <View key={key} style={styles.group}>
-              <Text style={styles.smallLabel}>
-                {key === 'energy' ? 'Энергия' : 'Настроение'}
-              </Text>
+              <Text style={styles.smallLabel}>{startDayRatingLabels[key]}</Text>
               <View style={styles.row}>
-                {[1, 2, 3, 4, 5].map((value) => (
+                {startDayRatings.map((value) => (
                   <Button
                     key={value}
                     label={String(value)}
-                    accessibilityLabel={`${key === 'energy' ? 'Энергия' : 'Настроение'}: ${value} из 5`}
+                    accessibilityLabel={`${startDayRatingLabels[key]}: ${value} из 5`}
                     style={styles.weatherButton}
                     active={day[key] === value}
                     onPress={() => updateDay({ [key]: value })}

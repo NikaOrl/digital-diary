@@ -15,7 +15,11 @@ import {
 } from './recurringPlan';
 import { taskPlanMode, taskSchedule } from './taskLists';
 
-export const dayLimit = 5;
+const defaultDayLimit = 5;
+
+export function dayPlanLimit(diary: Diary, date: string) {
+  return diary.days[date]?.energy ?? defaultDayLimit;
+}
 
 export function createInboxTask(
   title: string,
@@ -48,7 +52,7 @@ export function hasPlanSpace(diary: Diary, task: Task, date: string) {
   const plan = tasksForDay(diary, date);
   return (
     taskPlanMode(diary, task) !== 'off' &&
-    plan.length < dayLimit &&
+    plan.length < dayPlanLimit(diary, date) &&
     (task.source?.kind !== 'content' ||
       !plan.some((item) => item.source?.kind === 'content'))
   );
@@ -249,7 +253,7 @@ export function fillTaskPlan(
   excluded?: ReadonlySet<string>,
   recurring: Task[] = [],
 ): Diary {
-  const room = dayLimit - tasksForDay(diary, today).length;
+  const room = dayPlanLimit(diary, today) - tasksForDay(diary, today).length;
   if (room <= 0) return diary;
   const candidates = [
     ...taskPlanCandidates(diary, today, excluded),
@@ -457,7 +461,8 @@ export function transferTasks(
     source >= today ||
     target < today ||
     copies.size === 0 ||
-    tasksForDay(diary, target).length + copies.size > dayLimit
+    tasksForDay(diary, target).length + copies.size >
+      dayPlanLimit(diary, target)
   )
     return diary;
   const originals = tasksForDay(diary, source).filter(
