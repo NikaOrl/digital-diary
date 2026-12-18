@@ -5,3 +5,6 @@ verify_jwt = false
 
 [functions.diary-reminders]
 verify_jwt = false
+
+[functions.diary-assistant]
+verify_jwt = true

@@ -1,7 +1,9 @@
 import type { ComponentType } from 'react';
 
+import type { PrepareVoiceAction } from '../../planning/voiceActions';
+
 export const VoiceMessage: ComponentType<{
   context: string;
   compact: boolean;
-  addTask: (title: string, requestId: string) => void | Promise<void>;
+  prepareAction: PrepareVoiceAction;
 }> = () => null;

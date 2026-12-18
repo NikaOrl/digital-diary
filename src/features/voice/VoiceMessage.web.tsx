@@ -2,11 +2,18 @@ import { useState } from 'react';
 import { Linking, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { id } from '../../../diary';
+import {
+  type AssistantAction,
+  type AssistantReply,
+  parseAssistantAction,
+} from '../../../supabase/functions/_shared/diaryAssistantAction';
+import type { PrepareVoiceAction } from '../../planning/voiceActions';
 import { Button } from '../../ui/components';
 import { DialogPanel, EditorDialog } from '../../ui/EditorDialog';
 import { styles } from '../../ui/styles';
 import { TouchPressable } from '../../ui/TouchPressable';
 import { localChatError, sendLocalMessage } from './localChatGPT.web';
+import { cloudAssistantError, useCloudAssistant } from './useCloudAssistant';
 import { useDictation } from './useDictation.web';
 import { useLocalChatSession } from './useLocalChatSession.web';
 
@@ -21,18 +28,21 @@ const status = {
 export function VoiceMessage({
   context,
   compact,
-  addTask,
+  prepareAction,
 }: {
   context: string;
   compact: boolean;
-  addTask: (title: string, requestId: string) => void | Promise<void>;
+  prepareAction: PrepareVoiceAction;
 }) {
   const [expanded, setExpanded] = useState(false);
   const [draft, setDraft] = useState('');
   const [feedback, setFeedback] = useState('');
   const [localError, setLocalError] = useState('');
   const [reply, setReply] = useState('');
-  const [proposal, setProposal] = useState<{ id: string; title: string }>();
+  const [proposal, setProposal] = useState<{
+    id: string;
+    action: AssistantAction;
+  }>();
   const [busy, setBusy] = useState(false);
   const [shareToday, setShareToday] = useState(false);
   const {
@@ -41,15 +51,40 @@ export function VoiceMessage({
     session,
     error: sessionError,
   } = useLocalChatSession(expanded);
-  const connectionLabel = connected
-    ? 'ChatGPT подключён'
-    : localEnabled && !session && !sessionError
-      ? 'Проверяю ChatGPT…'
-      : 'ChatGPT не подключён';
+  const cloud = useCloudAssistant(expanded);
+  const cloudSession = cloud.connected ? cloud.session : undefined;
+  const canSend = Boolean(cloudSession || connected);
+  const connectionLabel = cloudSession
+    ? 'OpenAI API подключён'
+    : connected
+      ? 'ChatGPT подключён'
+      : cloud.session
+        ? (cloud.error ?? 'Проверяю OpenAI API…')
+        : localEnabled && !session && !sessionError
+          ? 'Проверяю ChatGPT…'
+          : 'Войди в дневник, чтобы отправить сообщение';
 
   const { cancel, error, phase, start, stop, supported } = useDictation(
     (text) =>
-      setDraft((previous) => [previous.trim(), text].filter(Boolean).join(' ')),
+      setDraft((previous) =>
+        [previous.trim(), text].filter(Boolean).join(' ').slice(0, 4000),
+      ),
+    cloudSession &&
+      (async (audio, signal) => {
+        const form = new FormData();
+        form.set('audio', audio);
+        try {
+          return (
+            await cloudSession.assistant<{ text: string }>(
+              'transcribe',
+              form,
+              signal,
+            )
+          ).text;
+        } catch (failure) {
+          throw new Error(cloudAssistantError(failure), { cause: failure });
+        }
+      }),
   );
 
   async function run(action: () => Promise<void>) {
@@ -58,7 +93,9 @@ export function VoiceMessage({
     try {
       await action();
     } catch (failure) {
-      setLocalError(localChatError(failure));
+      setLocalError(
+        cloudSession ? cloudAssistantError(failure) : localChatError(failure),
+      );
     } finally {
       setBusy(false);
     }
@@ -67,14 +104,27 @@ export function VoiceMessage({
   function send() {
     setProposal(undefined);
     void run(async () => {
-      const result = await sendLocalMessage(
-        draft.trim(),
-        shareToday ? context : undefined,
-      );
-      setReply(result.text);
-      if (result.action?.type === 'create_task') {
-        setProposal({ id: id(), title: result.action.title });
+      const sharedContext = shareToday ? context : undefined;
+      const message = draft.trim();
+      let result: AssistantReply;
+      if (cloudSession) {
+        result = await cloudSession.assistant<AssistantReply>('message', {
+          message,
+          context: sharedContext,
+        });
+      } else {
+        const local = await sendLocalMessage(message, sharedContext);
+        result = {
+          text: local.text,
+          action: local.action && {
+            type: 'create_task',
+            targets: [local.action.title],
+          },
+        };
       }
+      setReply(result.text);
+      const action = parseAssistantAction(result.action);
+      if (action) setProposal({ id: id(), action });
     });
   }
 
@@ -115,11 +165,12 @@ export function VoiceMessage({
   const connectionStatus = (
     <Text
       accessibilityLiveRegion="polite"
-      style={[local.connection, connected && local.connected]}
+      style={[local.connection, canSend && local.connected]}
     >
       {connectionLabel}
     </Text>
   );
+  const prepared = proposal && prepareAction(proposal.action, proposal.id);
   const composer = (
     <>
       <TextInput
@@ -129,6 +180,7 @@ export function VoiceMessage({
         value={draft}
         onChangeText={(text) => {
           setDraft(text);
+          setProposal(undefined);
           setFeedback('');
         }}
         placeholder="Скажи или напиши, что хочешь спросить"
@@ -139,8 +191,15 @@ export function VoiceMessage({
           <Button
             label={phase === 'recording' ? 'Остановить запись' : 'Записать'}
             active
-            disabled={phase !== 'idle' && phase !== 'recording'}
-            onPress={phase === 'recording' ? stop : () => void start()}
+            disabled={busy || (phase !== 'idle' && phase !== 'recording')}
+            onPress={
+              phase === 'recording'
+                ? stop
+                : () => {
+                    setProposal(undefined);
+                    void start();
+                  }
+            }
           />
         )}
         {phase !== 'idle' && (
@@ -160,7 +219,7 @@ export function VoiceMessage({
           }}
         />
       </View>
-      {connected && (
+      {canSend && (
         <View style={styles.row}>
           <Button
             label={busy ? 'Жду ответ…' : 'Отправить'}
@@ -199,29 +258,32 @@ export function VoiceMessage({
           </Text>
         </View>
       )}
-      {proposal && (
+      {typeof prepared === 'string' && (
+        <Text accessibilityRole="alert" style={styles.error}>
+          {prepared}
+        </Text>
+      )}
+      {prepared && typeof prepared !== 'string' && (
         <View style={local.reply}>
-          <Text style={styles.heading}>{proposal.title}</Text>
-          <Text style={styles.muted}>Список дел · без даты</Text>
+          <Text style={styles.heading}>Подтвердить изменение</Text>
+          <Text style={styles.muted}>{prepared.description}</Text>
           <View style={styles.row}>
             <Button
-              label="Добавить задачу"
+              label="Подтвердить"
               active
               disabled={busy}
               onPress={() =>
                 void run(async () => {
-                  await addTask(proposal.title, proposal.id);
+                  await prepared.apply();
                   setProposal(undefined);
-                  setReply(`Добавлено в список дел: ${proposal.title}`);
+                  setReply('Изменение принято.');
                 })
               }
             />
             <Button
               label="Отмена"
-              onPress={() => {
-                setProposal(undefined);
-                setReply('Добавление отменено.');
-              }}
+              disabled={busy}
+              onPress={() => setProposal(undefined)}
             />
           </View>
         </View>

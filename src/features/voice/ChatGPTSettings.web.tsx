@@ -10,11 +10,13 @@ import {
   localChatError,
   type LocalSession,
 } from './localChatGPT.web';
+import { useCloudAssistant } from './useCloudAssistant';
 import { useLocalChatSession } from './useLocalChatSession.web';
 
 export function ChatGPTSettings() {
   const { supported, session, setSession, error, connected, reload } =
     useLocalChatSession(true);
+  const cloud = useCloudAssistant(true);
   const [operation, setOperation] = useState<'connect' | 'disconnect'>();
   const [actionError, setActionError] = useState('');
 
@@ -39,16 +41,21 @@ export function ChatGPTSettings() {
     }
   }
 
-  if (!supported) {
-    return (
-      <Card title="ChatGPT Plus">
-        <Text style={styles.muted}>
-          Подключение Plus доступно в локальной веб-версии на Mac. Здесь можно
-          скопировать черновик диктовки и открыть ChatGPT.
-        </Text>
-      </Card>
-    );
-  }
+  const cloudCard = (
+    <Card title="Голосовой помощник">
+      <Text style={styles.muted} accessibilityLiveRegion="polite">
+        {cloud.connected
+          ? 'OpenAI API подключён. Диктовка и ответы доступны на телефоне.'
+          : cloud.session
+            ? (cloud.error ?? 'Проверяю OpenAI API…')
+            : 'Войди в дневник, чтобы проверить подключение.'}
+      </Text>
+      {!!cloud.error && (
+        <Button label="Проверить подключение" onPress={cloud.retry} />
+      )}
+    </Card>
+  );
+  if (!supported) return cloudCard;
 
   const message = actionError || error;
   const status =
@@ -61,47 +68,50 @@ export function ChatGPTSettings() {
           : 'Проверяю подключение…';
 
   return (
-    <Card title="ChatGPT Plus">
-      <Text style={styles.muted} accessibilityLiveRegion="polite">
-        {status}
-      </Text>
-      <View style={styles.row}>
-        {operation === 'connect' ? (
-          <Button
-            label="Отменить подключение"
-            onPress={() => {
-              void cancelLocalConnection().catch((failure: unknown) =>
-                setActionError(localChatError(failure)),
-              );
-            }}
-          />
-        ) : connected ? (
-          <Button
-            label="Отключить ChatGPT"
-            disabled={operation === 'disconnect'}
-            onPress={() => void change('disconnect', disconnectLocal)}
-          />
-        ) : session ? (
-          <Button
-            label="Подключить ChatGPT Plus"
-            active
-            onPress={() => void change('connect', connectLocal)}
-          />
-        ) : error ? (
-          <Button
-            label="Проверить подключение"
-            onPress={() => {
-              setActionError('');
-              reload();
-            }}
-          />
-        ) : null}
-      </View>
-      {!!message && (
-        <Text accessibilityRole="alert" style={styles.error}>
-          {message}
+    <>
+      {cloudCard}
+      <Card title="ChatGPT Plus">
+        <Text style={styles.muted} accessibilityLiveRegion="polite">
+          {status}
         </Text>
-      )}
-    </Card>
+        <View style={styles.row}>
+          {operation === 'connect' ? (
+            <Button
+              label="Отменить подключение"
+              onPress={() => {
+                void cancelLocalConnection().catch((failure: unknown) =>
+                  setActionError(localChatError(failure)),
+                );
+              }}
+            />
+          ) : connected ? (
+            <Button
+              label="Отключить ChatGPT"
+              disabled={operation === 'disconnect'}
+              onPress={() => void change('disconnect', disconnectLocal)}
+            />
+          ) : session ? (
+            <Button
+              label="Подключить ChatGPT Plus"
+              active
+              onPress={() => void change('connect', connectLocal)}
+            />
+          ) : error ? (
+            <Button
+              label="Проверить подключение"
+              onPress={() => {
+                setActionError('');
+                reload();
+              }}
+            />
+          ) : null}
+        </View>
+        {!!message && (
+          <Text accessibilityRole="alert" style={styles.error}>
+            {message}
+          </Text>
+        )}
+      </Card>
+    </>
   );
 }

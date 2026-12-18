@@ -60,6 +60,23 @@ export function startDayTrackers(
   }));
 }
 
+export function recordDayRating(
+  diary: Diary,
+  field: StartDayRating,
+  day: string,
+  rating: number,
+): Diary {
+  if (
+    !startDayRatings.some((value) => value === rating) ||
+    diary.days[day]?.[field] === rating
+  )
+    return diary;
+  return {
+    ...diary,
+    days: { ...diary.days, [day]: { ...diary.days[day], [field]: rating } },
+  };
+}
+
 export function recordPastRating(
   diary: Diary,
   field: StartDayRating,

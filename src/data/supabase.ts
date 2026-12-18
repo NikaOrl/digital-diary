@@ -232,6 +232,35 @@ function createSession(initialCredentials: Credentials, sessionId: string) {
         'DELETE',
       );
     },
+    async assistant<T>(
+      operation: 'status' | 'message' | 'transcribe',
+      body?: FormData | Record<string, unknown>,
+      signal?: AbortSignal,
+    ): Promise<T> {
+      const form = body instanceof FormData;
+      const response = await fetch(
+        `${url}/functions/v1/diary-assistant?operation=${operation}`,
+        {
+          method: 'POST',
+          headers: {
+            apikey: key!,
+            Authorization: `Bearer ${await accessToken()}`,
+            ...(!form && { 'Content-Type': 'application/json' }),
+          },
+          body: form ? body : JSON.stringify(body ?? {}),
+          signal,
+        },
+      );
+      if (response.status === 404) throw new Error('not_configured');
+      const result = await response.json();
+      if (!response.ok)
+        throw new Error(
+          typeof result.error === 'string'
+            ? result.error
+            : 'assistant_unavailable',
+        );
+      return result as T;
+    },
     async calendar<T>(body: object, signal?: AbortSignal): Promise<T> {
       const controller = new AbortController();
       const cancel = () => controller.abort();

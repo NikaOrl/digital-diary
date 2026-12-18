@@ -2,7 +2,11 @@ import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { type Day, type Task } from '../../../diary';
-import { startDayRatingLabels, startDayRatings } from '../../data/trackers';
+import {
+  recordDayRating,
+  startDayRatingLabels,
+  startDayRatings,
+} from '../../data/trackers';
 import type { UpdateDiary } from '../../data/types';
 import { clearMainTask } from '../../planning/dayPlan';
 import { selectStartTask } from '../../planning/startDay';
@@ -33,11 +37,6 @@ export function StartDayWidget({
   const startComplete = steps === 3;
   const summary = starting || (startComplete && !editing);
   const suggestions = candidates.slice(0, 3);
-  const updateDay = (delta: Day) =>
-    setData((current) => ({
-      ...current,
-      days: { ...current.days, [date]: { ...current.days[date], ...delta } },
-    }));
 
   return (
     <DashboardCard
@@ -85,7 +84,11 @@ export function StartDayWidget({
                     accessibilityLabel={`${startDayRatingLabels[key]}: ${value} из 5`}
                     style={styles.weatherButton}
                     active={day[key] === value}
-                    onPress={() => updateDay({ [key]: value })}
+                    onPress={() =>
+                      setData((current) =>
+                        recordDayRating(current, key, date, value),
+                      )
+                    }
                   />
                 ))}
               </View>

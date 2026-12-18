@@ -30,7 +30,10 @@ function microphoneError(error: unknown) {
   return 'Не удалось включить микрофон. Проверь, что он подключён.';
 }
 
-export function useDictation(onText: (text: string) => void) {
+export function useDictation(
+  onText: (text: string) => void,
+  cloud?: (audio: Blob, signal: AbortSignal) => Promise<string>,
+) {
   const current = useRef<Recording | null>(null);
   const [phase, setPhase] = useState<Phase>('idle');
   const [error, setError] = useState('');
@@ -39,8 +42,9 @@ export function useDictation(onText: (text: string) => void) {
     window.isSecureContext &&
     typeof navigator.mediaDevices?.getUserMedia === 'function' &&
     typeof MediaRecorder !== 'undefined' &&
-    typeof AudioContext !== 'undefined' &&
-    typeof OfflineAudioContext !== 'undefined';
+    (Boolean(cloud) ||
+      (typeof AudioContext !== 'undefined' &&
+        typeof OfflineAudioContext !== 'undefined'));
 
   const cancel = useCallback(() => {
     cancelRecording(current);
@@ -97,20 +101,24 @@ export function useDictation(onText: (text: string) => void) {
           finish('Запись пуста. Попробуй ещё раз.');
           return;
         }
-        setPhase('loading');
-        void transcribe(
-          new Blob(chunks, { type: recorder.mimeType }),
-          signal,
-          () => setPhase('transcribing'),
-        )
+        const audio = new Blob(chunks, {
+          type: recorder.mimeType || chunks[0].type,
+        });
+        setPhase(cloud ? 'transcribing' : 'loading');
+        const result = cloud
+          ? cloud(audio, signal)
+          : transcribe(audio, signal, () => setPhase('transcribing'));
+        void result
           .then((text) => {
             if (signal.aborted) return;
             if (text) onText(text);
             finish(text ? '' : 'Речь не распознана. Попробуй ещё раз.');
           })
-          .catch(() =>
+          .catch((error: unknown) =>
             finish(
-              'Не удалось распознать запись. Проверь соединение при первой загрузке модели и попробуй ещё раз.',
+              cloud && error instanceof Error
+                ? error.message
+                : 'Не удалось распознать запись. Проверь соединение и попробуй ещё раз.',
             ),
           );
       });

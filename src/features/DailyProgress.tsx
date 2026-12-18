@@ -1,6 +1,7 @@
 import { Image, StyleSheet, Text, View } from 'react-native';
 
 import { formatPoints } from '../../diary';
+import type { PrepareVoiceAction } from '../planning/voiceActions';
 import { DashboardCard } from '../ui/DashboardCard';
 import { journalPalette } from '../ui/journalPalette';
 import { styles } from '../ui/styles';
@@ -14,7 +15,7 @@ export function DailyProgress({
   points,
   wide,
   context,
-  addTask,
+  prepareAction,
   openRewards,
 }: {
   completed: number;
@@ -22,7 +23,7 @@ export function DailyProgress({
   points: number;
   wide: boolean;
   context: string;
-  addTask: (title: string, requestId: string) => void | Promise<void>;
+  prepareAction: PrepareVoiceAction;
   openRewards: () => void;
 }) {
   return (
@@ -55,7 +56,11 @@ export function DailyProgress({
       <View style={wide ? local.progressWide : local.progress}>
         <DragonFlight completed={completed} total={total} compact={wide} />
       </View>
-      <VoiceMessage context={context} compact={wide} addTask={addTask} />
+      <VoiceMessage
+        context={context}
+        compact={wide}
+        prepareAction={prepareAction}
+      />
     </DashboardCard>
   );
 }

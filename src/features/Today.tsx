@@ -15,6 +15,10 @@ import type { UpdateDiary } from '../data/types';
 import { Household } from '../data/useHousehold';
 import { createInboxTask, tasksForDay } from '../planning/dayPlan';
 import { startDayCandidates, startDayComplete } from '../planning/startDay';
+import {
+  type PrepareVoiceAction,
+  prepareVoiceChange,
+} from '../planning/voiceActions';
 import { Checkbox } from '../ui/Checkbox';
 import { Button } from '../ui/components';
 import { DashboardCard } from '../ui/DashboardCard';
@@ -236,6 +240,45 @@ export function Today({
   if (endPending && evening) widgets.unshift(endWidget);
   else if (!endPending) widgets.push(endWidget);
 
+  const prepareAction: PrepareVoiceAction = ({ type, targets }, requestId) => {
+    if (type !== 'create_task') {
+      const change = prepareVoiceChange(data, type, targets, today, requestId);
+      return typeof change === 'string'
+        ? change
+        : {
+            description: change.description,
+            apply: () => setData(change.update),
+          };
+    }
+    const title = targets[0];
+    return {
+      description: `Добавить в список «Дела» · ${title}`,
+      apply: async () => {
+        const task = createInboxTask(title, today, undefined, requestId);
+
+        if (household?.session && household.members?.length) {
+          await household.session.saveHouseholdTask({
+            title: task.title,
+            schedule: undefined,
+            assignee: null,
+            listId: 'inbox',
+            autoPlan: true,
+            originalId: requestId,
+          });
+          await household.refresh();
+          return;
+        }
+        if (household?.session && (!household.members || household.error))
+          throw new Error('Household status unavailable');
+        setData((current) =>
+          current.tasks.some((item) => item.id === requestId)
+            ? current
+            : { ...current, tasks: [...current.tasks, task] },
+        );
+      },
+    };
+  };
+
   return (
     <>
       {yesterdayPending && (
@@ -256,29 +299,7 @@ export function Today({
         points={points}
         openRewards={openRewards}
         wide={wide}
-        addTask={async (title, requestId) => {
-          const task = createInboxTask(title, today, undefined, requestId);
-          if (!task.title) return;
-          if (household?.session && household.members?.length) {
-            await household.session.saveHouseholdTask({
-              title: task.title,
-              schedule: undefined,
-              assignee: null,
-              listId: 'inbox',
-              autoPlan: true,
-              originalId: requestId,
-            });
-            await household.refresh();
-            return;
-          }
-          if (household?.session && (!household.members || household.error))
-            throw new Error('Household status unavailable');
-          setData((current) =>
-            current.tasks.some((item) => item.id === requestId)
-              ? current
-              : { ...current, tasks: [...current.tasks, task] },
-          );
-        }}
+        prepareAction={prepareAction}
         context={[
           today,
           ...tasks.map(
