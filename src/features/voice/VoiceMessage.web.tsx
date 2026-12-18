@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 
 import { id } from '../../../diary';
 import {
@@ -32,11 +33,11 @@ type Proposal = { id: string; action: AssistantAction };
 export function VoiceMessage({
   context,
   prepareAction,
-  stretch,
+  iconOnly,
 }: {
   context: string;
   prepareAction: PrepareVoiceAction;
-  stretch: boolean;
+  iconOnly: boolean;
 }) {
   const [mode, setMode] = useState<'voice' | 'text'>();
   const [draft, setDraft] = useState('');
@@ -200,7 +201,7 @@ export function VoiceMessage({
 
   return (
     <>
-      <View style={[styles.row, stretch && local.stretchRow]}>
+      <View style={[styles.row, iconOnly && local.iconStack]}>
         {(['voice', 'text'] as const).map((next) => {
           const voice = next === 'voice';
           const label = voice ? 'Продиктовать' : 'Записать';
@@ -214,7 +215,7 @@ export function VoiceMessage({
               style={({ pressed }) => [
                 local.trigger,
                 !voice && local.textTrigger,
-                stretch && local.stretchButton,
+                iconOnly && local.iconButton,
                 pressed &&
                   (voice ? local.triggerPressed : local.textTriggerPressed),
                 voice && !supported && styles.disabled,
@@ -222,11 +223,7 @@ export function VoiceMessage({
             >
               <View
                 aria-hidden
-                style={[
-                  local.microphone,
-                  !voice && local.pencilBadge,
-                  stretch && local.mobileBadge,
-                ]}
+                style={[local.microphone, !voice && local.pencilBadge]}
               >
                 {voice ? (
                   <>
@@ -236,21 +233,29 @@ export function VoiceMessage({
                     <View style={local.micBase} />
                   </>
                 ) : (
-                  <View style={local.pencil}>
-                    <View style={local.pencilTip} />
-                  </View>
+                  <Svg width={24} height={24} viewBox="0 0 24 24">
+                    <Path
+                      d="M6.5 15.9 13.9 4.2a2.1 2.1 0 0 1 2.9-.6l1.2.8a2.1 2.1 0 0 1 .6 2.9L11.2 19l-5.3 2.2.6-5.3Zm5.8-9.2L17 9.8M6.5 15.9l4.7 3.1"
+                      fill="none"
+                      stroke="#48644B"
+                      strokeWidth={1.5}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </Svg>
                 )}
               </View>
-              <Text
-                style={[
-                  styles.buttonLabel,
-                  local.triggerLabel,
-                  !voice && local.textTriggerLabel,
-                  stretch && local.mobileLabel,
-                ]}
-              >
-                {label}
-              </Text>
+              {!iconOnly && (
+                <Text
+                  style={[
+                    styles.buttonLabel,
+                    local.triggerLabel,
+                    !voice && local.textTriggerLabel,
+                  ]}
+                >
+                  {label}
+                </Text>
+              )}
             </TouchPressable>
           );
         })}
@@ -414,25 +419,20 @@ const local = StyleSheet.create({
     borderRadius: 11,
   },
   modeSelected: { backgroundColor: '#DDE8D6' },
-  stretchRow: { alignSelf: 'stretch', flexWrap: 'nowrap' },
-  stretchButton: {
-    flex: 1,
-    minWidth: 0,
+  iconStack: { flexDirection: 'column', flexWrap: 'nowrap', gap: 4 },
+  iconButton: {
+    width: 68,
     justifyContent: 'center',
-    gap: 5,
-    paddingLeft: 5,
-    paddingRight: 5,
+    paddingLeft: 0,
+    paddingRight: 0,
   },
-  mobileBadge: { width: 25 },
-  mobileLabel: { fontSize: 13 },
   trigger: {
     minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 4,
     alignSelf: 'center',
-    paddingLeft: 6,
-    paddingRight: 13,
+    paddingHorizontal: 10,
     borderRadius: 22,
     borderWidth: 1,
     borderColor: '#DED0E3',
@@ -444,7 +444,6 @@ const local = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: '#E8D8ED',
     alignItems: 'center',
     position: 'relative',
   },
@@ -481,29 +480,10 @@ const local = StyleSheet.create({
     height: 1.5,
     backgroundColor: '#684374',
   },
-  textTrigger: { backgroundColor: '#E6EDDF', borderColor: '#C8D7BF' },
-  textTriggerPressed: { backgroundColor: '#D6E3CD' },
+  textTrigger: { backgroundColor: '#F6F8F1', borderColor: '#C8D7BF' },
+  textTriggerPressed: { backgroundColor: '#E6EDDF' },
   textTriggerLabel: { color: '#304A35' },
-  pencilBadge: { backgroundColor: '#F6F8F1', justifyContent: 'center' },
-  pencil: {
-    width: 4,
-    height: 12,
-    borderRadius: 1,
-    backgroundColor: '#48644B',
-    transform: [{ rotate: '39deg' }],
-  },
-  pencilTip: {
-    position: 'absolute',
-    bottom: -3,
-    width: 0,
-    height: 0,
-    borderLeftWidth: 2,
-    borderRightWidth: 2,
-    borderTopWidth: 3,
-    borderLeftColor: 'transparent',
-    borderRightColor: 'transparent',
-    borderTopColor: '#48644B',
-  },
+  pencilBadge: { justifyContent: 'center' },
   draft: { minHeight: 88, textAlignVertical: 'top' },
   reply: { padding: 10, backgroundColor: '#FFFFFF', borderRadius: 12, gap: 4 },
 });

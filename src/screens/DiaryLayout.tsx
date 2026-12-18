@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { StatusBar, StyleSheet, Text, View } from 'react-native';
+import { Platform, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useDiaryRouter } from '../navigation/DiaryRouter';
@@ -30,6 +30,7 @@ const headings: Record<Destination, { title?: string; subtitle: string }> = {
 
 type DiaryLayoutProps = {
   children: ReactNode;
+  headerActions?: ReactNode;
   wide: boolean;
   ready: boolean;
   status: string;
@@ -40,6 +41,7 @@ type DiaryLayoutProps = {
 
 export function DiaryLayout({
   children,
+  headerActions,
   wide,
   ready,
   status,
@@ -48,6 +50,7 @@ export function DiaryLayout({
   todaySubtitle,
 }: DiaryLayoutProps) {
   const { destination, navigate } = useDiaryRouter();
+  const showAssistant = Platform.OS === 'web' && Boolean(headerActions);
   const heading = headings[destination];
   const subtitle = destination === 'today' ? todaySubtitle : heading.subtitle;
   const navigation = (
@@ -80,32 +83,37 @@ export function DiaryLayout({
                 section={destination}
                 title={heading.title ?? routeLabel(destination)}
                 subtitle={
-                  !wide && !showAccount ? `${subtitle} · ${status}` : subtitle
+                  !wide && !showAccount && destination !== 'today'
+                    ? `${subtitle} · ${status}`
+                    : subtitle
                 }
+                hideStamp={showAssistant && !wide}
                 action={
-                  !wide &&
-                  showAccount &&
-                  destination !== 'account' && (
-                    <TouchPressable
-                      accessibilityRole="button"
-                      accessibilityLabel="Облачный аккаунт"
-                      accessibilityHint={
-                        signedIn
-                          ? 'Открывает настройки аккаунта'
-                          : 'Открывает форму входа'
-                      }
-                      onPress={() => navigate('account')}
-                      style={layout.account}
-                    >
-                      <Text
-                        accessible={false}
-                        aria-hidden
-                        style={styles.sideNavLabel}
-                      >
-                        ☁
-                      </Text>
-                    </TouchPressable>
-                  )
+                  showAssistant
+                    ? headerActions
+                    : !wide &&
+                      showAccount &&
+                      destination !== 'account' && (
+                        <TouchPressable
+                          accessibilityRole="button"
+                          accessibilityLabel="Облачный аккаунт"
+                          accessibilityHint={
+                            signedIn
+                              ? 'Открывает настройки аккаунта'
+                              : 'Открывает форму входа'
+                          }
+                          onPress={() => navigate('account')}
+                          style={layout.account}
+                        >
+                          <Text
+                            accessible={false}
+                            aria-hidden
+                            style={styles.sideNavLabel}
+                          >
+                            ☁
+                          </Text>
+                        </TouchPressable>
+                      )
                 }
               />
             </View>

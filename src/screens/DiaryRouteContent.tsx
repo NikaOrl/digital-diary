@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Text } from 'react-native';
 
 import type { Diary } from '../../diary';
+import type { useCalendarMonth } from '../data/googleCalendar';
 import type { UpdateDiary } from '../data/types';
 import { BackupCard } from '../features/BackupCard';
 import { Calendar } from '../features/Calendar';
@@ -30,6 +31,7 @@ type DiaryRouteContentProps = {
   account?: ReactNode;
   timerBusy: boolean;
   openTimer: (taskId: string) => void;
+  calendar: ReturnType<typeof useCalendarMonth>;
   startPlan: { failed: boolean; retry: () => void };
 };
 
@@ -44,6 +46,7 @@ export function DiaryRouteContent({
   account,
   timerBusy,
   openTimer,
+  calendar,
   startPlan,
 }: DiaryRouteContentProps) {
   const { destination, navigate } = useDiaryRouter();
@@ -80,6 +83,7 @@ export function DiaryRouteContent({
             openHabits={() => navigate('habits')}
             timerBusy={timerBusy}
             openTimer={openTimer}
+            calendar={calendar}
             startPlan={startPlan}
             openTasks={() => navigate('tasks')}
             openRewards={() => navigate('rewards')}

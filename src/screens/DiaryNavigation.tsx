@@ -2,6 +2,7 @@ import { ScrollView, Text, View } from 'react-native';
 
 import { type Destination, routeLabel } from '../navigation/routes';
 import { Card } from '../ui/components';
+import { DiaryNavigationIcon } from '../ui/DiaryNavigationIcon';
 import { styles } from '../ui/styles';
 import { TouchPressable } from '../ui/TouchPressable';
 
@@ -25,21 +26,6 @@ const moreSections = groups.flatMap((group) =>
       !primarySections.some((destination) => destination === section),
   ),
 );
-const symbols: Record<Destination, string> = {
-  today: '☀',
-  calendar: '▦',
-  tasks: '☷',
-  habits: '✓',
-  trackers: '▥',
-  dutch: 'Nl',
-  english: 'En',
-  content: '✎',
-  health: '♡',
-  rewards: '☆',
-  sections: '⊞',
-  account: '↓',
-};
-
 export function DiaryNavigation({
   wide,
   current,
@@ -75,15 +61,10 @@ export function DiaryNavigation({
                     style={[styles.sideNavEntry, selected && styles.active]}
                     onPress={() => navigate(section)}
                   >
-                    <Text
-                      accessible={false}
-                      style={[
-                        styles.sideNavLabel,
-                        selected && styles.activeLabel,
-                      ]}
-                    >
-                      {symbols[section]}
-                    </Text>
+                    <DiaryNavigationIcon
+                      destination={section}
+                      selected={selected}
+                    />
                     <Text
                       style={[
                         styles.sideNavLabel,
@@ -136,12 +117,7 @@ export function DiaryNavigation({
             onPress={() => navigate(section)}
             style={[styles.mobileTab, selected && styles.mobileTabSelected]}
           >
-            <Text
-              style={[styles.mobileTabIcon, selected && styles.activeLabel]}
-              accessible={false}
-            >
-              {symbols[section]}
-            </Text>
+            <DiaryNavigationIcon destination={section} selected={selected} />
             <Text
               style={[styles.mobileTabLabel, selected && styles.activeLabel]}
             >
@@ -169,9 +145,7 @@ export function SectionsMenu({
           onPress={() => navigate(section)}
           style={styles.menuItem}
         >
-          <Text accessible={false} style={styles.mobileTabIcon}>
-            {symbols[section]}
-          </Text>
+          <DiaryNavigationIcon destination={section} />
           <Text style={styles.menuLabel}>{routeLabel(section)}</Text>
           <Text accessible={false} style={styles.mobileTabIcon}>
             ›

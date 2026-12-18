@@ -83,6 +83,7 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     minHeight: 53,
+    gap: 3,
     borderRadius: 13,
   },
   mobileTabSelected: { backgroundColor: palette.forest },

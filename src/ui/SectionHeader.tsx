@@ -35,16 +35,18 @@ export function SectionHeader({
   subtitle,
   section,
   action,
+  hideStamp = false,
 }: {
   title: string;
   subtitle: string;
   section?: Destination;
   action?: ReactNode;
+  hideStamp?: boolean;
 }) {
   const { width } = useWindowDimensions();
   const wide = width >= 920;
   const compact = width < 360;
-  const stamp = section && stamps[section];
+  const stamp = !hideStamp && section && stamps[section];
 
   return (
     <View
@@ -53,6 +55,7 @@ export function SectionHeader({
         header.frame,
         compact && header.frameCompact,
         wide && header.frameWide,
+        hideStamp && header.frameWithActions,
         section === 'today' && styles.todayHero,
         section === 'calendar' && styles.calendarHero,
         section === 'content' && styles.contentHero,
@@ -79,7 +82,8 @@ export function SectionHeader({
         </Text>
       </View>
       {(stamp || action) && (
-        <View style={header.aside}>
+        <View style={[header.aside, wide && header.asideWide]}>
+          {wide && action}
           {stamp &&
             ('image' in stamp ? (
               <Image
@@ -100,7 +104,7 @@ export function SectionHeader({
                 {stamp.symbol}
               </Text>
             ))}
-          {action}
+          {!wide && action}
         </View>
       )}
     </View>
@@ -124,12 +128,14 @@ const header = StyleSheet.create({
     gap: 16,
     borderRadius: 28,
   },
+  frameWithActions: { height: 112 },
   frameCompact: { paddingHorizontal: 12, gap: 8 },
   copy: { flex: 1, minWidth: 0 },
   title: { fontSize: 27, lineHeight: 34 },
   titleCompact: { fontSize: 22, lineHeight: 29 },
   subtitle: { lineHeight: 17 },
   aside: { alignItems: 'center', gap: 4 },
+  asideWide: { flexDirection: 'row', gap: 16 },
   art: { width: 40, height: 40, resizeMode: 'contain' },
   artWide: { width: 76, height: 76 },
   stamp: { width: 36, height: 36, lineHeight: 32, fontSize: 16 },

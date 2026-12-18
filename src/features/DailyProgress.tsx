@@ -1,29 +1,23 @@
 import { Image, StyleSheet, Text, View } from 'react-native';
 
 import { formatPoints } from '../../diary';
-import type { PrepareVoiceAction } from '../planning/voiceActions';
 import { DashboardCard } from '../ui/DashboardCard';
 import { journalPalette } from '../ui/journalPalette';
 import { styles } from '../ui/styles';
 import { TouchPressable } from '../ui/TouchPressable';
 import { DragonFlight } from './today/DragonFlight';
-import { VoiceMessage } from './voice/VoiceMessage';
 
 export function DailyProgress({
   completed,
   total,
   points,
   wide,
-  context,
-  prepareAction,
   openRewards,
 }: {
   completed: number;
   total: number;
   points: number;
   wide: boolean;
-  context: string;
-  prepareAction: PrepareVoiceAction;
   openRewards: () => void;
 }) {
   return (
@@ -56,11 +50,6 @@ export function DailyProgress({
       <View style={wide ? local.progressWide : local.progress}>
         <DragonFlight completed={completed} total={total} compact={wide} />
       </View>
-      <VoiceMessage
-        context={context}
-        prepareAction={prepareAction}
-        stretch={!wide}
-      />
     </DashboardCard>
   );
 }

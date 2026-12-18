@@ -3,20 +3,45 @@ import { useWindowDimensions } from 'react-native';
 
 import { dateKey, type Diary } from '../../diary';
 import { prepareFocusSignal } from '../data/focusSignal';
-import { GoogleCalendar, useGoogleConnection } from '../data/googleCalendar';
+import {
+  GoogleCalendar,
+  useCalendarMonth,
+  useGoogleConnection,
+} from '../data/googleCalendar';
 import type { CloudSession } from '../data/supabase';
 import type { UpdateDiary } from '../data/types';
 import { useClock } from '../data/useClock';
 import { Household, useHousehold } from '../data/useHousehold';
 import { useStartDayPlan } from '../data/useStartDayPlan';
+import { prepareDiaryAssistant } from '../features/voice/prepareDiaryAssistant';
+import { VoiceMessage } from '../features/voice/VoiceMessage';
 import { useDiaryRouter } from '../navigation/DiaryRouter';
 import { focusPlanTasks, remainingTaskFocus } from '../planning/focusPlan';
 import { DiaryLayout } from './DiaryLayout';
 import { DiaryRouteContent } from './DiaryRouteContent';
 
 const dateFormat = new Intl.DateTimeFormat('ru', { dateStyle: 'full' });
+type DiaryScreenProps = {
+  data: Diary;
+  ready: boolean;
+  error: string;
+  setData: UpdateDiary;
+  account?: ReactNode;
+  session?: CloudSession;
+  refresh?: () => Promise<void>;
+  status?: string;
+};
 
-export function DiaryScreen({
+export function DiaryScreen(props: DiaryScreenProps) {
+  const connection = useGoogleConnection(props.session);
+  return (
+    <GoogleCalendar.Provider value={connection}>
+      <DiaryWorkspace {...props} connection={connection} />
+    </GoogleCalendar.Provider>
+  );
+}
+
+function DiaryWorkspace({
   data,
   ready,
   error,
@@ -24,19 +49,15 @@ export function DiaryScreen({
   account,
   session,
   refresh,
+  connection,
   status = 'На этом устройстве',
-}: { data: Diary; ready: boolean; error: string; setData: UpdateDiary } & {
-  account?: ReactNode;
-  session?: CloudSession;
-  refresh?: () => Promise<void>;
-  status?: string;
-}) {
+}: DiaryScreenProps & { connection: ReturnType<typeof useGoogleConnection> }) {
   const { width } = useWindowDimensions();
   const wide = width >= 920;
   const { destination, navigate } = useDiaryRouter();
   const now = useClock(ready ? data.timer : null, setData);
   const today = dateKey(new Date(now));
-  const connection = useGoogleConnection(session);
+  const calendar = useCalendarMonth(today);
   const household = useHousehold(session, today);
   const refreshHousehold = household.refresh;
   useEffect(() => {
@@ -77,36 +98,45 @@ export function DiaryScreen({
     });
     navigate('today');
   }
-  const hour = new Date(now).getHours();
-  const greeting =
-    hour < 12 ? 'Доброе утро' : hour < 18 ? 'Добрый день' : 'Добрый вечер';
+  const assistant = prepareDiaryAssistant({
+    data,
+    today,
+    calendar,
+    google: connection,
+    household,
+    setData,
+    timerBusy,
+    openTimer,
+  });
 
   return (
     <Household.Provider value={household}>
-      <GoogleCalendar.Provider value={connection}>
-        <DiaryLayout
+      <DiaryLayout
+        headerActions={
+          ready && <VoiceMessage {...assistant} iconOnly={!wide} />
+        }
+        wide={wide}
+        ready={ready}
+        status={status}
+        showAccount={!!account}
+        signedIn={!!session}
+        todaySubtitle={dateFormat.format(now)}
+      >
+        <DiaryRouteContent
+          data={data}
+          setData={setData}
+          today={today}
+          now={now}
           wide={wide}
           ready={ready}
-          status={status}
-          showAccount={!!account}
-          signedIn={!!session}
-          todaySubtitle={`${greeting} · ${dateFormat.format(now)}`}
-        >
-          <DiaryRouteContent
-            data={data}
-            setData={setData}
-            today={today}
-            now={now}
-            wide={wide}
-            ready={ready}
-            error={error}
-            account={account}
-            timerBusy={timerBusy}
-            openTimer={openTimer}
-            startPlan={startPlan}
-          />
-        </DiaryLayout>
-      </GoogleCalendar.Provider>
+          error={error}
+          account={account}
+          timerBusy={timerBusy}
+          openTimer={openTimer}
+          calendar={calendar}
+          startPlan={startPlan}
+        />
+      </DiaryLayout>
     </Household.Provider>
   );
 }
