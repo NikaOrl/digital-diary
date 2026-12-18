@@ -5,7 +5,7 @@ import {
   balance,
   type Diary,
   habitsOn,
-  streak,
+  shift,
   taskDoneForDay,
   toggleHabitDate,
   wordOfDay,
@@ -69,6 +69,7 @@ export function Today({
     household?.tasks ?? [],
     household?.session?.ownerId,
     household?.assignedRecurring,
+    household?.recurringClaims,
   );
   const main =
     tasks.find((task) => task.id === day.mainTaskId) ??
@@ -184,7 +185,6 @@ export function Today({
             <HabitRow
               key={habit.id}
               habit={habit}
-              detail={`Серия · ${streak(habit.dates, today, data.restDays)} дн.`}
               actions={
                 <Checkbox
                   label={habit.title}
@@ -203,7 +203,7 @@ export function Today({
     },
   ];
 
-  widgets.push({
+  const endWidget: Widget = {
     id: 'end-day',
     content: (
       <EndDayWidget
@@ -213,16 +213,46 @@ export function Today({
         openTrackers={openTrackers}
       />
     ),
-  });
+  };
+  const trackers = data.trackers ?? [];
+  const completedTrackers = trackers.filter(
+    (tracker) => tracker.entries[today],
+  ).length;
+  const endPending = completedTrackers < trackers.length;
+  const yesterday = shift(today, -1);
+  const yesterdayPending = trackers.some(
+    (tracker) => !tracker.entries[yesterday],
+  );
+  const completedHabits = habits.filter((habit) =>
+    habit.dates.includes(today),
+  ).length;
+  const completedRatings =
+    Number(day.mood !== undefined) + Number(day.energy !== undefined);
+  const evening = new Date(now).getHours() >= 19;
 
+  if (endPending && !evening) widgets.push(endWidget);
   if (startSteps === 3) widgets.push(startWidget);
   else widgets.unshift(startWidget);
+  if (endPending && evening) widgets.unshift(endWidget);
+  else if (!endPending) widgets.push(endWidget);
 
   return (
     <>
+      {yesterdayPending && (
+        <EndDayWidget
+          key={yesterday}
+          data={data}
+          setData={setData}
+          today={today}
+          day={yesterday}
+          openTrackers={openTrackers}
+        />
+      )}
       <DailyProgress
-        completed={completed}
-        total={tasks.length}
+        completed={
+          completed + completedHabits + completedRatings + completedTrackers
+        }
+        total={tasks.length + habits.length + 2 + trackers.length}
         points={points}
         openRewards={openRewards}
         wide={wide}

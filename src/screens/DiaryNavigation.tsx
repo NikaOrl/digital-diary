@@ -9,12 +9,12 @@ const primarySections = ['today', 'calendar', 'tasks'] as const;
 const groups = [
   {
     label: 'Планирование',
-    sections: [...primarySections, 'habits'],
+    sections: [...primarySections, 'habits', 'trackers'],
   },
   { label: 'Языки', sections: ['dutch', 'english'] },
   {
     label: 'Дневник',
-    sections: ['content', 'health', 'trackers', 'rewards', 'account'],
+    sections: ['content', 'health', 'rewards', 'account'],
   },
 ] as const;
 const mobileDestinations = [...primarySections, 'sections'] as const;

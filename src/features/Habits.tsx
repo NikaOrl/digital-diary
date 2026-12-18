@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
 
 import {
@@ -8,12 +8,12 @@ import {
   id,
   saveItem,
   shift,
-  streak,
   toggleHabitDate,
 } from '../../diary';
 import type { UpdateDiary } from '../data/types';
 import { Checkbox } from '../ui/Checkbox';
 import { Button, Card } from '../ui/components';
+import { DialogPanel, EditorDialog } from '../ui/EditorDialog';
 import { HabitBadge, habitIconLabel, habitTint } from '../ui/HabitBadge';
 import { HabitRow } from '../ui/HabitRow';
 import { SectionColumns } from '../ui/SectionColumns';
@@ -21,6 +21,22 @@ import { styles } from '../ui/styles';
 import { TouchPressable } from '../ui/TouchPressable';
 import { CalendarMonth } from './CalendarMonth';
 import { HabitIconPicker } from './HabitIconPicker';
+import { YearHeatmap } from './trackers/TrackerHeatmap';
+
+const habitColors = [
+  ['Шалфей', '#DCEBC9'],
+  ['Сирень', '#ECDCF4'],
+  ['Небо', '#D8EDF4'],
+  ['Лаванда', '#D7CEF2'],
+  ['Роза', '#F6D9D8'],
+  ['Мёд', '#F7E1AC'],
+  ['Персик', '#F4CBAC'],
+  ['Мята', '#BEE5D7'],
+  ['Коралл', '#F7B9B0'],
+  ['Василёк', '#BECBF2'],
+  ['Олива', '#D8DAA5'],
+  ['Песок', '#E3CEB3'],
+] as const;
 
 export function Habits({
   today,
@@ -33,6 +49,9 @@ export function Habits({
 }) {
   const [mode, setMode] = useState(false);
   const [name, setName] = useState('');
+  const [yearView, setYearView] = useState(false);
+  const [colorPicker, setColorPicker] = useState(false);
+  const [color, setColor] = useState(habitTint());
   const [icon, setIcon] = useState<HabitIcon>('sprout');
   const [editing, setEditing] = useState<string>();
   const [deleting, setDeleting] = useState<string>();
@@ -48,23 +67,50 @@ export function Habits({
     month: 'long',
   });
   const selectedLabel = dayFormat.format(new Date(`${selected}T12:00:00`));
-  const counts = new Map<string, { done: number; count: number }>();
-  for (
-    let day = `${month}-01`;
-    day.startsWith(month) && day <= today;
-    day = shift(day, 1)
-  ) {
-    const habits = habitsOn(data, day);
-    if (habits.length)
-      counts.set(day, {
-        done: habits.filter((habit) => habit.dates.includes(day)).length,
-        count: habits.length,
-      });
+  const marks = useMemo(() => {
+    const byDate = new Map<string, { colors: string[]; label: string }>();
+    for (const habit of data.habits) {
+      const tint = habitTint(habit.icon, habit.color);
+      for (const date of habit.dates) {
+        const previous = byDate.get(date);
+        if (previous) {
+          previous.colors.push(tint);
+          previous.label += `, ${habit.title}`;
+        } else {
+          byDate.set(date, { colors: [tint], label: habit.title });
+        }
+      }
+    }
+    return byDate;
+  }, [data.habits]);
+
+  const counts = new Map<
+    string,
+    { done: number; count: number; colors: string[] }
+  >();
+  if (!yearView) {
+    for (
+      let day = `${month}-01`;
+      day.startsWith(month) && day <= today;
+      day = shift(day, 1)
+    ) {
+      const count = habitsOn(data, day).length;
+      const colors = marks.get(day)?.colors ?? [];
+      if (count || colors.length) {
+        counts.set(day, {
+          done: colors.length,
+          count: Math.max(count, colors.length),
+          colors,
+        });
+      }
+    }
   }
+
   function reset() {
     setEditing(undefined);
     setName('');
     setIcon('sprout');
+    setColor(habitTint());
     setPicker(false);
   }
   function save() {
@@ -79,6 +125,7 @@ export function Habits({
           ...(previous ?? { id: key, createdOn: today, dates: [] }),
           title,
           icon,
+          color,
         }),
       };
     });
@@ -101,16 +148,17 @@ export function Habits({
         <TouchPressable
           accessibilityRole="button"
           accessibilityLabel={`Выбрать иконку: ${habitIconLabel(icon)}`}
-          style={[
-            styles.button,
-            styles.row,
-            { backgroundColor: habitTint(icon) },
-          ]}
+          style={[styles.button, styles.row, { backgroundColor: color }]}
           onPress={() => setPicker(true)}
         >
           <HabitBadge icon={icon} />
           <Text style={styles.buttonLabel}>{habitIconLabel(icon)}</Text>
         </TouchPressable>
+        <Button
+          label="Цвет"
+          onPress={() => setColorPicker(true)}
+          style={{ backgroundColor: color }}
+        />
         {edit && <Button label="Отмена" onPress={reset} />}
         <Button
           label={edit ? 'Сохранить' : 'Добавить'}
@@ -154,7 +202,7 @@ export function Habits({
               </Text>
               {mode && (
                 <Text style={styles.muted}>
-                  Меняй название и иконку. Отметки сохранятся.
+                  Меняй название, иконку и цвет. Отметки сохранятся.
                 </Text>
               )}
               {!active.length && (
@@ -166,7 +214,6 @@ export function Habits({
                 <View key={item.id} style={mode ? styles.task : styles.group}>
                   <HabitRow
                     habit={item}
-                    detail={`Серия · ${streak(item.dates, mode ? today : selected, data.restDays)} дн.`}
                     actions={
                       mode ? (
                         <>
@@ -177,6 +224,7 @@ export function Habits({
                               setEditing(item.id);
                               setName(item.title);
                               setIcon(item.icon ?? 'sprout');
+                              setColor(habitTint(item.icon, item.color));
                             }}
                           />
                           <Button
@@ -243,14 +291,88 @@ export function Habits({
           </>
         }
         secondary={
-          <CalendarMonth
-            today={today}
-            selected={selected}
-            habitCounts={counts}
-            choose={setSelected}
-          />
+          <>
+            <View style={styles.row}>
+              <Button
+                label="Месяц"
+                active={!yearView}
+                onPress={() => setYearView(false)}
+              />
+              <Button
+                label="Год"
+                active={yearView}
+                onPress={() => setYearView(true)}
+              />
+            </View>
+            {yearView ? (
+              <Card title="Привычки за год">
+                <View style={styles.row}>
+                  <Button
+                    icon="‹"
+                    accessibilityLabel="Предыдущий год привычек"
+                    disabled={selected.slice(0, 4) <= '1900'}
+                    onPress={() =>
+                      setSelected(`${Number(selected.slice(0, 4)) - 1}-01-01`)
+                    }
+                  />
+                  <Text style={styles.heading}>{selected.slice(0, 4)}</Text>
+                  <Button
+                    icon="›"
+                    accessibilityLabel="Следующий год привычек"
+                    disabled={selected.slice(0, 4) >= today.slice(0, 4)}
+                    onPress={() =>
+                      setSelected(`${Number(selected.slice(0, 4)) + 1}-01-01`)
+                    }
+                  />
+                </View>
+                <YearHeatmap
+                  title="Привычки"
+                  marks={marks}
+                  year={selected.slice(0, 4)}
+                  day={selected}
+                  today={today}
+                  onSelectDay={setSelected}
+                />
+              </Card>
+            ) : (
+              <CalendarMonth
+                today={today}
+                selected={selected}
+                habitCounts={counts}
+                choose={setSelected}
+              />
+            )}
+          </>
         }
       />
+      {colorPicker && (
+        <EditorDialog onClose={() => setColorPicker(false)}>
+          <DialogPanel
+            journal
+            title="Цвет привычки"
+            onClose={() => setColorPicker(false)}
+          >
+            <View style={styles.row}>
+              {habitColors.map(([label, shade]) => (
+                <Button
+                  key={shade}
+                  label={label}
+                  accessibilityLabel={`Цвет: ${label}`}
+                  style={{
+                    backgroundColor: shade,
+                    borderColor: color === shade ? '#234033' : shade,
+                    borderWidth: 2,
+                  }}
+                  onPress={() => {
+                    setColor(shade);
+                    setColorPicker(false);
+                  }}
+                />
+              ))}
+            </View>
+          </DialogPanel>
+        </EditorDialog>
+      )}
       {picker && (
         <HabitIconPicker
           selected={icon}

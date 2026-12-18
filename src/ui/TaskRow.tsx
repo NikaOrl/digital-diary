@@ -21,6 +21,7 @@ export function TaskRow({
   detail,
   badge,
   highlighted,
+  reserved,
   style,
   extraAction,
   onEdit,
@@ -35,6 +36,7 @@ export function TaskRow({
   detail?: string;
   badge?: ReactNode;
   highlighted?: boolean;
+  reserved?: boolean;
   style?: StyleProp<ViewStyle>;
   extraAction?: ReactNode;
   onEdit?: () => void;
@@ -43,7 +45,12 @@ export function TaskRow({
   const summary = (
     <View style={local.summary}>
       <Text
-        style={[styles.taskTitle, local.title, strikeThrough && styles.crossed]}
+        style={[
+          styles.taskTitle,
+          local.title,
+          reserved && local.reservedTitle,
+          strikeThrough && styles.crossed,
+        ]}
       >
         {title}
       </Text>
@@ -56,7 +63,14 @@ export function TaskRow({
     </View>
   );
   return (
-    <View style={[local.row, highlighted && local.highlighted, style]}>
+    <View
+      style={[
+        local.row,
+        highlighted && local.highlighted,
+        reserved && local.reserved,
+        style,
+      ]}
+    >
       {onToggle && toggleOnTitle ? (
         <Checkbox
           label={checkLabel ?? title}
@@ -135,6 +149,8 @@ const local = StyleSheet.create({
     borderColor: '#E2E7DC',
     backgroundColor: '#F6F7F1',
   },
+  reserved: { backgroundColor: '#EDF0EB', borderColor: '#D8E0D6' },
+  reservedTitle: { color: '#526154' },
   highlighted: { backgroundColor: '#F6EDF7', borderColor: '#E8D7EB' },
   summary: { flex: 1, minWidth: 0, gap: 3 },
   title: {

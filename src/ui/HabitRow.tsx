@@ -7,22 +7,24 @@ import { styles } from './styles';
 
 export function HabitRow({
   habit,
-  detail,
   actions,
 }: {
   habit: Habit;
-  detail?: string;
   actions?: ReactNode;
 }) {
   return (
-    <View style={[local.row, { backgroundColor: habitTint(habit.icon) }]}>
+    <View
+      style={[
+        local.row,
+        { backgroundColor: habitTint(habit.icon, habit.color) },
+      ]}
+    >
       <HabitBadge icon={habit.icon} />
       <View style={local.copy}>
         <Text style={[styles.taskTitle, local.title]}>{habit.title}</Text>
         {!!habit.anchor && (
           <Text style={styles.smallLabel}>{habit.anchor}</Text>
         )}
-        {detail && <Text style={styles.smallLabel}>{detail}</Text>}
       </View>
       {actions}
     </View>

@@ -5,7 +5,7 @@ import type { Diary, Task } from '../../diary';
 import { householdPlacementId, householdTaskId } from './household';
 import type { CloudSession } from './supabase';
 
-export function useHousehold(session?: CloudSession) {
+export function useHousehold(session: CloudSession | undefined, today: string) {
   const [members, setMembers] =
     useState<Awaited<ReturnType<CloudSession['householdMembers']>>>();
   const [tasks, setTasks] = useState<
@@ -13,6 +13,9 @@ export function useHousehold(session?: CloudSession) {
   >([]);
   const [assignedRecurring, setAssignedRecurring] = useState<
     Awaited<ReturnType<CloudSession['assignedRecurringTasks']>>
+  >([]);
+  const [recurringClaims, setRecurringClaims] = useState<
+    Awaited<ReturnType<CloudSession['householdRecurringClaims']>>
   >([]);
   const [error, setError] = useState(false);
   const assignedRequest = useRef<Promise<void> | undefined>(undefined);
@@ -33,15 +36,25 @@ export function useHousehold(session?: CloudSession) {
     try {
       const people = await session.householdMembers();
       setTasks(people.length ? await session.householdTasks() : []);
-      if (people.length) await refreshAssigned().catch(() => {});
-      else setAssignedRecurring([]);
+      if (people.length) {
+        await Promise.all([
+          refreshAssigned().catch(() => {}),
+          session
+            .householdRecurringClaims(today)
+            .then(setRecurringClaims)
+            .catch(() => {}),
+        ]);
+      } else {
+        setRecurringClaims([]);
+        setAssignedRecurring([]);
+      }
       setMembers(people);
       setError(false);
     } catch {
       setMembers([]);
       setError(true);
     }
-  }, [refreshAssigned, session]);
+  }, [refreshAssigned, session, today]);
   useEffect(() => {
     if (!session) return;
     void refresh();
@@ -61,6 +74,7 @@ export function useHousehold(session?: CloudSession) {
     members,
     tasks,
     assignedRecurring,
+    recurringClaims,
     session,
     refresh,
     refreshAssigned,

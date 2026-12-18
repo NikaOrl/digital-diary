@@ -223,8 +223,7 @@ export function Calendar({
         }
         setData((current) => {
           const updated = completeArchivedTask(current, task.id, date, today);
-          if (!recurrence || recurrence.ownerId || updated === current)
-            return updated;
+          if (!recurrence || updated === current) return updated;
           return {
             ...updated,
             recurringTasks: updated.recurringTasks?.map((entry) =>
@@ -348,8 +347,8 @@ export function Calendar({
                       {archived && (
                         <Text style={styles.smallLabel}>
                           {award === 'all'
-                            ? 'Цветок уже в календаре'
-                            : 'Звезда уже в календаре'}
+                            ? 'Звезда уже в календаре'
+                            : 'Цветок уже в календаре'}
                         </Text>
                       )}
                     </View>

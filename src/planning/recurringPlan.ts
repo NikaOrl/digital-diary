@@ -25,6 +25,7 @@ export function recurringPlanCandidates(
   today: string,
   ownerId?: string,
   assigned: AssignedRecurringTask[] = [],
+  claims: readonly { task_id: string; owner_id: string }[] = [],
 ): Task[] {
   return [
     ...(diary.recurringTasks ?? [])
@@ -34,7 +35,16 @@ export function recurringPlanCandidates(
   ].flatMap(({ task, ownerId: sourceOwner }) => {
     const due = nextOccurrence(task);
     const id = recurringPlacementId(task.id, today, sourceOwner);
-    if ((due && due > today) || diary.tasks.some((entry) => entry.id === id))
+    if (
+      (due && due > today) ||
+      claims.some(
+        (claim) => claim.task_id === task.id && claim.owner_id !== ownerId,
+      ) ||
+      diary.tasks.some((entry) => {
+        const placement = recurringPlacement(entry.id);
+        return placement?.taskId === task.id && placement.day === today;
+      })
+    )
       return [];
     return [
       {

@@ -1,8 +1,9 @@
 import { useMemo } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { shift } from '../../../diary';
 import { type Tracker, trackerPalettes } from '../../data/trackers';
+import { DayColorWheel } from '../../ui/DayColorWheel';
 import { styles } from '../../ui/styles';
 
 const months = [
@@ -19,13 +20,13 @@ const months = [
   'ноя',
   'дек',
 ];
-const weekdays = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
+const weekdays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 const pitch = 14;
 
 function yearGrid(year: string) {
   const first = `${year}-01-01`;
   const last = `${year}-12-31`;
-  const weekday = new Date(`${first}T12:00:00`).getDay();
+  const weekday = (new Date(`${first}T12:00:00`).getDay() + 6) % 7;
   const weeks: string[][] = [];
   for (let week = shift(first, -weekday); week <= last; week = shift(week, 7)) {
     weeks.push(Array.from({ length: 7 }, (_, index) => shift(week, index)));
@@ -33,25 +34,50 @@ function yearGrid(year: string) {
   return weeks;
 }
 
+type HeatmapProps = {
+  year: string;
+  day?: string;
+  today: string;
+  onSelectDay: (date: string) => void;
+};
+
+type DayMark = { colors: string[]; label: string };
+
 export function TrackerHeatmap({
   tracker,
-  year,
-  day,
-  today,
-}: {
-  tracker: Tracker;
-  year: string;
-  day: string;
-  today: string;
-}) {
-  const weeks = useMemo(() => yearGrid(year), [year]);
+  ...props
+}: HeatmapProps & { tracker: Tracker }) {
   const options = new Map(
     tracker.options.map((option, index) => [
       option.id,
-      { label: option.title, color: trackerPalettes[tracker.palette][index] },
+      {
+        label: option.title,
+        colors: [trackerPalettes[tracker.palette][index]],
+      },
     ]),
   );
-  const recorded = Object.keys(tracker.entries).filter((date) =>
+  const marks = new Map(
+    Object.entries(tracker.entries).flatMap(([date, id]) => {
+      const option = options.get(id);
+      return option ? [[date, option] as const] : [];
+    }),
+  );
+  return <YearHeatmap {...props} title={tracker.title} marks={marks} />;
+}
+
+export function YearHeatmap({
+  title,
+  marks,
+  year,
+  day,
+  today,
+  onSelectDay,
+}: HeatmapProps & {
+  title: string;
+  marks: ReadonlyMap<string, DayMark>;
+}) {
+  const weeks = useMemo(() => yearGrid(year), [year]);
+  const recorded = [...marks.keys()].filter((date) =>
     date.startsWith(year),
   ).length;
 
@@ -61,14 +87,14 @@ export function TrackerHeatmap({
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator
-        accessibilityLabel={`${tracker.title}, ${year}`}
+        accessibilityLabel={`${title}, ${year}`}
       >
         <View style={local.grid}>
           <View style={local.axis}>
             <View style={local.monthSlot} />
-            {weekdays.map((label, index) => (
+            {weekdays.map((label) => (
               <Text key={label} style={local.weekday}>
-                {index % 2 === 1 ? label : ''}
+                {label}
               </Text>
             ))}
           </View>
@@ -86,21 +112,40 @@ export function TrackerHeatmap({
                   )}
                 </View>
                 {week.map((date) => {
-                  const option = options.get(tracker.entries[date]);
-                  return (
-                    <View key={date} style={local.slot}>
-                      {date.startsWith(year) && (
-                        <View
-                          accessibilityLabel={`${date} · ${option?.label ?? 'Без отметки'}`}
-                          style={[
-                            local.cell,
-                            { backgroundColor: option?.color ?? '#E4E9E0' },
-                            date > today && local.future,
-                            date === day && local.selected,
-                          ]}
-                        />
+                  if (!date.startsWith(year))
+                    return <View key={date} style={local.slot} />;
+                  const mark = marks.get(date);
+                  const cell = (
+                    <View
+                      style={[
+                        local.cell,
+                        date > today && local.future,
+                        mark?.colors.length === 1 && {
+                          backgroundColor: mark.colors[0],
+                        },
+                        date === day && local.selected,
+                      ]}
+                    >
+                      {mark && mark.colors.length > 1 && (
+                        <DayColorWheel colors={mark.colors} center={false} />
                       )}
                     </View>
+                  );
+                  return date > today ? (
+                    <View key={date} style={local.slot}>
+                      {cell}
+                    </View>
+                  ) : (
+                    <Pressable
+                      key={date}
+                      accessibilityRole="button"
+                      tabIndex={date === day ? 0 : -1}
+                      accessibilityLabel={`${date} · ${mark?.label ?? 'Без отметки'}`}
+                      onPress={() => onSelectDay(date)}
+                      style={local.slot}
+                    >
+                      {cell}
+                    </Pressable>
                   );
                 })}
               </View>
@@ -131,7 +176,7 @@ const local = StyleSheet.create({
     fontSize: 12,
     color: '#465646',
   },
-  weekday: { height: pitch, fontSize: 11, color: '#465646' },
+  weekday: { height: pitch, lineHeight: pitch, fontSize: 11, color: '#465646' },
   slot: { height: pitch, justifyContent: 'center' },
   cell: {
     width: 11,
@@ -139,6 +184,8 @@ const local = StyleSheet.create({
     borderRadius: 2,
     borderWidth: 1,
     borderColor: '#263F321A',
+    overflow: 'hidden',
+    backgroundColor: '#E4E9E0',
   },
   selected: { borderWidth: 2, borderColor: '#17382A' },
   future: { opacity: 0.46 },

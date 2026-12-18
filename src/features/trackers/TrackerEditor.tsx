@@ -11,11 +11,24 @@ import { Button } from '../../ui/components';
 import { DialogActionButton, DialogActions } from '../../ui/DialogActions';
 import { DialogPanel, EditorDialog } from '../../ui/EditorDialog';
 import { styles } from '../../ui/styles';
+import { TouchPressable } from '../../ui/TouchPressable';
 
 const paletteLabels: Record<TrackerPalette, string> = {
   forest: 'Лес',
   twilight: 'Сумерки',
   ocean: 'Океан',
+  dawn: 'Рассвет',
+  lavender: 'Лаванда',
+  berry: 'Ягоды',
+  amber: 'Янтарь',
+  moss: 'Мох',
+  glacier: 'Ледник',
+  coral: 'Коралл',
+  midnight: 'Полночь',
+  terracotta: 'Терракота',
+  garden: 'Сад',
+  candy: 'Леденцы',
+  graphite: 'Графит',
 };
 
 export function TrackerEditor({
@@ -52,23 +65,38 @@ export function TrackerEditor({
           maxLength={100}
           onChangeText={setTitle}
         />
+        <Text style={styles.heading}>Палитра</Text>
         <View style={styles.row}>
           {(Object.keys(paletteLabels) as TrackerPalette[]).map((key) => (
-            <View key={key} style={styles.group}>
-              <Button
-                label={paletteLabels[key]}
-                active={palette === key}
-                onPress={() => setPalette(key)}
-              />
-              <View style={styles.row}>
-                {trackerPalettes[key].slice(0, options.length).map((color) => (
+            <TouchPressable
+              key={key}
+              accessibilityRole="button"
+              accessibilityLabel={`Палитра «${paletteLabels[key]}»`}
+              accessibilityState={{ selected: palette === key }}
+              onPress={() => setPalette(key)}
+              style={[
+                styles.button,
+                local.palette,
+                palette === key && styles.active,
+              ]}
+            >
+              <Text
+                style={[
+                  styles.smallLabel,
+                  palette === key && styles.activeLabel,
+                ]}
+              >
+                {paletteLabels[key]}
+              </Text>
+              <View style={local.paletteColors}>
+                {trackerPalettes[key].map((color) => (
                   <View
                     key={color}
-                    style={[local.swatch, { backgroundColor: color }]}
+                    style={[local.previewSwatch, { backgroundColor: color }]}
                   />
                 ))}
               </View>
-            </View>
+            </TouchPressable>
           ))}
         </View>
         <Text style={styles.heading}>Варианты ответа</Text>
@@ -152,6 +180,16 @@ export function TrackerEditor({
 }
 
 const local = StyleSheet.create({
+  palette: {
+    flexBasis: '30%',
+    flexGrow: 1,
+    minWidth: 80,
+    minHeight: 44,
+    gap: 5,
+    paddingHorizontal: 6,
+  },
+  paletteColors: { flexDirection: 'row', gap: 2 },
+  previewSwatch: { width: 8, height: 8, borderRadius: 2 },
   swatch: { width: 12, height: 12, borderRadius: 3 },
   option: { flex: 1, minWidth: 100 },
 });

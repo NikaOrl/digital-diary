@@ -56,11 +56,12 @@ Deno.serve(async (request) => {
       if (summaryError || !summary) throw new Error('Summary unavailable');
       if (morning && summary.started) continue;
 
+      const eveningSummary = !summary.started
+        ? 'План на сегодня ещё не составлен.'
+        : `Осталось дел: ${summary.remaining}. ${summary.main_done === null ? 'Главное дело не выбрано.' : summary.main_done ? 'Главное дело выполнено.' : 'Главное дело ещё не выполнено.'}`;
       const body = morning
-        ? 'Выбери главное дело и отметь настроение и энергию.'
-        : !summary.started
-          ? 'План на сегодня ещё не составлен.'
-          : `Осталось дел: ${summary.remaining}. ${summary.main_done === null ? 'Главное дело не выбрано.' : summary.main_done ? 'Главное дело выполнено.' : 'Главное дело ещё не выполнено.'}`;
+        ? 'Заполни «Старт дня»: выбери главное дело и отметь настроение и энергию.'
+        : `Если ещё остались отметки, заполни «Конец дня». ${eveningSummary}`;
 
       const { data: claimed, error: claimError } = await db
         .from('diary_push_subscriptions')

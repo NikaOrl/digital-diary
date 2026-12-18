@@ -13,20 +13,22 @@ export function EndDayWidget({
   data,
   setData,
   today,
+  day = today,
   openTrackers,
 }: {
   data: Diary;
   setData: UpdateDiary;
   today: string;
+  day?: string;
   openTrackers: () => void;
 }) {
   const trackers = data.trackers ?? [];
   const [cursor, setCursor] = useState<{ day: string; trackerId: string }>();
   const firstUnanswered = trackers.findIndex(
-    (tracker) => !tracker.entries[today],
+    (tracker) => !tracker.entries[day],
   );
   const selectedIndex =
-    cursor?.day === today
+    cursor?.day === day
       ? trackers.findIndex((tracker) => tracker.id === cursor.trackerId)
       : -1;
   const index = selectedIndex >= 0 ? selectedIndex : firstUnanswered;
@@ -34,12 +36,12 @@ export function EndDayWidget({
 
   function goTo(nextIndex: number) {
     const next = trackers[nextIndex];
-    setCursor(next ? { day: today, trackerId: next.id } : undefined);
+    setCursor(next ? { day, trackerId: next.id } : undefined);
   }
 
   return (
     <DashboardCard
-      title="Конец дня"
+      title={day === today ? 'Конец дня' : 'Конец дня (вчера)'}
       accessory={
         tracker && (
           <Text accessibilityLiveRegion="polite" style={styles.smallLabel}>
@@ -53,10 +55,10 @@ export function EndDayWidget({
           <Text style={styles.taskTitle}>{tracker.title}</Text>
           <TrackerChoices
             tracker={tracker}
-            day={today}
+            day={day}
             onChoice={(optionId) => {
               setData((current) =>
-                recordTracker(current, tracker.id, today, today, optionId),
+                recordTracker(current, tracker.id, day, today, optionId),
               );
               if (optionId) goTo(index + 1);
             }}
@@ -76,7 +78,7 @@ export function EndDayWidget({
                 accessibilityLabel="Следующий вопрос"
                 onPress={() => goTo(index + 1)}
               />
-            ) : tracker.entries[today] ? (
+            ) : tracker.entries[day] ? (
               <Button label="Готово" onPress={() => goTo(trackers.length)} />
             ) : null}
           </View>

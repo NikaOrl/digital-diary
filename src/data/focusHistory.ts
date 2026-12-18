@@ -1,21 +1,11 @@
-import {
-  type Diary,
-  focusLabels,
-  type Task,
-  taskCompletion,
-} from '../../diary';
+import { type Diary, focusLabels, type Task } from '../../diary';
 import {
   type FocusEntry,
   focusReference,
   focusReferenceForEntry,
   focusTaskIndex,
-  timedPlacementOrigin,
 } from './focusReference';
-import {
-  householdPlacementId,
-  type HouseholdTask,
-  householdTaskId,
-} from './household';
+import type { HouseholdTask } from './household';
 
 export function taskFocusEntries(
   diary: Diary,
@@ -72,71 +62,4 @@ export function focusEntryTitles(diary: Diary, shared: HouseholdTask[]) {
       ? focusLabels[entry.category]
       : 'Старая запись';
   };
-}
-
-export function focusTaskChoices(
-  diary: Diary,
-  today: string,
-  shared: HouseholdTask[],
-  ownerId?: string,
-) {
-  const choices = new Map<string, Task>();
-  const rowById = new Map(shared.map((row) => [row.id, row]));
-  for (const task of diary.tasks) {
-    if (
-      task.transferredTo ||
-      task.done ||
-      taskCompletion(task).kind !== 'focus'
-    )
-      continue;
-    const sharedId = householdTaskId(task.id);
-    if (sharedId) {
-      const row = rowById.get(sharedId);
-      if (
-        row &&
-        (row.deleted_at ||
-          row.completed_on ||
-          (row.assignee_id && row.assignee_id !== ownerId) ||
-          (row.claimed_day === today &&
-            row.claimed_by &&
-            row.claimed_by !== ownerId))
-      )
-        continue;
-      if (task.date !== today) continue;
-    }
-    const origin = timedPlacementOrigin(task.id);
-    if (origin && task.date !== today) continue;
-    const reference = focusReference(task.id, task);
-    if (
-      !choices.has(reference) ||
-      (task.date === today && task.inPlan !== false)
-    )
-      choices.set(reference, task);
-  }
-  for (const row of shared) {
-    if (
-      !ownerId ||
-      row.deleted_at ||
-      row.completed_on ||
-      !row.focus_minutes ||
-      (row.assignee_id && row.assignee_id !== ownerId) ||
-      (row.claimed_day === today &&
-        row.claimed_by &&
-        row.claimed_by !== ownerId)
-    )
-      continue;
-    const id = householdPlacementId(row.id, today);
-    const reference = focusReference(id);
-    if (!choices.has(reference))
-      choices.set(reference, {
-        id,
-        title: row.title,
-        date: today,
-        time: '',
-        done: false,
-        inPlan: false,
-        completion: { kind: 'focus', minutes: row.focus_minutes },
-      });
-  }
-  return [...choices.values()];
 }

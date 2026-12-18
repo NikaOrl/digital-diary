@@ -11,21 +11,25 @@ export function FocusProgress({
   log,
   titleForEntry,
   today,
+  goal = dailyFocusGoal,
+  currentMinutes,
 }: {
   focus: Diary['focus'];
   log?: Diary['focusLog'];
   titleForEntry: (entry: FocusEntry) => string;
   today: string;
+  goal?: number;
+  currentMinutes?: number;
 }) {
-  const current = focus[today] ?? 0;
+  const current = currentMinutes ?? focus[today] ?? 0;
   const start = startOfWeek(today);
   const week = Object.entries(focus).reduce(
     (total, [date, minutes]) =>
       date >= start && date <= today ? total + minutes : total,
     0,
   );
-  const remaining = Math.max(0, dailyFocusGoal - current);
-  const progress = Math.min(current, dailyFocusGoal);
+  const remaining = Math.max(0, goal - current);
+  const progress = Math.min(current, goal);
 
   const work = new Map<string, number>();
   for (const entry of log ?? []) {
@@ -35,31 +39,35 @@ export function FocusProgress({
   }
   return (
     <>
-      <View style={styles.progressMeta}>
-        <Text style={styles.heading}>
-          {current} из {dailyFocusGoal} мин
-        </Text>
-        <Text style={styles.smallLabel}>
-          {remaining ? `До цели ещё ${remaining} мин` : 'Цель выполнена'}
-        </Text>
-      </View>
-      <View
-        style={styles.rewardTrack}
-        accessibilityRole="progressbar"
-        accessibilityLabel="Цель фокуса на сегодня"
-        accessibilityValue={{ min: 0, now: progress, max: dailyFocusGoal }}
-      >
-        <View
-          style={[
-            styles.trackFill,
-            {
-              width: `${(progress / dailyFocusGoal) * 100}%`,
-              backgroundColor: '#A76FB2',
-              opacity: 1,
-            },
-          ]}
-        />
-      </View>
+      {goal > 0 && (
+        <>
+          <View style={styles.progressMeta}>
+            <Text style={styles.heading}>
+              {current} из {goal} мин
+            </Text>
+            <Text style={styles.smallLabel}>
+              {remaining ? `До цели ещё ${remaining} мин` : 'Цель выполнена'}
+            </Text>
+          </View>
+          <View
+            style={styles.rewardTrack}
+            accessibilityRole="progressbar"
+            accessibilityLabel="Цель фокуса на сегодня"
+            accessibilityValue={{ min: 0, now: progress, max: goal }}
+          >
+            <View
+              style={[
+                styles.trackFill,
+                {
+                  width: `${(progress / goal) * 100}%`,
+                  backgroundColor: '#A76FB2',
+                  opacity: 1,
+                },
+              ]}
+            />
+          </View>
+        </>
+      )}
       <Text style={styles.smallLabel}>За неделю · {week} мин</Text>
       {!!work.size && (
         <View style={styles.row}>

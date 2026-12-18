@@ -31,6 +31,7 @@ export function startDayCandidates(
   rows: HouseholdTask[],
   ownerId?: string,
   assigned: AssignedRecurringTask[] = [],
+  recurringClaims?: Parameters<typeof recurringPlanCandidates>[4],
 ) {
   const relocated = relocatedTasks(rows, ownerId);
   const local = taskPlanCandidates(diary, date, relocated);
@@ -73,7 +74,13 @@ export function startDayCandidates(
       : [
           ...planned,
           ...local,
-          ...recurringPlanCandidates(diary, date, ownerId, assigned),
+          ...recurringPlanCandidates(
+            diary,
+            date,
+            ownerId,
+            assigned,
+            recurringClaims,
+          ),
           ...shared,
           ...content,
         ];

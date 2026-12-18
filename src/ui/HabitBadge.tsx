@@ -42,7 +42,8 @@ const icons: Record<
 };
 
 export const habitIconLabel = (icon: HabitIcon) => icons[icon][1];
-export const habitTint = (icon: HabitIcon = 'sprout') => icons[icon][2];
+export const habitTint = (icon: HabitIcon = 'sprout', color?: string) =>
+  color ?? icons[icon][2];
 
 export function HabitBadge({
   icon = 'sprout',

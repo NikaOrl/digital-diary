@@ -50,11 +50,11 @@ language sql stable security definer set search_path = '' as $$
   ), planned as (
     select task.id, task.done, task.completed_on,
       coalesce(task.focus_minutes, case when task.source_kind = 'content' then 25 end) as goal,
-      diary_internal.push_focus_reference(task.id, task.source_kind, task.source_id) as reference
+      diary_internal.push_focus_reference(task.id, task.source_kind, task.source_external_id) as reference
     from public.diary_day_tasks plan
     join public.diary_tasks task on (task.owner_id, task.id) = (plan.owner_id, plan.task_id)
     where plan.owner_id = recipient and plan.day = reminder_day
-      and task.transferred_to is null and task.id not like 'household:%'
+      and task.transferred_to_task_id is null and task.id not like 'household:%'
       and not exists (
         select 1 from shared where (origin_owner_id, origin_task_id) = (recipient, task.id)
       )
@@ -63,7 +63,7 @@ language sql stable security definer set search_path = '' as $$
       focus_minutes, diary_internal.push_focus_reference(id, null, null)
     from shared
   ), focus as (
-    select diary_internal.push_focus_reference(log.task_id, task.source_kind, task.source_id) as reference,
+    select diary_internal.push_focus_reference(log.task_id, task.source_kind, task.source_external_id) as reference,
       sum(log.minutes) as minutes
     from public.diary_focus_sessions log
     left join public.diary_tasks task on (task.owner_id, task.id) = (log.owner_id, log.task_id)

@@ -165,7 +165,10 @@ export function DayPlanWidget({
     const recurring = recurringPlacement(task.id);
     if (recurring) {
       const completedOn = task.done ? undefined : today;
-      if (!recurring.ownerId) {
+      if (
+        !recurring.ownerId ||
+        data.recurringTasks?.some((entry) => entry.id === recurring.taskId)
+      ) {
         setData((current) => ({
           ...markRecurringPlanTask(current, task.id, today, !task.done),
           recurringTasks: current.recurringTasks?.map((entry) =>

@@ -40,6 +40,8 @@ export function TaskList({
   }, [hasHousehold, refreshAssigned]);
   const assignedOpen =
     showAssigned && assigned.length > 0 && refreshAssigned && session;
+  const [creatingItem, setCreatingItem] = useState(false);
+  const closeItem = () => setCreatingItem(false);
   const [selectedId, setSelectedId] = useState<string>();
   const [editor, setEditor] = useState<'create' | 'edit'>();
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -62,6 +64,7 @@ export function TaskList({
               active={!assignedOpen && selected.id === list.id}
               onPress={() => {
                 setShowAssigned(false);
+                closeItem();
                 setSelectedId(list.id);
               }}
             />
@@ -78,6 +81,19 @@ export function TaskList({
           )}
         </View>
         <View style={[styles.row, local.actions]}>
+          {!assignedOpen && (
+            <Button
+              label={selected.kind === 'shopping' ? 'Покупка' : 'Дело'}
+              icon="+"
+              active
+              accessibilityLabel={
+                selected.kind === 'shopping'
+                  ? 'Добавить покупку'
+                  : 'Добавить дело'
+              }
+              onPress={() => setCreatingItem(true)}
+            />
+          )}
           <Button
             label="Список"
             icon="+"
@@ -90,7 +106,6 @@ export function TaskList({
           />
           {!assignedOpen && (
             <Button
-              label="Настройки списка"
               icon="⚙"
               accessibilityLabel={`Настройки списка «${selected.title}»`}
               style={local.action}
@@ -130,7 +145,12 @@ export function TaskList({
             confirmingDelete={editor === 'edit' && confirmDelete}
             onCancelDelete={() => setConfirmDelete(false)}
             onConfirmDelete={() => {
-              setData((current) => removeDiaryList(current, selected.id));
+              setData((current) => {
+                const updated = removeDiaryList(current, selected.id);
+                return hasHousehold
+                  ? { ...updated, tasks: current.tasks, days: current.days }
+                  : updated;
+              });
               setSelectedId(undefined);
               closeEditor();
             }}
@@ -149,6 +169,8 @@ export function TaskList({
       ) : selected.kind === 'recurring' ? (
         <RecurringList
           key={selected.id}
+          creating={creatingItem}
+          onCloseCreate={closeItem}
           list={selected}
           data={data}
           setData={setData}
@@ -157,6 +179,8 @@ export function TaskList({
       ) : selected.kind === 'shopping' ? (
         <ShoppingList
           key={selected.id}
+          creating={creatingItem}
+          onCloseCreate={closeItem}
           list={selected}
           data={data}
           setData={setData}
@@ -168,6 +192,8 @@ export function TaskList({
           )}
           <TaskItems
             key={selected.id}
+            creating={creatingItem}
+            onCloseCreate={closeItem}
             list={selected}
             data={data}
             setData={setData}
@@ -182,7 +208,7 @@ export function TaskList({
 const local = StyleSheet.create({
   toolbar: { justifyContent: 'space-between', columnGap: 20, rowGap: 8 },
   tabs: { maxWidth: '100%' },
-  actions: { marginLeft: 'auto' },
+  actions: { marginLeft: 'auto', gap: 5 },
   action: {
     backgroundColor: 'transparent',
     borderWidth: 1,

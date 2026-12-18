@@ -1,12 +1,8 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect } from 'react';
 import { useWindowDimensions } from 'react-native';
 
-import {
-  dateKey,
-  type Diary,
-  taskCompletion,
-  taskTimerMinutes,
-} from '../../diary';
+import { dateKey, type Diary } from '../../diary';
+import { prepareFocusSignal } from '../data/focusSignal';
 import { GoogleCalendar, useGoogleConnection } from '../data/googleCalendar';
 import type { CloudSession } from '../data/supabase';
 import type { UpdateDiary } from '../data/types';
@@ -14,6 +10,7 @@ import { useClock } from '../data/useClock';
 import { Household, useHousehold } from '../data/useHousehold';
 import { useStartDayPlan } from '../data/useStartDayPlan';
 import { useDiaryRouter } from '../navigation/DiaryRouter';
+import { focusPlanTasks, remainingTaskFocus } from '../planning/focusPlan';
 import { DiaryLayout } from './DiaryLayout';
 import { DiaryRouteContent } from './DiaryRouteContent';
 
@@ -26,19 +23,28 @@ export function DiaryScreen({
   setData,
   account,
   session,
+  refresh,
   status = 'На этом устройстве',
 }: { data: Diary; ready: boolean; error: string; setData: UpdateDiary } & {
   account?: ReactNode;
   session?: CloudSession;
+  refresh?: () => Promise<void>;
   status?: string;
 }) {
   const { width } = useWindowDimensions();
   const wide = width >= 920;
-  const { navigate } = useDiaryRouter();
+  const { destination, navigate } = useDiaryRouter();
   const now = useClock(ready ? data.timer : null, setData);
   const today = dateKey(new Date(now));
   const connection = useGoogleConnection(session);
-  const household = useHousehold(session);
+  const household = useHousehold(session, today);
+  const refreshHousehold = household.refresh;
+  useEffect(() => {
+    if (destination === 'tasks' || destination === 'today') {
+      void refresh?.();
+      void refreshHousehold();
+    }
+  }, [destination, refresh, refreshHousehold]);
   const startPlan = useStartDayPlan(
     data,
     setData,
@@ -50,17 +56,16 @@ export function DiaryScreen({
   const timerBusy = data.timer !== null || Boolean(data.timerRemaining);
   function openTimer(taskId: string) {
     if (timerBusy) return;
+    prepareFocusSignal();
     const at = Date.now();
     const date = dateKey(new Date(at));
     setData((current) => {
       if (current.timer !== null || current.timerRemaining) return current;
-      const task = current.tasks.find((item) => item.id === taskId);
-      if (!task || task.transferredTo) return current;
-      const completion = taskCompletion(task);
-      if (completion.kind !== 'focus') return current;
-      const remaining =
-        completion.minutes - taskTimerMinutes(current, taskId, date);
-      const minutes = remaining > 0 ? remaining : completion.minutes;
+      const task = focusPlanTasks(current, date).find(
+        (item) => item.id === taskId,
+      );
+      if (!task) return current;
+      const minutes = remainingTaskFocus(current, task, date) || 25;
       return {
         ...current,
         timer: at + minutes * 60_000,

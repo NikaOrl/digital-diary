@@ -29,7 +29,8 @@ export function useStartDayPlan(
   household: ReturnType<typeof useHousehold>,
   session?: CloudSession,
 ) {
-  const { members, tasks, assignedRecurring, refresh, error } = household;
+  const { members, tasks, assignedRecurring, recurringClaims, refresh, error } =
+    household;
   const [failedDay, setFailedDay] = useState<string>();
   const pending = useRef<string | undefined>(undefined);
 
@@ -73,6 +74,7 @@ export function useStartDayPlan(
         today,
         session?.ownerId,
         assignedRecurring,
+        recurringClaims,
       );
     const prepare = (diary: Diary) =>
       prepareStartPlan(
@@ -158,6 +160,7 @@ export function useStartDayPlan(
   }, [
     data,
     assignedRecurring,
+    recurringClaims,
     error,
     failedDay,
     members,

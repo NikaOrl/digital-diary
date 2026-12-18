@@ -10,6 +10,7 @@ import {
   moveListItem,
 } from '../planning/taskLists';
 import { Button, Card } from '../ui/components';
+import { DialogPanel, EditorDialog } from '../ui/EditorDialog';
 import { ItemActionsDialog } from '../ui/ItemActionsDialog';
 import { styles } from '../ui/styles';
 import { TaskRow } from '../ui/TaskRow';
@@ -22,8 +23,12 @@ export function ShoppingList({
   data,
   setData,
   list,
+  creating,
+  onCloseCreate,
 }: {
   data: Diary;
+  creating: boolean;
+  onCloseCreate: () => void;
   setData: UpdateDiary;
   list: Extract<DiaryList, { kind: 'shopping' }>;
 }) {
@@ -53,7 +58,12 @@ export function ShoppingList({
       needed: true,
     };
     setData((current) => addNeededItem(current, item));
+    closeCreate();
+  }
+
+  function closeCreate() {
     setTitle('');
+    onCloseCreate();
   }
 
   return (
@@ -97,23 +107,27 @@ export function ShoppingList({
             ]}
           />
         ))}
-      <View style={[styles.row, local.entry]}>
-        <TextInput
-          accessibilityLabel="Название покупки"
-          placeholder="Что нужно купить?"
-          style={[styles.input, local.input]}
-          value={title}
-          onChangeText={setTitle}
-          onSubmitEditing={add}
-        />
-        <Button
-          label="Добавить"
-          accessibilityLabel="Добавить покупку"
-          active
-          disabled={!title.trim()}
-          onPress={add}
-        />
-      </View>
+      {creating && (
+        <EditorDialog onClose={closeCreate}>
+          <DialogPanel title="Новая покупка" onClose={closeCreate}>
+            <TextInput
+              accessibilityLabel="Название покупки"
+              placeholder="Что нужно купить?"
+              style={styles.input}
+              value={title}
+              onChangeText={setTitle}
+              onSubmitEditing={add}
+            />
+            <Button
+              label="Добавить"
+              accessibilityLabel="Добавить покупку"
+              active
+              disabled={!title.trim()}
+              onPress={add}
+            />
+          </DialogPanel>
+        </EditorDialog>
+      )}
       {([true, false] as const).map((needed) => {
         const group = items.filter((item) => item.needed === needed);
         if (!group.length && !needed) return null;
@@ -161,8 +175,6 @@ export function ShoppingList({
 }
 
 const local = StyleSheet.create({
-  entry: { gap: 8, marginBottom: 8, alignItems: 'stretch' },
-  input: { flexGrow: 1, flexBasis: 185, fontSize: 16 },
   section: { gap: 6, marginTop: 4 },
   sectionHeader: { gap: 8, paddingVertical: 3 },
   sectionTitle: { fontSize: 17 },

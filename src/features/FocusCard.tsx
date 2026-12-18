@@ -8,21 +8,23 @@ import {
   taskCompletion,
   taskTimerMinutes,
 } from '../../diary';
-import {
-  focusEntryTitles,
-  focusTaskChoices,
-  hasFocusTarget,
-} from '../data/focusHistory';
-import { focusReference } from '../data/focusReference';
+import { focusEntryTitles, hasFocusTarget } from '../data/focusHistory';
+import { prepareFocusSignal } from '../data/focusSignal';
 import type { UpdateDiary } from '../data/types';
 import { Household } from '../data/useHousehold';
+import {
+  focusPlanTasks,
+  remainingTaskFocus,
+  saveFocusTimer,
+} from '../planning/focusPlan';
 import { Button } from '../ui/components';
 import { DashboardCard } from '../ui/DashboardCard';
 import { styles } from '../ui/styles';
 import { TouchPressable } from '../ui/TouchPressable';
+import { FocusDurationDialog } from './FocusDurationDialog';
 import { FocusHistory } from './FocusHistory';
 import { FocusProgress } from './FocusProgress';
-import { type FocusTarget, FocusTargetDialog } from './FocusTargetDialog';
+import { FocusTargetDialog } from './FocusTargetDialog';
 import { ManualTime } from './ManualTime';
 
 export function FocusCard({
@@ -43,28 +45,18 @@ export function FocusCard({
   const running = data.timer !== null;
   const paused = !running && (data.timerRemaining ?? 0) > 0;
   const household = useContext(Household);
-  const [target, setTarget] = useState<FocusTarget>();
+  const [targetId, setTargetId] = useState<string>();
   const [chooseTarget, setChooseTarget] = useState(false);
   const [manual, setManual] = useState(false);
   const [history, setHistory] = useState(false);
+  const [duration, setDuration] = useState<number>();
+  const [editDuration, setEditDuration] = useState(false);
   const shared = household?.tasks ?? [];
-  const timedTasks = preferred
-    ? []
-    : focusTaskChoices(data, today, shared, household?.session?.ownerId);
-  const taskId = target && 'taskId' in target ? target.taskId : undefined;
-  const selected = timedTasks.find(
-    (item) =>
-      item.id === taskId ||
-      (taskId && focusReference(item.id, item) === taskId),
-  );
-  const language =
-    target && 'language' in target
-      ? target.language
-      : !target &&
-          (data.focusCategory === 'dutch' || data.focusCategory === 'english')
-        ? data.focusCategory
-        : undefined;
-  const canChoose = !preferred && !running && !paused;
+  const planTasks = preferred ? [] : focusPlanTasks(data, today);
+  const selected = planTasks.find((item) => item.id === targetId);
+  const idle = !running && !paused;
+  const canChoose = idle && planTasks.length > 0;
+  const needsTarget = canChoose && !selected;
   const category =
     running || paused
       ? (data.focusCategory ?? 'personal')
@@ -72,11 +64,10 @@ export function FocusCard({
         ? selected.source?.kind === 'content'
           ? 'content'
           : 'personal'
-        : (preferred ?? language);
+        : preferred;
   const task =
     running || paused
-      ? (data.tasks.find((item) => item.id === data.timerTaskId) ??
-        timedTasks.find((item) => item.id === data.timerTaskId))
+      ? data.tasks.find((item) => item.id === data.timerTaskId)
       : selected;
   const label =
     task?.title ??
@@ -88,24 +79,47 @@ export function FocusCard({
   const todayEntries = (data.focusLog ?? []).filter(
     (entry) => entry.date === today,
   );
-  const completion = selected && taskCompletion(selected);
-  const outstanding =
-    selected && completion?.kind === 'focus'
-      ? completion.minutes - taskTimerMinutes(data, selected.id, today)
-      : undefined;
-  const sessionMinutes =
-    completion?.kind === 'focus'
-      ? outstanding && outstanding > 0
-        ? outstanding
-        : completion.minutes
-      : minutes;
+  const targetRemaining = selected
+    ? remainingTaskFocus(data, selected, today)
+    : 0;
+  const maxMinutes = targetRemaining || 1440;
+  const sessionMinutes = Math.min(
+    duration ?? (targetRemaining || minutes),
+    maxMinutes,
+  );
+  const progress = planTasks.reduce(
+    (result, item) => {
+      const goal = taskCompletion(item);
+      if (goal.kind === 'focus') {
+        result.goal += goal.minutes;
+        result.done += Math.min(
+          goal.minutes,
+          taskTimerMinutes(data, item.id, today),
+        );
+      }
+      return result;
+    },
+    { goal: 0, done: 0 },
+  );
+  const completed = new Set(
+    planTasks
+      .filter((item) => remainingTaskFocus(data, item, today) === 0)
+      .map((item) => item.id),
+  );
   const remaining = running
     ? Math.max(0, (data.timer ?? now) - now)
     : paused
       ? (data.timerRemaining ?? 0)
       : sessionMinutes * 60000;
   const seconds = Math.ceil(remaining / 1000);
+  const elapsedMinutes = Math.max(
+    0,
+    Math.floor(((data.timerMinutes ?? 25) * 60000 - remaining) / 60000),
+  );
+  const recordsTime = Boolean(category && (category !== 'personal' || task));
+
   function toggle() {
+    prepareFocusSignal();
     const at = Date.now();
     setData((current) => {
       if (current.timer !== null) {
@@ -113,18 +127,51 @@ export function FocusCard({
         return { ...current, timer: null, timerRemaining: current.timer - at };
       }
       const duration = current.timerRemaining;
-      if (!duration && !category) return current;
+      if (!duration && needsTarget) return current;
+      if (!duration && selected) {
+        const currentTask = focusPlanTasks(current, today).find(
+          (item) => item.id === selected.id,
+        );
+        if (!currentTask) return current;
+        const left = remainingTaskFocus(current, currentTask, today);
+        if (left && sessionMinutes > left) return current;
+      }
       return {
         ...current,
         timer: at + (duration || sessionMinutes * 60000),
         timerRemaining: undefined,
         timerMinutes: duration ? (current.timerMinutes ?? 25) : sessionMinutes,
-        focusCategory: category,
+        focusCategory: category ?? 'personal',
         timerTaskId: duration ? current.timerTaskId : selected?.id,
         timerDate: duration ? current.timerDate : today,
       };
     });
   }
+
+  const sessionControl = idle ? (
+    <Button
+      label={`${sessionMinutes} мин`}
+      accessibilityLabel="Задать длительность таймера"
+      style={[local.control, local.runButton, local.secondary]}
+      labelStyle={local.secondaryLabel}
+      onPress={() => setEditDuration(true)}
+    />
+  ) : (
+    <Button
+      label="Сбросить"
+      style={[local.control, local.runButton, local.secondary]}
+      labelStyle={local.secondaryLabel}
+      onPress={() =>
+        setData((current) => ({
+          ...current,
+          timer: null,
+          timerRemaining: undefined,
+          timerTaskId: undefined,
+          timerDate: undefined,
+        }))
+      }
+    />
+  );
 
   return (
     <>
@@ -157,6 +204,8 @@ export function FocusCard({
           log={visibleEntries}
           today={today}
           titleForEntry={titleForEntry}
+          goal={preferred ? undefined : progress.goal}
+          currentMinutes={preferred ? undefined : progress.done}
         />
         {todayEntries.length > 0 && !preferred && (
           <Button label="Записи за сегодня" onPress={() => setHistory(true)} />
@@ -177,52 +226,82 @@ export function FocusCard({
                 <Button
                   label={running ? 'Пауза' : paused ? 'Продолжить' : 'Начать'}
                   style={[local.control, local.runButton, local.primary]}
-                  disabled={!category}
+                  labelStyle={local.controlLabel}
+                  disabled={needsTarget}
                   onPress={toggle}
                 />
-                {(running || paused) && (
-                  <Button
-                    label="Сбросить"
-                    style={[local.control, local.runButton, local.secondary]}
-                    labelStyle={local.secondaryLabel}
-                    onPress={() =>
-                      setData((current) => ({
-                        ...current,
-                        timer: null,
-                        timerRemaining: undefined,
-                        timerTaskId: undefined,
-                        timerDate: undefined,
-                      }))
-                    }
-                  />
-                )}
+                {recordsTime && sessionControl}
               </View>
-              <Button
-                label="Внести время"
-                style={[local.control, local.secondary]}
-                labelStyle={local.secondaryLabel}
-                disabled={!category}
-                onPress={() => setManual(true)}
-              />
+              {!recordsTime && (
+                <View style={local.runActions}>{sessionControl}</View>
+              )}
+              {recordsTime && (
+                <Button
+                  label={
+                    idle ? 'Внести время' : `Записать ${elapsedMinutes} мин`
+                  }
+                  accessibilityLabel={
+                    idle
+                      ? 'Внести время'
+                      : `Записать ${elapsedMinutes} мин и завершить`
+                  }
+                  style={[local.control, local.secondary]}
+                  labelStyle={local.secondaryLabel}
+                  disabled={
+                    !idle &&
+                    (elapsedMinutes < 1 || (running && remaining === 0))
+                  }
+                  onPress={() => {
+                    if (idle) {
+                      setManual(true);
+                      return;
+                    }
+                    const at = Date.now();
+                    setData((current) => {
+                      if (
+                        current.timer !== data.timer ||
+                        current.timerRemaining !== data.timerRemaining
+                      )
+                        return current;
+                      if (current.timer !== null && current.timer <= at)
+                        return current;
+                      const left =
+                        current.timer === null
+                          ? (current.timerRemaining ?? 0)
+                          : current.timer - at;
+                      const logged = Math.floor(
+                        ((current.timerMinutes ?? 25) * 60000 - left) / 60000,
+                      );
+                      return logged >= 1
+                        ? saveFocusTimer(current, logged, at)
+                        : current;
+                    });
+                  }}
+                />
+              )}
             </View>
           </View>
         </View>
       </DashboardCard>
+      {editDuration && idle && (
+        <FocusDurationDialog
+          minutes={sessionMinutes}
+          max={maxMinutes}
+          close={() => setEditDuration(false)}
+          save={(value) => {
+            setDuration(value);
+            setEditDuration(false);
+          }}
+        />
+      )}
       {chooseTarget && (
         <FocusTargetDialog
-          tasks={timedTasks}
-          selected={
-            selected
-              ? { taskId: selected.id }
-              : language
-                ? { language }
-                : undefined
-          }
+          tasks={planTasks}
+          selectedId={selected?.id}
+          completed={completed}
           onSelect={(next) => {
-            if ('taskId' in next) {
-              const item = timedTasks.find((task) => task.id === next.taskId);
-              setTarget({ taskId: focusReference(next.taskId, item) });
-            } else setTarget(next);
+            setTargetId(next);
+            setDuration(undefined);
             setChooseTarget(false);
           }}
           close={() => setChooseTarget(false)}
@@ -255,7 +334,7 @@ const local = StyleSheet.create({
   category: {
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: 38,
+    minHeight: 44,
     maxWidth: '100%',
     gap: 8,
   },
@@ -276,12 +355,13 @@ const local = StyleSheet.create({
   controls: { flex: 1, minWidth: 0, gap: 6 },
   runActions: { flexDirection: 'row', gap: 6, alignItems: 'stretch' },
   control: {
-    minHeight: 38,
+    height: 44,
     alignSelf: 'stretch',
     paddingHorizontal: 5,
     borderRadius: 9,
   },
-  runButton: { flex: 1 },
+  runButton: { flex: 1, minWidth: 0 },
+  controlLabel: { fontSize: 13, textAlign: 'center' },
   primary: {
     backgroundColor: '#EDF3DB',
     borderWidth: 1,
@@ -292,5 +372,5 @@ const local = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#B8C6A971',
   },
-  secondaryLabel: { color: '#F4F7EF' },
+  secondaryLabel: { fontSize: 13, textAlign: 'center', color: '#F4F7EF' },
 });

@@ -8,13 +8,14 @@ import {
 
 import { dateKey } from '../../diary';
 import { Button, Card } from '../ui/components';
+import { DayColorWheel } from '../ui/DayColorWheel';
 import { calendarMonth, MonthWeeks } from '../ui/MonthWeeks';
 import { styles } from '../ui/styles';
 import { TouchPressable } from '../ui/TouchPressable';
 
 export const calendarArt = {
-  main: require('../ui/assets/sUhjj.png'),
-  all: require('../ui/assets/Z6VGj.png'),
+  main: require('../ui/assets/Z6VGj.png'),
+  all: require('../ui/assets/sUhjj.png'),
   mint: require('../ui/assets/CLhoc.png'),
   gold: require('../ui/assets/cHh4S.png'),
 };
@@ -55,7 +56,10 @@ export function CalendarMonth({
   sport?: ReadonlyMap<string, 'mint' | 'gold'>;
   plannedCounts?: ReadonlyMap<string, number>;
   eventDates?: ReadonlySet<string>;
-  habitCounts?: ReadonlyMap<string, { done: number; count: number }>;
+  habitCounts?: ReadonlyMap<
+    string,
+    { done: number; count: number; colors: string[] }
+  >;
   choose: (date: string) => void;
 }) {
   const wide = useWindowDimensions().width >= 920;
@@ -128,6 +132,8 @@ export function CalendarMonth({
               ? `${focus[date] ?? 0}/${goal}`
               : undefined;
           const active = selected === date;
+          const colors = habitDay?.colors ?? [];
+          const hasHabitColors = colors.length > 0;
           const actual = date === today;
           const back = active
             ? training
@@ -186,15 +192,22 @@ export function CalendarMonth({
                     height: wide ? 63 : 47,
                     backgroundColor: back,
                     borderColor: border,
-                    borderWidth: actual || training ? 2 : 1,
+                    borderWidth:
+                      actual || training || (hasHabitColors && active) ? 2 : 1,
                   },
                 ]}
               >
+                {hasHabitColors && (
+                  <View pointerEvents="none" style={local.habitMark}>
+                    <DayColorWheel colors={colors} />
+                  </View>
+                )}
                 <Text
                   style={[
                     local.number,
                     wide && { fontSize: 14 },
-                    active && local.inverse,
+                    hasHabitColors && local.habitNumber,
+                    active && !hasHabitColors && local.inverse,
                   ]}
                 >
                   {Number(date.slice(8))}
@@ -215,13 +228,22 @@ export function CalendarMonth({
                 )}
                 {!training && hasEvents && !award && (
                   <View
-                    style={[local.eventMark, active && local.inverseMark]}
+                    style={[
+                      local.eventMark,
+                      active && !hasHabitColors && local.inverseMark,
+                    ]}
                   />
                 )}
                 {(count ||
                   actual ||
                   (history && !minutes && !training && !hasEvents)) && (
-                  <Text style={[local.detail, active && local.inverse]}>
+                  <Text
+                    style={[
+                      local.detail,
+                      hasHabitColors && local.habitDetail,
+                      active && local.inverse,
+                    ]}
+                  >
                     {count || (actual ? (wide ? 'Сегодня' : 'СЕГ') : '—')}
                   </Text>
                 )}
@@ -261,7 +283,7 @@ export function CalendarMonth({
           </Text>
           {wide && (
             <Text style={styles.smallLabel}>
-              Звезда за главное. Цветок вместо звезды, когда сделано всё.
+              Цветок за главное. Звезда за все выполненные дела.
             </Text>
           )}
           <View style={styles.row}>
@@ -298,6 +320,15 @@ const local = StyleSheet.create({
     position: 'relative',
   },
   number: { fontSize: 11, fontWeight: '800', color: '#1F3A12' },
+  habitMark: { alignSelf: 'center', width: '100%', maxWidth: 31, height: 31 },
+  habitNumber: {
+    position: 'absolute',
+    top: 10,
+    left: 0,
+    right: 0,
+    textAlign: 'center',
+  },
+  habitDetail: { bottom: 1, left: 0, right: 0, textAlign: 'center' },
   eventMark: {
     position: 'absolute',
     right: 4,

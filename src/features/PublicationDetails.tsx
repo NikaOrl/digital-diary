@@ -70,7 +70,13 @@ export function PublicationDetails({
             <Button
               label="Запустить таймер"
               active
-              disabled={task.done || timerBusy}
+              disabled={
+                task.done ||
+                timerBusy ||
+                task.date !== today ||
+                task.inPlan === false ||
+                !!task.transferredTo
+              }
               onPress={openTimer}
             />
             <Button

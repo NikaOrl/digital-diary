@@ -19,7 +19,7 @@ export function DragonFlight({
       <View
         style={[local.scene, compact && local.compactScene]}
         accessibilityRole="progressbar"
-        accessibilityLabel="Прогресс дел на сегодня"
+        accessibilityLabel="Прогресс дня: дела, привычки и трекеры"
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={Math.round(progress * 100)}
@@ -49,7 +49,7 @@ export function DragonFlight({
         />
       </View>
       <Text style={styles.smallLabel}>
-        {completed} из {total} дел на сегодня
+        {completed} из {total} шагов · дела, привычки и трекеры
       </Text>
     </View>
   );

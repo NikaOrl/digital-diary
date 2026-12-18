@@ -81,6 +81,7 @@ export type Habit = {
   dates: string[];
   anchor?: string;
   icon?: HabitIcon;
+  color?: string;
   createdOn?: string;
   archivedOn?: string;
 };
@@ -237,21 +238,6 @@ export const initial: Diary = {
   focus: {},
   timer: null,
 };
-export function streak(
-  dates: string[],
-  today: string,
-  restDays: string[] = [],
-) {
-  const logged = new Set(dates);
-  const rests = new Set(restDays);
-  let day = logged.has(today) || rests.has(today) ? today : shift(today, -1);
-  let total = 0;
-  while (logged.has(day) || rests.has(day)) {
-    if (logged.has(day)) total++;
-    day = shift(day, -1);
-  }
-  return total;
-}
 
 export function taskCompletion(task: Task): TaskCompletion {
   return (
@@ -495,6 +481,8 @@ export function decode(raw: string): Diary {
         (habit.anchor === undefined || string(habit.anchor)) &&
         (habit.icon === undefined ||
           habitIcons.some((icon) => icon === habit.icon)) &&
+        (habit.color === undefined ||
+          (string(habit.color) && /^#[0-9a-f]{6}$/i.test(habit.color))) &&
         (habit.createdOn === undefined || date(habit.createdOn)) &&
         (habit.archivedOn === undefined || date(habit.archivedOn)),
     ) ||

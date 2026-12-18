@@ -1,5 +1,5 @@
 import { useContext, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text } from 'react-native';
 
 import { type Diary, type DiaryList, type RecurringTask } from '../../diary';
 import type { UpdateDiary } from '../data/types';
@@ -16,12 +16,13 @@ import {
   recurringPlanCandidates,
 } from '../planning/recurringPlan';
 import { listMoveTargets, moveListItem } from '../planning/taskLists';
-import { Button, Card } from '../ui/components';
+import { Card } from '../ui/components';
 import { ItemActionsDialog } from '../ui/ItemActionsDialog';
 import { styles } from '../ui/styles';
 import { TaskRow, TaskRowBadge } from '../ui/TaskRow';
 import { MoveListItemDialog } from './MoveListItemDialog';
 import { RecurringTaskEditor } from './RecurringTaskEditor';
+import { TaskListFilters, useAssigneeFilter } from './TaskListFilters';
 import { planFullMessage } from './today/planMessages';
 
 const dateFormat = new Intl.DateTimeFormat('ru', {
@@ -57,20 +58,25 @@ export function RecurringList({
   list,
   setData,
   today,
+  creating,
+  onCloseCreate,
 }: {
   data: Diary;
   list: Extract<DiaryList, { kind: 'recurring' }>;
   setData: UpdateDiary;
   today: string;
+  creating: boolean;
+  onCloseCreate: () => void;
 }) {
   const household = useContext(Household);
   const members = [...(household?.members ?? [])].sort((a, b) =>
     a.owner_id.localeCompare(b.owner_id),
   );
-  const [dialog, setDialog] = useState<
-    | { kind: 'edit' | 'actions' | 'move' | 'delete'; id: string }
-    | { kind: 'create' }
-  >();
+  const [dialog, setDialog] = useState<{
+    kind: 'edit' | 'actions' | 'move' | 'delete';
+    id: string;
+  }>();
+  const assigneeFilter = useAssigneeFilter(household?.session?.ownerId);
   const [showWaiting, setShowWaiting] = useState(false);
   const items = (data.recurringTasks ?? [])
     .filter((task) => task.listId === list.id)
@@ -79,13 +85,19 @@ export function RecurringList({
       (first.next ?? '').localeCompare(second.next ?? ''),
     );
   const visible = items.filter(
-    ({ next }) => Boolean(next && next > today) === showWaiting,
+    ({ task, next }) =>
+      Boolean(next && next > today) === showWaiting &&
+      (!members.length ||
+        assigneeFilter.selected.includes(task.assigneeId ?? 'unassigned')),
   );
   const selected =
     dialog && 'id' in dialog
       ? items.find(({ task }) => task.id === dialog.id)?.task
       : undefined;
-  const close = () => setDialog(undefined);
+  const close = () => {
+    setDialog(undefined);
+    onCloseCreate();
+  };
 
   function save(task: RecurringTask) {
     setData((current) => {
@@ -107,16 +119,20 @@ export function RecurringList({
           : [...tasks, task],
       };
     });
-    if (dialog?.kind === 'create') setShowWaiting(false);
+    if (creating) setShowWaiting(false);
     close();
   }
 
   const full = tasksForDay(data, today).length >= dayPlanLimit(data, today);
   const candidate =
     selected &&
-    recurringPlanCandidates(data, today, household?.session?.ownerId).find(
-      (task) => task.id === recurringPlacementId(selected.id, today),
-    );
+    recurringPlanCandidates(
+      data,
+      today,
+      household?.session?.ownerId,
+      [],
+      household?.recurringClaims,
+    ).find((task) => task.id === recurringPlacementId(selected.id, today));
 
   function toggleTask(taskId: string) {
     setData((current) => ({
@@ -137,25 +153,13 @@ export function RecurringList({
 
   return (
     <Card title={list.title}>
-      <View style={[styles.row, local.toolbar]}>
-        <View style={styles.row}>
-          <Button
-            label="К выполнению"
-            active={!showWaiting}
-            onPress={() => setShowWaiting(false)}
-          />
-          <Button
-            label="Ожидают повтора"
-            active={showWaiting}
-            onPress={() => setShowWaiting(true)}
-          />
-        </View>
-        <Button
-          label="Добавить дело"
-          icon="+"
-          onPress={() => setDialog({ kind: 'create' })}
-        />
-      </View>
+      <TaskListFilters
+        labels={['К выполнению', 'Ожидают повтора']}
+        secondary={showWaiting}
+        onChange={setShowWaiting}
+        members={members}
+        filter={assigneeFilter}
+      />
       {!visible.length && (
         <Text style={styles.muted}>
           {showWaiting
@@ -168,6 +172,14 @@ export function RecurringList({
           (member) => member.owner_id === task.assigneeId,
         );
         const assignee = members[index];
+        const claimed = household?.recurringClaims.find(
+          (entry) =>
+            entry.task_id === task.id &&
+            entry.owner_id !== household.session?.ownerId,
+        );
+        const plannedByOther = members.find(
+          (member) => member.owner_id === claimed?.owner_id,
+        );
         const interval = intervalFormats[task.unit].format(task.interval);
         const timing = next
           ? `${showWaiting ? 'Снова' : 'К выполнению с'} ${dateFormat.format(new Date(`${next}T12:00:00`))}`
@@ -177,20 +189,28 @@ export function RecurringList({
             key={task.id}
             title={task.title}
             checked={showWaiting}
+            reserved={Boolean(plannedByOther) && !showWaiting}
             strikeThrough={false}
             badge={
               members.length > 0 && (
-                <TaskRowBadge
-                  label={assignee?.display_name ?? 'Без исполнителя'}
-                  tone={
-                    assignee
-                      ? index % 2 === 0
-                        ? 'lavender'
-                        : 'mint'
-                      : 'neutral'
-                  }
-                  accessibilityLabel={`Исполнитель: ${assignee?.display_name ?? 'без исполнителя'}`}
-                />
+                <>
+                  {plannedByOther && !showWaiting && (
+                    <TaskRowBadge
+                      label={`▦ В плане · ${plannedByOther.display_name}`}
+                    />
+                  )}
+                  <TaskRowBadge
+                    label={assignee?.display_name ?? 'Без исполнителя'}
+                    tone={
+                      assignee
+                        ? index % 2 === 0
+                          ? 'lavender'
+                          : 'mint'
+                        : 'neutral'
+                    }
+                    accessibilityLabel={`Исполнитель: ${assignee?.display_name ?? 'без исполнителя'}`}
+                  />
+                </>
               )
             }
             detail={[`Интервал: ${interval}`, timing]
@@ -202,7 +222,7 @@ export function RecurringList({
           />
         );
       })}
-      {(dialog?.kind === 'create' || (dialog?.kind === 'edit' && selected)) && (
+      {(creating || (dialog?.kind === 'edit' && selected)) && (
         <RecurringTaskEditor
           key={selected?.id ?? 'new'}
           task={selected}
@@ -286,7 +306,3 @@ export function RecurringList({
     </Card>
   );
 }
-
-const local = StyleSheet.create({
-  toolbar: { justifyContent: 'space-between' },
-});

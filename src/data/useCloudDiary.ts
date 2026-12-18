@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 
 import { decode, id, initial } from '../../diary';
+import { rebaseHouseholdLists } from './rebaseHouseholdLists';
 import type { CloudSession, PendingChange, Snapshot } from './supabase';
 import type { UpdateDiary } from './types';
 
@@ -90,6 +91,7 @@ export function useCloudDiary(session: CloudSession) {
       if (!initialized || syncing.current || conflict) return;
       syncing.current = true;
       let pull = shouldPull;
+      let rebased = false;
       try {
         await writes.current.catch(() => {
           if (persisted.current !== current.current) store(current.current);
@@ -120,7 +122,19 @@ export function useCloudDiary(session: CloudSession) {
           if (!mounted.current) return;
           if (!saved) {
             const remote = await session.load();
-            if (mounted.current) setConflict(remote);
+            if (!mounted.current) return;
+            const draft = rebaseHouseholdLists(
+              snapshot.data,
+              latest(current.current),
+              remote.data,
+            );
+            if (draft && !rebased) {
+              rebased = true;
+              inFlight.current = undefined;
+              store({ snapshot: remote, changes: [{ id: id(), data: draft }] });
+              continue;
+            }
+            setConflict(remote);
             break;
           }
           store({
@@ -160,6 +174,8 @@ export function useCloudDiary(session: CloudSession) {
         window.removeEventListener('online', reconnect);
     };
   }, [sync]);
+
+  const refresh = useCallback(() => sync(true), [sync]);
 
   const pendingId = cache.changes[0]?.id;
   useEffect(() => {
@@ -209,6 +225,7 @@ export function useCloudDiary(session: CloudSession) {
     emptyCloud:
       ready && cache.snapshot.revision === 0 && cache.changes.length === 0,
     resolveConflict,
+    refresh,
     flush: () => writes.current,
   };
 }

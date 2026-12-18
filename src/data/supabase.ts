@@ -314,6 +314,13 @@ function createSession(initialCredentials: Credentials, sessionId: string) {
         await accessToken(),
       );
     },
+    async householdRecurringClaims(today: string) {
+      return request<{ task_id: string; owner_id: string }[]>(
+        '/rest/v1/rpc/diary_household_recurring_claims',
+        { plan_day: today },
+        await accessToken(),
+      );
+    },
     async householdTasks() {
       return request<HouseholdTask[]>(
         '/rest/v1/diary_household_tasks?select=*&order=created_at.asc',

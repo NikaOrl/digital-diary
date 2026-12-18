@@ -55,14 +55,14 @@ export function TaskForm({
       mode === 'none' ? undefined : { kind: mode, date },
       timed ? minutes : undefined,
     );
-    if (!task) {
+    if (!task && !onCancel) {
       setTitle('');
       setMode('none');
       setDate(today);
     }
   }
 
-  const inline = Platform.OS === 'web' && !task;
+  const inline = Platform.OS === 'web' && !task && !onCancel;
   const timingLabel = <Text style={styles.muted}>Когда выполнить?</Text>;
   const submitButton = (
     <Button

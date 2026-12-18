@@ -10,10 +10,10 @@ export function TrackerChoices({
   onChoice,
 }: {
   tracker: Tracker;
-  day: string;
+  day?: string;
   onChoice?: (optionId?: string) => void;
 }) {
-  const selected = tracker.entries[day];
+  const selected = day ? tracker.entries[day] : undefined;
 
   return (
     <View style={styles.row}>
