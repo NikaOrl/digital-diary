@@ -36,6 +36,12 @@ export function useCloudAssistant(enabled: boolean) {
 export function cloudAssistantError(error: unknown) {
   const code = error instanceof Error ? error.message : '';
   switch (code) {
+    case 'task_change_rejected':
+      return 'План или дело изменились. Проверь их и попробуй снова.';
+    case 'write_permission':
+      return 'Подключи Google Календарь заново с правом редактирования.';
+    case 'calendar_read_only':
+      return 'Не удалось найти календарь с правом записи. Проверь его название.';
     case 'not_configured':
       return 'Облачный помощник пока не подключён.';
     case 'forbidden':

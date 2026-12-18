@@ -334,7 +334,7 @@ export function Calendar({
                   <View
                     style={[
                       local.award,
-                      award === 'all' && { backgroundColor: '#F2EAF4' },
+                      award === 'main' && { backgroundColor: '#F2EAF4' },
                     ]}
                   >
                     <Image source={calendarArt[award]} style={local.sticker} />

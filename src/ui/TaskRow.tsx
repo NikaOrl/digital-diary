@@ -21,7 +21,7 @@ export function TaskRow({
   detail,
   badge,
   highlighted,
-  reserved,
+  reservedBy,
   style,
   extraAction,
   onEdit,
@@ -36,7 +36,7 @@ export function TaskRow({
   detail?: string;
   badge?: ReactNode;
   highlighted?: boolean;
-  reserved?: boolean;
+  reservedBy?: string;
   style?: StyleProp<ViewStyle>;
   extraAction?: ReactNode;
   onEdit?: () => void;
@@ -48,14 +48,20 @@ export function TaskRow({
         style={[
           styles.taskTitle,
           local.title,
-          reserved && local.reservedTitle,
+          reservedBy && local.reservedTitle,
           strikeThrough && styles.crossed,
         ]}
       >
         {title}
       </Text>
-      {(badge || detail) && (
+      {(reservedBy || badge || detail) && (
         <View style={local.metadata}>
+          {reservedBy && (
+            <TaskRowBadge
+              label={`▦ Уже в плане · ${reservedBy}`}
+              tone="reserved"
+            />
+          )}
           {badge}
           {detail && <Text style={styles.smallLabel}>{detail}</Text>}
         </View>
@@ -67,7 +73,7 @@ export function TaskRow({
       style={[
         local.row,
         highlighted && local.highlighted,
-        reserved && local.reserved,
+        reservedBy && local.reserved,
         style,
       ]}
     >
@@ -119,7 +125,7 @@ export function TaskRowBadge({
   accessibilityLabel,
 }: {
   label: string;
-  tone?: 'neutral' | 'lavender' | 'mint';
+  tone?: 'neutral' | 'lavender' | 'mint' | 'reserved';
   accessibilityLabel?: string;
 }) {
   return (
@@ -129,6 +135,7 @@ export function TaskRowBadge({
         local.badge,
         tone === 'lavender' && local.lavender,
         tone === 'mint' && local.mint,
+        tone === 'reserved' && local.reservedBadge,
       ]}
     >
       {label}
@@ -149,8 +156,19 @@ const local = StyleSheet.create({
     borderColor: '#E2E7DC',
     backgroundColor: '#F6F7F1',
   },
-  reserved: { backgroundColor: '#EDF0EB', borderColor: '#D8E0D6' },
-  reservedTitle: { color: '#526154' },
+  reserved: {
+    backgroundColor: '#F1EEE6',
+    borderColor: '#DBCDB0',
+    borderStartWidth: 4,
+    borderStartColor: '#AD792C',
+    paddingStart: 3,
+  },
+  reservedTitle: { color: '#64685D' },
+  reservedBadge: {
+    backgroundColor: '#F0D699',
+    color: '#4F3613',
+    fontWeight: '800',
+  },
   highlighted: { backgroundColor: '#F6EDF7', borderColor: '#E8D7EB' },
   summary: { flex: 1, minWidth: 0, gap: 3 },
   title: {

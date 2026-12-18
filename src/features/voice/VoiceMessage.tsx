@@ -4,6 +4,5 @@ import type { PrepareVoiceAction } from '../../planning/voiceActions';
 
 export const VoiceMessage: ComponentType<{
   context: string;
-  compact: boolean;
   prepareAction: PrepareVoiceAction;
 }> = () => null;

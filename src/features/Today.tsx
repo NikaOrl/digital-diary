@@ -10,15 +10,24 @@ import {
   toggleHabitDate,
   wordOfDay,
 } from '../../diary';
-import { useCalendarMonth } from '../data/googleCalendar';
+import { GoogleCalendar, useCalendarMonth } from '../data/googleCalendar';
 import type { UpdateDiary } from '../data/types';
 import { Household } from '../data/useHousehold';
 import { createInboxTask, tasksForDay } from '../planning/dayPlan';
+import { focusPlanTasks } from '../planning/focusPlan';
 import { startDayCandidates, startDayComplete } from '../planning/startDay';
+import { diaryLists } from '../planning/taskLists';
 import {
   type PrepareVoiceAction,
   prepareVoiceChange,
 } from '../planning/voiceActions';
+import { uniqueVoiceMatch } from '../planning/voiceActions';
+import { prepareVoiceCalendarAction } from '../planning/voiceCalendarActions';
+import { prepareVoiceNote } from '../planning/voiceNotes';
+import {
+  isVoiceTaskCommand,
+  prepareVoiceTask,
+} from '../planning/voiceTaskActions';
 import { Checkbox } from '../ui/Checkbox';
 import { Button } from '../ui/components';
 import { DashboardCard } from '../ui/DashboardCard';
@@ -63,6 +72,7 @@ export function Today({
   const { width } = useWindowDimensions();
   const columns = width >= 1200 ? 3 : width >= 640 ? 2 : 1;
   const calendar = useCalendarMonth(today);
+  const google = useContext(GoogleCalendar);
   const habits = habitsOn(data, today);
   const day = data.days[today] ?? {};
   const planGenerated = Boolean(day.planGenerated);
@@ -240,29 +250,111 @@ export function Today({
   if (endPending && evening) widgets.unshift(endWidget);
   else if (!endPending) widgets.push(endWidget);
 
-  const prepareAction: PrepareVoiceAction = ({ type, targets }, requestId) => {
-    if (type !== 'create_task') {
-      const change = prepareVoiceChange(data, type, targets, today, requestId);
+  const prepareAction: PrepareVoiceAction = (action, requestId) => {
+    const { type, targets } = action;
+    const eventAction = prepareVoiceCalendarAction(
+      action,
+      calendar.events,
+      google,
+    );
+    if (eventAction) return eventAction;
+    if (isVoiceTaskCommand(type))
+      return prepareVoiceTask({
+        type,
+        targets,
+        diary: data,
+        today,
+        household,
+        setData,
+      });
+    if (type === 'start_timer') {
+      const task = uniqueVoiceMatch(focusPlanTasks(data, today), targets[0]);
+      if (!task || timerBusy)
+        return 'Выбери дело с таймером из сегодняшнего плана и закончи текущий таймер.';
+      return {
+        description: `Начать фокус · ${task.title}`,
+        apply: () => openTimer(task.id),
+      };
+    }
+    if (type === 'pause_timer' || type === 'reset_timer') {
+      if (!timerBusy || (type === 'pause_timer' && data.timer === null))
+        return 'Сейчас нет запущенного таймера для этого действия.';
+      return {
+        description:
+          type === 'pause_timer'
+            ? 'Поставить таймер на паузу'
+            : 'Сбросить таймер',
+        apply: () =>
+          setData((current) => {
+            if (type === 'reset_timer')
+              return {
+                ...current,
+                timer: null,
+                timerRemaining: undefined,
+                timerTaskId: undefined,
+                timerDate: undefined,
+              };
+            const at = Date.now();
+            return current.timer !== null && current.timer > at
+              ? { ...current, timer: null, timerRemaining: current.timer - at }
+              : current;
+          }),
+      };
+    }
+    if (type !== 'create_task' && type !== 'create_timer_task') {
+      const change =
+        prepareVoiceChange(data, type, targets, today, requestId) ??
+        prepareVoiceNote(data, type, targets, today, requestId);
       return typeof change === 'string'
         ? change
         : {
             description: change.description,
-            apply: () => setData(change.update),
+            apply: () =>
+              setData((current) => {
+                const next = change.update(current);
+                return type === 'delete_list' && household?.members?.length
+                  ? { ...next, tasks: current.tasks, days: current.days }
+                  : next;
+              }),
           };
     }
-    const title = targets[0];
+    const [title, listName, minutes] = targets;
+    const list =
+      type === 'create_timer_task'
+        ? uniqueVoiceMatch(
+            diaryLists(data).filter((entry) => entry.kind === 'timer'),
+            listName,
+          )
+        : undefined;
+    const focusMinutes =
+      type === 'create_timer_task' ? Number(minutes) : undefined;
+    if (
+      type === 'create_timer_task' &&
+      (!list ||
+        !Number.isInteger(focusMinutes) ||
+        Number(minutes) < 1 ||
+        Number(minutes) > 1440)
+    )
+      return 'Укажи список дел по таймеру и число минут за подход.';
     return {
-      description: `Добавить в список «Дела» · ${title}`,
+      description: `Добавить в список «${list?.title ?? 'Дела'}» · ${title}${focusMinutes ? ` · ${focusMinutes} мин` : ''}`,
       apply: async () => {
-        const task = createInboxTask(title, today, undefined, requestId);
+        const task = {
+          ...createInboxTask(title, today, undefined, requestId),
+          ...(list && { listId: list.id }),
+          ...(focusMinutes && {
+            completion: { kind: 'focus' as const, minutes: focusMinutes },
+          }),
+        };
 
         if (household?.session && household.members?.length) {
           await household.session.saveHouseholdTask({
             title: task.title,
             schedule: undefined,
             assignee: null,
-            listId: 'inbox',
-            autoPlan: true,
+            listId: list?.id ?? 'inbox',
+            autoPlan: list?.kind !== 'timer' || list.planMode !== 'off',
+            focusMinutes,
             originalId: requestId,
           });
           await household.refresh();

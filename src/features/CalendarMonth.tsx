@@ -148,9 +148,9 @@ export function CalendarMonth({
                   : training === 'gold'
                     ? '#F5E7CA'
                     : award === 'all'
-                      ? '#F2EAF4'
+                      ? '#FBF3E4'
                       : award === 'main'
-                        ? '#FBF3E4'
+                        ? '#F2EAF4'
                         : entry || planned || hasEvents
                           ? '#F0F3EB'
                           : '#FFFFFF';
@@ -263,37 +263,14 @@ export function CalendarMonth({
           Золотая ячейка — все привычки отмечены.
         </Text>
       ) : (
-        <View style={local.legend}>
-          <View style={[styles.row, { gap: 16 }]}>
-            <View style={styles.row}>
-              <Image source={calendarArt.main} style={local.legendStamp} />
-              <Text style={styles.smallLabel}>Главное дело</Text>
-            </View>
-            <View style={styles.row}>
-              <Image source={calendarArt.all} style={local.legendStamp} />
-              <Text style={styles.smallLabel}>Все дела</Text>
-            </View>
-          </View>
-          <Text style={styles.smallLabel}>
-            3/5 — выполненные дела · 35/60 — фокус в минутах
-          </Text>
-          <Text style={styles.smallLabel}>
-            В будущих датах учтены задачи на дату и дедлайны · точка — событие
-            Google
-          </Text>
-          {wide && (
-            <Text style={styles.smallLabel}>
-              Цветок за главное. Звезда за все выполненные дела.
-            </Text>
-          )}
+        <View style={[styles.row, local.legend]}>
           <View style={styles.row}>
-            <Image
-              source={calendarArt.mint}
-              style={{ width: 14, height: 14 }}
-            />
-            <Text style={[styles.smallLabel, { flex: 1 }]}>
-              Обложка спорта: мятная — из расписания, золотая — вручную
-            </Text>
+            <Image source={calendarArt.main} style={local.legendStamp} />
+            <Text style={styles.smallLabel}>Главное дело</Text>
+          </View>
+          <View style={styles.row}>
+            <Image source={calendarArt.all} style={local.legendStamp} />
+            <Text style={styles.smallLabel}>Все дела</Text>
           </View>
         </View>
       )}
@@ -380,7 +357,7 @@ const local = StyleSheet.create({
     borderTopWidth: 1,
     borderColor: '#DFE5D9',
     paddingTop: 7,
-    gap: 3,
+    gap: 16,
     marginTop: 7,
   },
   legendStamp: { width: 23, height: 23 },

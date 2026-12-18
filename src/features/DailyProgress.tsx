@@ -56,11 +56,7 @@ export function DailyProgress({
       <View style={wide ? local.progressWide : local.progress}>
         <DragonFlight completed={completed} total={total} compact={wide} />
       </View>
-      <VoiceMessage
-        context={context}
-        compact={wide}
-        prepareAction={prepareAction}
-      />
+      <VoiceMessage context={context} prepareAction={prepareAction} />
     </DashboardCard>
   );
 }

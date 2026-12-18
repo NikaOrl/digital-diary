@@ -576,29 +576,21 @@ export function TaskItems({
               key={task.id}
               title={task.title}
               checked={task.done}
-              reserved={Boolean(plannedByOther) && !task.done}
+              reservedBy={!task.done ? plannedByOther?.display_name : undefined}
               onToggle={() => toggleTask(task)}
               badge={
                 shared && (
-                  <>
-                    {plannedByOther && !task.done && (
-                      <TaskRowBadge
-                        label={`▦ В плане · ${plannedByOther.display_name}`}
-                        tone="neutral"
-                      />
-                    )}
-                    <TaskRowBadge
-                      label={member?.display_name ?? 'Без исполнителя'}
-                      accessibilityLabel={`Исполнитель: ${member?.display_name ?? 'без исполнителя'}`}
-                      tone={
-                        member
-                          ? memberIndex % 2 === 0
-                            ? 'lavender'
-                            : 'mint'
-                          : 'neutral'
-                      }
-                    />
-                  </>
+                  <TaskRowBadge
+                    label={member?.display_name ?? 'Без исполнителя'}
+                    accessibilityLabel={`Исполнитель: ${member?.display_name ?? 'без исполнителя'}`}
+                    tone={
+                      member
+                        ? memberIndex % 2 === 0
+                          ? 'lavender'
+                          : 'mint'
+                        : 'neutral'
+                    }
+                  />
                 )
               }
               detail={[

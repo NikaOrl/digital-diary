@@ -189,28 +189,21 @@ export function RecurringList({
             key={task.id}
             title={task.title}
             checked={showWaiting}
-            reserved={Boolean(plannedByOther) && !showWaiting}
+            reservedBy={!showWaiting ? plannedByOther?.display_name : undefined}
             strikeThrough={false}
             badge={
               members.length > 0 && (
-                <>
-                  {plannedByOther && !showWaiting && (
-                    <TaskRowBadge
-                      label={`▦ В плане · ${plannedByOther.display_name}`}
-                    />
-                  )}
-                  <TaskRowBadge
-                    label={assignee?.display_name ?? 'Без исполнителя'}
-                    tone={
-                      assignee
-                        ? index % 2 === 0
-                          ? 'lavender'
-                          : 'mint'
-                        : 'neutral'
-                    }
-                    accessibilityLabel={`Исполнитель: ${assignee?.display_name ?? 'без исполнителя'}`}
-                  />
-                </>
+                <TaskRowBadge
+                  label={assignee?.display_name ?? 'Без исполнителя'}
+                  tone={
+                    assignee
+                      ? index % 2 === 0
+                        ? 'lavender'
+                        : 'mint'
+                      : 'neutral'
+                  }
+                  accessibilityLabel={`Исполнитель: ${assignee?.display_name ?? 'без исполнителя'}`}
+                />
               )
             }
             detail={[`Интервал: ${interval}`, timing]

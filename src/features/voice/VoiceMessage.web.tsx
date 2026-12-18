@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Linking, StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { id } from '../../../diary';
 import {
@@ -25,75 +25,45 @@ const status = {
   transcribing: 'Распознаю речь…',
 };
 
+type Proposal = { id: string; action: AssistantAction };
+
 export function VoiceMessage({
   context,
-  compact,
   prepareAction,
 }: {
   context: string;
-  compact: boolean;
   prepareAction: PrepareVoiceAction;
 }) {
-  const [expanded, setExpanded] = useState(false);
+  const [mode, setMode] = useState<'voice' | 'text'>();
   const [draft, setDraft] = useState('');
-  const [feedback, setFeedback] = useState('');
-  const [localError, setLocalError] = useState('');
+  const [messageError, setMessageError] = useState('');
   const [reply, setReply] = useState('');
-  const [proposal, setProposal] = useState<{
-    id: string;
-    action: AssistantAction;
-  }>();
+  const [proposals, setProposals] = useState<Proposal[]>([]);
   const [busy, setBusy] = useState(false);
   const [shareToday, setShareToday] = useState(false);
-  const {
-    connected,
-    supported: localEnabled,
-    session,
-    error: sessionError,
-  } = useLocalChatSession(expanded);
-  const cloud = useCloudAssistant(expanded);
-  const cloudSession = cloud.connected ? cloud.session : undefined;
-  const canSend = Boolean(cloudSession || connected);
-  const connectionLabel = cloudSession
+  const { connected, supported: localEnabled } = useLocalChatSession(
+    Boolean(mode),
+  );
+  const cloud = useCloudAssistant(Boolean(mode));
+  const cloudSession = cloud.session;
+  const canSend = Boolean(cloud.connected || connected);
+  const connectionLabel = cloud.connected
     ? 'OpenAI API подключён'
     : connected
       ? 'ChatGPT подключён'
-      : cloud.session
+      : cloudSession
         ? (cloud.error ?? 'Проверяю OpenAI API…')
-        : localEnabled && !session && !sessionError
-          ? 'Проверяю ChatGPT…'
-          : 'Войди в дневник, чтобы отправить сообщение';
-
-  const { cancel, error, phase, start, stop, supported } = useDictation(
-    (text) =>
-      setDraft((previous) =>
-        [previous.trim(), text].filter(Boolean).join(' ').slice(0, 4000),
-      ),
-    cloudSession &&
-      (async (audio, signal) => {
-        const form = new FormData();
-        form.set('audio', audio);
-        try {
-          return (
-            await cloudSession.assistant<{ text: string }>(
-              'transcribe',
-              form,
-              signal,
-            )
-          ).text;
-        } catch (failure) {
-          throw new Error(cloudAssistantError(failure), { cause: failure });
-        }
-      }),
-  );
+        : localEnabled
+          ? 'Проверяю локальное подключение…'
+          : 'Войди в дневник, чтобы пользоваться помощником';
 
   async function run(action: () => Promise<void>) {
     setBusy(true);
-    setLocalError('');
+    setMessageError('');
     try {
       await action();
     } catch (failure) {
-      setLocalError(
+      setMessageError(
         cloudSession ? cloudAssistantError(failure) : localChatError(failure),
       );
     } finally {
@@ -101,13 +71,15 @@ export function VoiceMessage({
     }
   }
 
-  function send() {
-    setProposal(undefined);
+  function send(text: string) {
+    const message = text.trim().slice(0, 4000);
+    if (!message) return;
+    setProposals([]);
+    setReply('');
     void run(async () => {
       const sharedContext = shareToday ? context : undefined;
-      const message = draft.trim();
       let result: AssistantReply;
-      if (cloudSession) {
+      if (cloudSession && (!cloud.error || !connected)) {
         result = await cloudSession.assistant<AssistantReply>('message', {
           message,
           context: sharedContext,
@@ -116,241 +88,247 @@ export function VoiceMessage({
         const local = await sendLocalMessage(message, sharedContext);
         result = {
           text: local.text,
-          action: local.action && {
-            type: 'create_task',
-            targets: [local.action.title],
-          },
+          actions: local.action
+            ? [{ type: 'create_task', targets: [local.action.title] }]
+            : [],
         };
       }
       setReply(result.text);
-      const action = parseAssistantAction(result.action);
-      if (action) setProposal({ id: id(), action });
+      setProposals(
+        (result.actions ?? (result.action ? [result.action] : [])).flatMap(
+          (item) => {
+            const action = parseAssistantAction(item);
+            return action ? [{ id: id(), action }] : [];
+          },
+        ),
+      );
     });
   }
 
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(draft.trim());
-      setFeedback('Текст скопирован. Вставь его в ChatGPT.');
-    } catch {
-      setFeedback('Выдели и скопируй текст из поля.');
-    }
-  }
-
-  const trigger = (
-    <TouchPressable
-      accessibilityRole="button"
-      accessibilityLabel={compact ? 'Диктовка' : 'Продиктовать'}
-      onPress={() => setExpanded(true)}
-      style={({ pressed }) => [local.trigger, pressed && local.triggerPressed]}
-    >
-      <View aria-hidden style={local.microphone}>
-        <View style={local.micCapsule} />
-        <View style={local.micCradle} />
-        <View style={local.micStem} />
-        <View style={local.micBase} />
-      </View>
-      <Text style={[styles.buttonLabel, local.triggerLabel]}>
-        {compact ? 'Диктовка' : 'Продиктовать'}
-      </Text>
-    </TouchPressable>
+  const { cancel, error, phase, start, stop, supported } = useDictation(
+    (text) => {
+      setDraft(text);
+      send(text);
+    },
+    cloudSession && !cloud.error
+      ? async (audio, signal) => {
+          const form = new FormData();
+          form.set('audio', audio);
+          try {
+            return (
+              await cloudSession.assistant<{ text: string }>(
+                'transcribe',
+                form,
+                signal,
+              )
+            ).text;
+          } catch (failure) {
+            throw new Error(cloudAssistantError(failure), { cause: failure });
+          }
+        }
+      : undefined,
   );
+
+  function open(next: 'voice' | 'text') {
+    setDraft('');
+    setReply('');
+    setProposals([]);
+    setMessageError('');
+    setMode(next);
+    if (next === 'voice') void start();
+  }
 
   function close() {
     if (busy) return;
-    if (phase !== 'idle') cancel();
-    setExpanded(false);
+    cancel();
+    setMode(undefined);
   }
 
-  const connectionStatus = (
-    <Text
-      accessibilityLiveRegion="polite"
-      style={[local.connection, canSend && local.connected]}
-    >
-      {connectionLabel}
-    </Text>
-  );
-  const prepared = proposal && prepareAction(proposal.action, proposal.id);
-  const composer = (
+  const prepared = proposals.map(({ id: requestId, action }) => ({
+    id: requestId,
+    change: prepareAction(action, requestId),
+  }));
+  const ready = prepared.some(({ change }) => typeof change !== 'string');
+
+  function confirm() {
+    void run(async () => {
+      for (const { id: requestId, change } of prepared) {
+        if (typeof change === 'string') continue;
+        await change.apply();
+        setProposals((current) =>
+          current.filter((item) => item.id !== requestId),
+        );
+      }
+      setReply('Подтверждённые изменения приняты.');
+    });
+  }
+
+  return (
     <>
-      <TextInput
-        accessibilityLabel="Черновик сообщения"
-        multiline
-        maxLength={4000}
-        value={draft}
-        onChangeText={(text) => {
-          setDraft(text);
-          setProposal(undefined);
-          setFeedback('');
-        }}
-        placeholder="Скажи или напиши, что хочешь спросить"
-        style={[styles.input, local.draft]}
-      />
-      <View style={styles.row}>
-        {supported && (
-          <Button
-            label={phase === 'recording' ? 'Остановить запись' : 'Записать'}
-            active
-            disabled={busy || (phase !== 'idle' && phase !== 'recording')}
-            onPress={
-              phase === 'recording'
-                ? stop
-                : () => {
-                    setProposal(undefined);
-                    void start();
-                  }
-            }
-          />
-        )}
-        {phase !== 'idle' && (
-          <Button label="Отменить запись" onPress={cancel} />
-        )}
-        <Button
-          label="Скопировать"
-          disabled={!draft.trim()}
-          onPress={() => void copy()}
-        />
-        <Button
-          label="Открыть ChatGPT"
-          onPress={() => {
-            void Linking.openURL('https://chatgpt.com/').catch(() =>
-              setFeedback('Открой chatgpt.com и вставь черновик.'),
-            );
-          }}
-        />
+      <View style={[styles.row, local.launchers]}>
+        {(['voice', 'text'] as const).map((next) => {
+          const voice = next === 'voice';
+          const label = voice ? 'Продиктовать' : 'Записать';
+          return (
+            <TouchPressable
+              key={next}
+              accessibilityRole="button"
+              accessibilityLabel={label}
+              disabled={voice && !supported}
+              onPress={() => open(next)}
+              style={({ pressed }) => [
+                local.trigger,
+                !voice && local.textTrigger,
+                pressed &&
+                  (voice ? local.triggerPressed : local.textTriggerPressed),
+                voice && !supported && styles.disabled,
+              ]}
+            >
+              <View
+                aria-hidden
+                style={[local.microphone, !voice && local.pencilBadge]}
+              >
+                {voice ? (
+                  <>
+                    <View style={local.micCapsule} />
+                    <View style={local.micCradle} />
+                    <View style={local.micStem} />
+                    <View style={local.micBase} />
+                  </>
+                ) : (
+                  <View style={local.pencil}>
+                    <View style={local.pencilTip} />
+                  </View>
+                )}
+              </View>
+              <Text
+                style={[
+                  styles.buttonLabel,
+                  local.triggerLabel,
+                  !voice && local.textTriggerLabel,
+                ]}
+              >
+                {label}
+              </Text>
+            </TouchPressable>
+          );
+        })}
       </View>
-      {canSend && (
-        <View style={styles.row}>
-          <Button
-            label={busy ? 'Жду ответ…' : 'Отправить'}
-            active
-            disabled={
-              busy || !draft.trim() || draft.length > 4000 || phase !== 'idle'
-            }
-            onPress={send}
-          />
-          <Button
-            label={
-              shareToday
-                ? 'План на сегодня включён'
-                : 'Добавить план на сегодня'
-            }
-            active={shareToday}
-            disabled={busy}
-            onPress={() => setShareToday(!shareToday)}
-          />
-        </View>
-      )}
-      {!!localError && (
-        <Text accessibilityRole="alert" style={styles.error}>
-          {localError}
-        </Text>
-      )}
-      {!!reply && (
-        <View style={local.reply}>
-          <Text style={styles.heading}>Ответ помощника</Text>
-          <Text
-            selectable
-            accessibilityLiveRegion="polite"
-            style={styles.muted}
+      {mode && (
+        <EditorDialog onClose={close}>
+          <DialogPanel
+            title={mode === 'voice' ? 'Диктовка' : 'Записать команду'}
+            journal
+            onClose={close}
           >
-            {reply}
-          </Text>
-        </View>
-      )}
-      {typeof prepared === 'string' && (
-        <Text accessibilityRole="alert" style={styles.error}>
-          {prepared}
-        </Text>
-      )}
-      {prepared && typeof prepared !== 'string' && (
-        <View style={local.reply}>
-          <Text style={styles.heading}>Подтвердить изменение</Text>
-          <Text style={styles.muted}>{prepared.description}</Text>
-          <View style={styles.row}>
-            <Button
-              label="Подтвердить"
-              active
-              disabled={busy}
-              onPress={() =>
-                void run(async () => {
-                  await prepared.apply();
-                  setProposal(undefined);
-                  setReply('Изменение принято.');
-                })
-              }
-            />
-            <Button
-              label="Отмена"
-              disabled={busy}
-              onPress={() => setProposal(undefined)}
-            />
-          </View>
-        </View>
-      )}
-      {!supported && (
-        <Text style={styles.muted}>
-          Для записи открой дневник через HTTPS или localhost в браузере с
-          доступом к микрофону.
-        </Text>
-      )}
-      {!!status[phase] && (
-        <Text accessibilityLiveRegion="polite" style={styles.muted}>
-          {status[phase]}
-        </Text>
-      )}
-      {!!error && (
-        <Text accessibilityRole="alert" style={styles.error}>
-          {error}
-        </Text>
-      )}
-      {!!feedback && (
-        <Text accessibilityLiveRegion="polite" style={styles.muted}>
-          {feedback}
-        </Text>
+            <Text accessibilityLiveRegion="polite" style={styles.smallLabel}>
+              {connectionLabel}
+            </Text>
+            {mode === 'voice' && phase === 'recording' && (
+              <Button label="Готово" active onPress={stop} />
+            )}
+            {mode === 'voice' &&
+              phase === 'idle' &&
+              !busy &&
+              (error || messageError) && (
+                <Button
+                  label="Записать заново"
+                  active
+                  onPress={() => void start()}
+                />
+              )}
+            {mode === 'text' && (
+              <>
+                <TextInput
+                  accessibilityLabel="Текст команды"
+                  autoFocus
+                  multiline
+                  maxLength={4000}
+                  value={draft}
+                  editable={!busy}
+                  onChangeText={(text) => {
+                    setDraft(text);
+                    setProposals([]);
+                  }}
+                  placeholder="Например, добавь в продукты бананы"
+                  style={[styles.input, local.draft]}
+                />
+                <View style={styles.row}>
+                  <Button
+                    label="Готово"
+                    active
+                    disabled={busy || !canSend || !draft.trim()}
+                    onPress={() => send(draft)}
+                  />
+                  <Button
+                    label="Учесть план на сегодня"
+                    active={shareToday}
+                    disabled={busy}
+                    onPress={() => setShareToday(!shareToday)}
+                  />
+                </View>
+              </>
+            )}
+            {(busy || status[phase]) && (
+              <Text accessibilityLiveRegion="polite" style={styles.muted}>
+                {busy ? 'Выполняю запрос…' : status[phase]}
+              </Text>
+            )}
+            {!!(messageError || error) && (
+              <Text accessibilityRole="alert" style={styles.error}>
+                {messageError || error}
+              </Text>
+            )}
+            {!!reply && (
+              <Text
+                selectable
+                accessibilityLiveRegion="polite"
+                style={styles.muted}
+              >
+                {reply}
+              </Text>
+            )}
+            {prepared.length > 0 && (
+              <View style={local.reply}>
+                <Text style={styles.heading}>Изменения</Text>
+                {prepared.map(({ id: requestId, change }) => (
+                  <Text
+                    key={requestId}
+                    style={
+                      typeof change === 'string' ? styles.error : styles.muted
+                    }
+                  >
+                    {typeof change === 'string' ? change : change.description}
+                  </Text>
+                ))}
+                <View style={styles.row}>
+                  {ready && (
+                    <Button
+                      label="Подтвердить"
+                      active
+                      disabled={busy}
+                      onPress={confirm}
+                    />
+                  )}
+                  <Button
+                    label="Отмена"
+                    disabled={busy}
+                    onPress={() => setProposals([])}
+                  />
+                </View>
+              </View>
+            )}
+          </DialogPanel>
+        </EditorDialog>
       )}
     </>
-  );
-
-  if (compact) {
-    return (
-      <>
-        {trigger}
-        {expanded && (
-          <EditorDialog onClose={close}>
-            <DialogPanel title="Сообщение помощнику" journal onClose={close}>
-              <View style={styles.row}>{connectionStatus}</View>
-              {composer}
-            </DialogPanel>
-          </EditorDialog>
-        )}
-      </>
-    );
-  }
-  return expanded ? (
-    <View style={[local.panel, styles.group]}>
-      <View style={styles.row}>
-        <View style={local.titleGroup}>
-          <Text style={[styles.journalHeading, local.heading]}>
-            Сообщение помощнику
-          </Text>
-          {connectionStatus}
-        </View>
-        <Button label="Свернуть" disabled={busy} onPress={close} />
-      </View>
-      {composer}
-    </View>
-  ) : (
-    <View style={[local.panel, local.summary]}>
-      <Text style={[styles.heading, local.title]}>Сообщение помощнику</Text>
-      {trigger}
-    </View>
   );
 }
 
 const local = StyleSheet.create({
+  launchers: { gap: 6 },
   trigger: {
-    minHeight: 42,
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
@@ -405,34 +383,29 @@ const local = StyleSheet.create({
     height: 1.5,
     backgroundColor: '#684374',
   },
-  panel: {
-    backgroundColor: '#EDF2E6',
-    borderColor: '#DBE5D4',
-    borderWidth: 1,
-    borderRadius: 16,
-    marginTop: 8,
-    padding: 8,
+  textTrigger: { backgroundColor: '#E6EDDF', borderColor: '#C8D7BF' },
+  textTriggerPressed: { backgroundColor: '#D6E3CD' },
+  textTriggerLabel: { color: '#304A35' },
+  pencilBadge: { backgroundColor: '#F6F8F1', justifyContent: 'center' },
+  pencil: {
+    width: 4,
+    height: 12,
+    borderRadius: 1,
+    backgroundColor: '#48644B',
+    transform: [{ rotate: '39deg' }],
   },
-  summary: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  title: { flex: 1, fontSize: 15 },
-  heading: { fontSize: 15 },
-  titleGroup: {
-    flex: 1,
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-    alignItems: 'center',
+  pencilTip: {
+    position: 'absolute',
+    bottom: -3,
+    width: 0,
+    height: 0,
+    borderLeftWidth: 2,
+    borderRightWidth: 2,
+    borderTopWidth: 3,
+    borderLeftColor: 'transparent',
+    borderRightColor: 'transparent',
+    borderTopColor: '#48644B',
   },
-  connection: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#53634E',
-    backgroundColor: '#E0E7D9',
-    borderRadius: 12,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-  },
-  connected: { color: '#25451D', backgroundColor: '#CFE6BE' },
   draft: { minHeight: 88, textAlignVertical: 'top' },
   reply: { padding: 10, backgroundColor: '#FFFFFF', borderRadius: 12, gap: 4 },
 });

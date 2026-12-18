@@ -34,6 +34,10 @@ export function useDictation(
   onText: (text: string) => void,
   cloud?: (audio: Blob, signal: AbortSignal) => Promise<string>,
 ) {
+  const callbacks = useRef({ onText, cloud });
+  useEffect(() => {
+    callbacks.current = { onText, cloud };
+  }, [onText, cloud]);
   const current = useRef<Recording | null>(null);
   const [phase, setPhase] = useState<Phase>('idle');
   const [error, setError] = useState('');
@@ -104,6 +108,7 @@ export function useDictation(
         const audio = new Blob(chunks, {
           type: recorder.mimeType || chunks[0].type,
         });
+        const { cloud } = callbacks.current;
         setPhase(cloud ? 'transcribing' : 'loading');
         const result = cloud
           ? cloud(audio, signal)
@@ -111,7 +116,7 @@ export function useDictation(
         void result
           .then((text) => {
             if (signal.aborted) return;
-            if (text) onText(text);
+            if (text) callbacks.current.onText(text);
             finish(text ? '' : 'Речь не распознана. Попробуй ещё раз.');
           })
           .catch((error: unknown) =>
