@@ -53,6 +53,7 @@ export type ShoppingItem = {
   id: string;
   listId: string;
   title: string;
+  quantity?: string;
   needed: boolean;
 };
 
@@ -422,6 +423,7 @@ export function decode(raw: string): Diary {
       (item) =>
         string(item.listId) &&
         string(item.title) &&
+        (item.quantity === undefined || string(item.quantity)) &&
         typeof item.needed === 'boolean',
     ) ||
     !optionalList(

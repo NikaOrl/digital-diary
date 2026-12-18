@@ -5,9 +5,12 @@ import { type Diary, type DiaryList, id } from '../../diary';
 import type { UpdateDiary } from '../data/types';
 import {
   addNeededItem,
+  applyShoppingRequest,
   findShoppingItem,
   listMoveTargets,
+  matchShoppingRequest,
   moveListItem,
+  shoppingProduct,
 } from '../planning/taskLists';
 import { Button, Card } from '../ui/components';
 import { DialogPanel, EditorDialog } from '../ui/EditorDialog';
@@ -33,6 +36,8 @@ export function ShoppingList({
   list: Extract<DiaryList, { kind: 'shopping' }>;
 }) {
   const [title, setTitle] = useState('');
+  const [quantity, setQuantity] = useState('');
+  const groceries = list.id === 'groceries';
   const [editingId, setEditingId] = useState<string>();
   const [actionsId, setActionsId] = useState<string>();
   const [moving, setMoving] = useState(false);
@@ -49,20 +54,32 @@ export function ShoppingList({
     setMoving(false);
   }
 
+  const ambiguous =
+    groceries &&
+    matchShoppingRequest(items, {
+      listId: list.id,
+      title,
+      quantity: quantity.trim() || undefined,
+    }).ambiguous;
+
   function add() {
-    if (!title.trim()) return;
+    if (!title.trim() || ambiguous) return;
     const item = {
       id: id(),
       listId: list.id,
       title: title.trim(),
       needed: true,
+      ...(groceries && quantity.trim() && { quantity: quantity.trim() }),
     };
-    setData((current) => addNeededItem(current, item));
+    setData((current) =>
+      (groceries ? applyShoppingRequest : addNeededItem)(current, item),
+    );
     closeCreate();
   }
 
   function closeCreate() {
     setTitle('');
+    setQuantity('');
     onCloseCreate();
   }
 
@@ -73,6 +90,7 @@ export function ShoppingList({
           key={editing.id}
           item={editing}
           items={items}
+          showQuantity={groceries || editing.quantity !== undefined}
           setData={setData}
           close={() => setEditingId(undefined)}
         />
@@ -118,11 +136,27 @@ export function ShoppingList({
               onChangeText={setTitle}
               onSubmitEditing={add}
             />
+            {groceries && (
+              <TextInput
+                accessibilityLabel="Количество"
+                placeholder="Количество · необязательно"
+                maxLength={250}
+                style={styles.input}
+                value={quantity}
+                onChangeText={setQuantity}
+                onSubmitEditing={add}
+              />
+            )}
+            {ambiguous && (
+              <Text style={styles.error}>
+                Есть несколько таких позиций. Выбери нужную и отредактируй её.
+              </Text>
+            )}
             <Button
               label="Добавить"
               accessibilityLabel="Добавить покупку"
               active
-              disabled={!title.trim()}
+              disabled={!title.trim() || ambiguous}
               onPress={add}
             />
           </DialogPanel>
@@ -150,7 +184,10 @@ export function ShoppingList({
             {group.map((item) => (
               <TaskRow
                 key={item.id}
-                title={item.title}
+                title={groceries ? shoppingProduct(item).title : item.title}
+                detail={
+                  groceries ? shoppingProduct(item).quantity : item.quantity
+                }
                 checked={!item.needed}
                 toggleOnTitle
                 onToggle={() =>

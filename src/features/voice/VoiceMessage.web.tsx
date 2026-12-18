@@ -12,7 +12,9 @@ import { Button } from '../../ui/components';
 import { DialogPanel, EditorDialog } from '../../ui/EditorDialog';
 import { styles } from '../../ui/styles';
 import { TouchPressable } from '../../ui/TouchPressable';
+import { type AssistantTurn, replyToAssistant } from './assistantConversation';
 import { localChatError, sendLocalMessage } from './localChatGPT.web';
+import { keepPlanIntent } from './planCommandIntent';
 import { cloudAssistantError, useCloudAssistant } from './useCloudAssistant';
 import { useDictation } from './useDictation.web';
 import { useLocalChatSession } from './useLocalChatSession.web';
@@ -30,17 +32,20 @@ type Proposal = { id: string; action: AssistantAction };
 export function VoiceMessage({
   context,
   prepareAction,
+  stretch,
 }: {
   context: string;
   prepareAction: PrepareVoiceAction;
+  stretch: boolean;
 }) {
   const [mode, setMode] = useState<'voice' | 'text'>();
   const [draft, setDraft] = useState('');
   const [messageError, setMessageError] = useState('');
   const [reply, setReply] = useState('');
+  const [turn, setTurn] = useState<AssistantTurn>();
+  const [replying, setReplying] = useState(false);
   const [proposals, setProposals] = useState<Proposal[]>([]);
   const [busy, setBusy] = useState(false);
-  const [shareToday, setShareToday] = useState(false);
   const { connected, supported: localEnabled } = useLocalChatSession(
     Boolean(mode),
   );
@@ -72,20 +77,22 @@ export function VoiceMessage({
   }
 
   function send(text: string) {
-    const message = text.trim().slice(0, 4000);
-    if (!message) return;
-    setProposals([]);
-    setReply('');
+    const user = text.trim().slice(0, 4000);
+    if (!user) return;
+    const message = replyToAssistant(
+      user,
+      turn,
+      proposals.map(({ action }) => action),
+    );
     void run(async () => {
-      const sharedContext = shareToday ? context : undefined;
       let result: AssistantReply;
       if (cloudSession && (!cloud.error || !connected)) {
         result = await cloudSession.assistant<AssistantReply>('message', {
           message,
-          context: sharedContext,
+          context,
         });
       } else {
-        const local = await sendLocalMessage(message, sharedContext);
+        const local = await sendLocalMessage(message, context);
         result = {
           text: local.text,
           actions: local.action
@@ -93,15 +100,23 @@ export function VoiceMessage({
             : [],
         };
       }
+      setTurn({
+        user: turn ? [turn.user, user].join(' · ').slice(-4000) : user,
+        assistant: result.text,
+      });
       setReply(result.text);
-      setProposals(
-        (result.actions ?? (result.action ? [result.action] : [])).flatMap(
-          (item) => {
-            const action = parseAssistantAction(item);
-            return action ? [{ id: id(), action }] : [];
-          },
-        ),
-      );
+      setReplying(false);
+      setDraft('');
+      const actions = (
+        result.actions ?? (result.action ? [result.action] : [])
+      ).flatMap((item) => {
+        const action = parseAssistantAction(item);
+        return action ? [action] : [];
+      });
+      const proposed = keepPlanIntent(user, actions);
+      if (proposed !== actions)
+        setReply('Проверь изменение в плане на сегодня.');
+      setProposals(proposed.map((action) => ({ id: id(), action })));
     });
   }
 
@@ -132,6 +147,8 @@ export function VoiceMessage({
   function open(next: 'voice' | 'text') {
     setDraft('');
     setReply('');
+    setTurn(undefined);
+    setReplying(false);
     setProposals([]);
     setMessageError('');
     setMode(next);
@@ -150,6 +167,22 @@ export function VoiceMessage({
   }));
   const ready = prepared.some(({ change }) => typeof change !== 'string');
 
+  function openReply() {
+    setDraft('');
+    setMessageError('');
+    setReplying(true);
+    if (mode === 'voice') void start();
+  }
+
+  function switchMode(next: 'voice' | 'text') {
+    if (mode === next || busy || phase !== 'idle') return;
+    cancel();
+    setMessageError('');
+    setMode(next);
+    if (next === 'voice') setReplying(false);
+  }
+
+  const offerReply = Boolean(turn && !replying && phase === 'idle' && !busy);
   function confirm() {
     void run(async () => {
       for (const { id: requestId, change } of prepared) {
@@ -159,13 +192,15 @@ export function VoiceMessage({
           current.filter((item) => item.id !== requestId),
         );
       }
+      setTurn(undefined);
+      setReplying(false);
       setReply('Подтверждённые изменения приняты.');
     });
   }
 
   return (
     <>
-      <View style={[styles.row, local.launchers]}>
+      <View style={[styles.row, stretch && local.stretchRow]}>
         {(['voice', 'text'] as const).map((next) => {
           const voice = next === 'voice';
           const label = voice ? 'Продиктовать' : 'Записать';
@@ -179,6 +214,7 @@ export function VoiceMessage({
               style={({ pressed }) => [
                 local.trigger,
                 !voice && local.textTrigger,
+                stretch && local.stretchButton,
                 pressed &&
                   (voice ? local.triggerPressed : local.textTriggerPressed),
                 voice && !supported && styles.disabled,
@@ -186,7 +222,11 @@ export function VoiceMessage({
             >
               <View
                 aria-hidden
-                style={[local.microphone, !voice && local.pencilBadge]}
+                style={[
+                  local.microphone,
+                  !voice && local.pencilBadge,
+                  stretch && local.mobileBadge,
+                ]}
               >
                 {voice ? (
                   <>
@@ -206,6 +246,7 @@ export function VoiceMessage({
                   styles.buttonLabel,
                   local.triggerLabel,
                   !voice && local.textTriggerLabel,
+                  stretch && local.mobileLabel,
                 ]}
               >
                 {label}
@@ -224,23 +265,51 @@ export function VoiceMessage({
             <Text accessibilityLiveRegion="polite" style={styles.smallLabel}>
               {connectionLabel}
             </Text>
-            {mode === 'voice' && phase === 'recording' && (
+            <View style={local.modeSwitch} accessibilityLabel="Режим ввода">
+              {(['voice', 'text'] as const).map((next) => {
+                const label = next === 'voice' ? 'Голосом' : 'Текстом';
+                return (
+                  <TouchPressable
+                    key={next}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: next === mode }}
+                    disabled={
+                      busy ||
+                      phase !== 'idle' ||
+                      (next === 'voice' && !supported)
+                    }
+                    onPress={() => switchMode(next)}
+                    style={[
+                      local.modeOption,
+                      next === mode && local.modeSelected,
+                    ]}
+                  >
+                    <Text style={styles.buttonLabel}>{label}</Text>
+                  </TouchPressable>
+                );
+              })}
+            </View>
+            {phase === 'recording' && (
               <Button label="Готово" active onPress={stop} />
             )}
             {mode === 'voice' &&
               phase === 'idle' &&
               !busy &&
-              (error || messageError) && (
+              (!turn || (replying && (error || messageError))) && (
                 <Button
-                  label="Записать заново"
+                  label={
+                    error || messageError ? 'Записать заново' : 'Начать запись'
+                  }
                   active
                   onPress={() => void start()}
                 />
               )}
-            {mode === 'text' && (
+            {mode === 'text' && (!turn || replying) && phase === 'idle' && (
               <>
                 <TextInput
-                  accessibilityLabel="Текст команды"
+                  accessibilityLabel={
+                    replying ? 'Текст уточнения' : 'Текст команды'
+                  }
                   autoFocus
                   multiline
                   maxLength={4000}
@@ -248,9 +317,12 @@ export function VoiceMessage({
                   editable={!busy}
                   onChangeText={(text) => {
                     setDraft(text);
-                    setProposals([]);
                   }}
-                  placeholder="Например, добавь в продукты бананы"
+                  placeholder={
+                    replying
+                      ? 'Напиши уточнение'
+                      : 'Например, добавь в продукты бананы'
+                  }
                   style={[styles.input, local.draft]}
                 />
                 <View style={styles.row}>
@@ -259,12 +331,6 @@ export function VoiceMessage({
                     active
                     disabled={busy || !canSend || !draft.trim()}
                     onPress={() => send(draft)}
-                  />
-                  <Button
-                    label="Учесть план на сегодня"
-                    active={shareToday}
-                    disabled={busy}
-                    onPress={() => setShareToday(!shareToday)}
                   />
                 </View>
               </>
@@ -288,6 +354,9 @@ export function VoiceMessage({
                 {reply}
               </Text>
             )}
+            {offerReply && !prepared.length && (
+              <Button label="Ответить" onPress={openReply} />
+            )}
             {prepared.length > 0 && (
               <View style={local.reply}>
                 <Text style={styles.heading}>Изменения</Text>
@@ -306,9 +375,12 @@ export function VoiceMessage({
                     <Button
                       label="Подтвердить"
                       active
-                      disabled={busy}
+                      disabled={busy || replying || phase !== 'idle'}
                       onPress={confirm}
                     />
+                  )}
+                  {offerReply && (
+                    <Button label="Ответить" onPress={openReply} />
                   )}
                   <Button
                     label="Отмена"
@@ -326,7 +398,33 @@ export function VoiceMessage({
 }
 
 const local = StyleSheet.create({
-  launchers: { gap: 6 },
+  modeSwitch: {
+    flexDirection: 'row',
+    alignSelf: 'flex-start',
+    gap: 2,
+    padding: 2,
+    borderRadius: 13,
+    backgroundColor: '#EFF2EA',
+  },
+  modeOption: {
+    minHeight: 44,
+    paddingHorizontal: 13,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderRadius: 11,
+  },
+  modeSelected: { backgroundColor: '#DDE8D6' },
+  stretchRow: { alignSelf: 'stretch', flexWrap: 'nowrap' },
+  stretchButton: {
+    flex: 1,
+    minWidth: 0,
+    justifyContent: 'center',
+    gap: 5,
+    paddingLeft: 5,
+    paddingRight: 5,
+  },
+  mobileBadge: { width: 25 },
+  mobileLabel: { fontSize: 13 },
   trigger: {
     minHeight: 44,
     flexDirection: 'row',

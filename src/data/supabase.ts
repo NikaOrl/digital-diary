@@ -414,6 +414,17 @@ function createSession(initialCredentials: Credentials, sessionId: string) {
         await accessToken(),
       );
     },
+    async replaceHouseholdPlanTask(
+      removeId: string,
+      addId: string,
+      today: string,
+    ) {
+      return request<boolean>(
+        '/rest/v1/rpc/replace_diary_household_plan_task',
+        { remove_task_id: removeId, add_task_id: addId, plan_day: today },
+        await accessToken(),
+      );
+    },
     async planHouseholdTask(id: string, today: string, add: boolean) {
       return request<boolean>(
         '/rest/v1/rpc/plan_diary_list_task',

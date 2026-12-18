@@ -177,7 +177,12 @@ export function sortTasksBySchedule(
 }
 
 const normalizedTitle = (title: string) =>
-  title.normalize('NFKC').trim().replace(/\s+/g, ' ').toLocaleLowerCase('ru');
+  title
+    .normalize('NFKC')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .toLocaleLowerCase('ru')
+    .replaceAll('ё', 'е');
 
 export function findShoppingItem(
   items: readonly ShoppingItem[],
@@ -193,10 +198,94 @@ export function findShoppingItem(
   );
 }
 
+const amount =
+  /(?:\d+(?:[.,]\d+)?|один|одна|одно|два|две|три|четыре|пять|пол|полтора|полторы)\s*(?:мл|миллилитр(?:а|ов)?|л|литр(?:а|ов)?|кг|килограмм(?:а|ов)?|г|грамм(?:а|ов)?|шт(?:ук[аи]?)?|бутыл(?:ка|ки|ок)|упаков(?:ка|ки|ок)|пач(?:ка|ки|ек))/u;
+const trailingAmount = new RegExp(
+  `(?:\\s*[(,–—-]\\s*|\\s+)${amount.source}\\.?\\s*\\)?$`,
+  'u',
+);
+const leadingAmount = new RegExp(`^${amount.source}\\.?\\s+`, 'u');
+
+export function shoppingProduct(
+  item: Pick<ShoppingItem, 'title' | 'quantity'>,
+) {
+  if (item.quantity !== undefined) return item;
+  const title = item.title.trim();
+  const trailing = trailingAmount.exec(title.toLocaleLowerCase('ru'));
+  const leading = leadingAmount.exec(title.toLocaleLowerCase('ru'));
+  const fragment = trailing || leading;
+  if (!fragment) return { title };
+  const quantity = title
+    .slice(fragment.index, fragment.index + fragment[0].length)
+    .trim()
+    .replace(/^[(:,–—-]\s*|\s*\)$/g, '')
+    .trim();
+  return {
+    title: (
+      title.slice(0, fragment.index) +
+      title.slice(fragment.index + fragment[0].length)
+    ).trim(),
+    quantity,
+  };
+}
+
+export function matchShoppingRequest(
+  items: readonly ShoppingItem[],
+  draft: Pick<ShoppingItem, 'listId' | 'title' | 'quantity'>,
+) {
+  const product = shoppingProduct(draft);
+  const name = normalizedTitle(product.title);
+  const matches = items.filter(
+    (item) =>
+      item.listId === draft.listId &&
+      normalizedTitle(shoppingProduct(item).title) === name,
+  );
+  const exact =
+    matches.find(
+      (item) => item.needed && normalizedTitle(item.title) === name,
+    ) ?? matches.find((item) => normalizedTitle(item.title) === name);
+  if (!exact && matches.length > 1) return { ambiguous: true, product };
+  const item = exact ?? matches[0];
+  const existing = item && shoppingProduct(item);
+  return {
+    item,
+    product: existing
+      ? {
+          title: existing.title,
+          quantity: product.quantity ?? existing.quantity,
+        }
+      : product,
+  };
+}
+
+export function applyShoppingRequest(
+  diary: Diary,
+  request: ShoppingItem,
+): Diary {
+  const items = diary.shoppingItems ?? [];
+  const match = matchShoppingRequest(items, request);
+  if (match.ambiguous) return diary;
+  const { item: existing, product } = match;
+  if (!existing) return addNeededItem(diary, { ...request, ...product });
+  if (
+    existing.needed &&
+    existing.title === product.title &&
+    existing.quantity === product.quantity
+  )
+    return diary;
+  return {
+    ...diary,
+    shoppingItems: items.map((item) =>
+      item.id === existing.id ? { ...item, ...product, needed: true } : item,
+    ),
+  };
+}
+
 export function renameShoppingItem(
   diary: Diary,
   item: ShoppingItem,
   title: string,
+  quantity?: string,
 ): Diary {
   const shoppingItems = diary.shoppingItems ?? [];
   const name = title.trim();
@@ -209,7 +298,11 @@ export function renameShoppingItem(
     ...diary,
     shoppingItems: shoppingItems.map((entry) =>
       entry.id === item.id && entry.listId === item.listId
-        ? { ...entry, title: name }
+        ? {
+            ...entry,
+            title: name,
+            ...(quantity !== undefined && { quantity: quantity.trim() }),
+          }
         : entry,
     ),
   };
@@ -218,9 +311,15 @@ export function renameShoppingItem(
 export function addNeededItem(diary: Diary, item: ShoppingItem): Diary {
   if (!item.title.trim()) return diary;
   const items = diary.shoppingItems ?? [];
+  if (
+    findShoppingItem(
+      items.filter((entry) => entry.needed),
+      item,
+    )
+  )
+    return diary;
   const existing = findShoppingItem(items, item);
   if (!existing) return { ...diary, shoppingItems: [...items, item] };
-  if (existing.needed) return diary;
   return {
     ...diary,
     shoppingItems: items.map((current) =>

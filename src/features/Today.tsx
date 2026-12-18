@@ -25,6 +25,10 @@ import { uniqueVoiceMatch } from '../planning/voiceActions';
 import { prepareVoiceCalendarAction } from '../planning/voiceCalendarActions';
 import { prepareVoiceNote } from '../planning/voiceNotes';
 import {
+  matchSpokenTask,
+  prepareVoiceReplacement,
+} from '../planning/voicePlanReplacement';
+import {
   isVoiceTaskCommand,
   prepareVoiceTask,
 } from '../planning/voiceTaskActions';
@@ -258,6 +262,14 @@ export function Today({
       google,
     );
     if (eventAction) return eventAction;
+    if (type === 'replace_task_today')
+      return prepareVoiceReplacement({
+        targets,
+        data,
+        today,
+        household,
+        setData,
+      });
     if (isVoiceTaskCommand(type))
       return prepareVoiceTask({
         type,
@@ -303,8 +315,14 @@ export function Today({
     }
     if (type !== 'create_task' && type !== 'create_timer_task') {
       const change =
-        prepareVoiceChange(data, type, targets, today, requestId) ??
-        prepareVoiceNote(data, type, targets, today, requestId);
+        prepareVoiceChange(
+          data,
+          type,
+          targets,
+          today,
+          requestId,
+          action.quantities,
+        ) ?? prepareVoiceNote(data, type, targets, today, requestId);
       return typeof change === 'string'
         ? change
         : {
@@ -336,6 +354,22 @@ export function Today({
         Number(minutes) > 1440)
     )
       return 'Укажи список дел по таймеру и число минут за подход.';
+    const duplicate = matchSpokenTask(
+      [
+        ...data.tasks.filter(
+          (task) =>
+            !task.done &&
+            !task.transferredTo &&
+            !task.id.startsWith('household:'),
+        ),
+        ...(household?.tasks ?? []).filter(
+          (task) => !task.deleted_at && !task.completed_on,
+        ),
+      ],
+      title,
+    );
+    if (duplicate)
+      return `Дело «${duplicate.title}» уже есть. Его можно добавить в план на сегодня.`;
     return {
       description: `Добавить в список «${list?.title ?? 'Дела'}» · ${title}${focusMinutes ? ` · ${focusMinutes} мин` : ''}`,
       apply: async () => {
@@ -393,14 +427,11 @@ export function Today({
         wide={wide}
         prepareAction={prepareAction}
         context={[
-          today,
+          `План пользователя на ${today}`,
           ...tasks.map(
             (task) =>
-              `Дело: ${task.title}${taskDoneForDay(data, task, today) ? ' (выполнено)' : ''}`,
+              `Дело: ${task.title}${task.id === day.mainTaskId ? ' (главное)' : ''}${taskDoneForDay(data, task, today) ? ' (выполнено)' : ' (не выполнено)'}`,
           ),
-          ...calendar.events
-            .filter((event) => event.date === today)
-            .map((event) => `Событие: ${event.time} — ${event.title}`),
         ]
           .join('\n')
           .slice(0, 3000)}

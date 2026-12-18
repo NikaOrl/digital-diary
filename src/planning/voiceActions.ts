@@ -7,10 +7,11 @@ import {
 } from '../data/trackers';
 import { markRecurringPlanTask, recurringPlacementId } from './recurringPlan';
 import {
-  addNeededItem,
+  applyShoppingRequest,
   diaryLists,
   findShoppingItem,
   listMoveTargets,
+  matchShoppingRequest,
   moveDiaryListFirst,
   moveListItem,
   renameShoppingItem,
@@ -54,6 +55,7 @@ export function prepareVoiceChange(
   targets: readonly string[],
   today: string,
   requestId: string,
+  quantities?: AssistantAction['quantities'],
 ): VoiceChange | string | undefined {
   const [target, argument] = targets;
   switch (action) {
@@ -65,16 +67,27 @@ export function prepareVoiceChange(
       const products = targets.map((title, index) => ({
         id: `${requestId}-${index}`,
         listId: list.id,
-        title,
+        title: title[0].toLocaleUpperCase('ru') + title.slice(1),
+        quantity: quantities?.[index] ?? undefined,
         needed: true,
       }));
+      const matches = products.map((product) =>
+        matchShoppingRequest(diary.shoppingItems ?? [], product),
+      );
+      if (matches.some((match) => match.ambiguous))
+        return 'В списке есть несколько вариантов этого товара. Уточни, какую позицию обновить.';
+      const labels = products.map((product, index) => {
+        const { item, product: next } = matches[index];
+        const quantity = next.quantity ? ` · ${next.quantity}` : '';
+        return `${item ? next.title : product.title}${quantity}`;
+      });
       return {
-        description: `${list.title} · нужно купить: ${targets.join(', ')}`,
+        description: `${list.title} · нужно купить: ${labels.join(', ')}`,
         update: (current) =>
           diaryLists(current).some(
             (item) => item.id === list.id && item.kind === 'shopping',
           )
-            ? products.reduce(addNeededItem, current)
+            ? products.reduce(applyShoppingRequest, current)
             : current,
       };
     }

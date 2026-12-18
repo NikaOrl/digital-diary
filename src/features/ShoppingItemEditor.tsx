@@ -3,7 +3,11 @@ import { Text, TextInput } from 'react-native';
 
 import type { ShoppingItem } from '../../diary';
 import type { UpdateDiary } from '../data/types';
-import { findShoppingItem, renameShoppingItem } from '../planning/taskLists';
+import {
+  findShoppingItem,
+  renameShoppingItem,
+  shoppingProduct,
+} from '../planning/taskLists';
 import { DialogActionButton, DialogActions } from '../ui/DialogActions';
 import { DialogPanel, EditorDialog } from '../ui/EditorDialog';
 import { styles } from '../ui/styles';
@@ -11,15 +15,19 @@ import { styles } from '../ui/styles';
 export function ShoppingItemEditor({
   item,
   items,
+  showQuantity,
   setData,
   close,
 }: {
   item: ShoppingItem;
   items: ShoppingItem[];
+  showQuantity: boolean;
   setData: UpdateDiary;
   close: () => void;
 }) {
-  const [title, setTitle] = useState(item.title);
+  const product = showQuantity ? shoppingProduct(item) : item;
+  const [title, setTitle] = useState(product.title);
+  const [quantity, setQuantity] = useState(product.quantity ?? '');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const duplicate = Boolean(
     findShoppingItem(items, { ...item, title }, item.id),
@@ -28,7 +36,14 @@ export function ShoppingItemEditor({
 
   function save() {
     if (!canSave) return;
-    setData((current) => renameShoppingItem(current, item, title));
+    setData((current) =>
+      renameShoppingItem(
+        current,
+        item,
+        title,
+        showQuantity ? quantity : undefined,
+      ),
+    );
     close();
   }
 
@@ -67,6 +82,17 @@ export function ShoppingItemEditor({
             onChangeText={setTitle}
             onSubmitEditing={save}
           />
+          {showQuantity && (
+            <TextInput
+              accessibilityLabel="Количество"
+              placeholder="Количество · необязательно"
+              maxLength={250}
+              style={styles.input}
+              value={quantity}
+              onChangeText={setQuantity}
+              onSubmitEditing={save}
+            />
+          )}
           {duplicate && (
             <Text accessibilityRole="alert" style={styles.error}>
               Такая покупка уже есть в этом списке.

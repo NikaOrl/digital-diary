@@ -11,6 +11,7 @@ export const assistantActionTypes = [
   'assign_task',
   'add_task_to_today',
   'remove_task_from_today',
+  'replace_task_today',
   'make_task_main',
   'buy_groceries',
   'rename_grocery',
@@ -55,6 +56,7 @@ export const assistantActionTypes = [
 export type AssistantAction = {
   type: (typeof assistantActionTypes)[number];
   targets: string[];
+  quantities?: (string | null)[];
 };
 
 export type AssistantReply = {
@@ -67,12 +69,13 @@ export function parseAssistantAction(
   value: unknown,
 ): AssistantAction | undefined {
   if (!value || typeof value !== 'object') return;
-  const { type, targets } = value as Partial<AssistantAction>;
+  const { type, targets, quantities } = value as Partial<AssistantAction>;
   if (!type || !assistantActionTypes.includes(type) || !Array.isArray(targets))
     return;
   const counts: Partial<Record<AssistantAction['type'], number>> = {
     rename_task: 2,
     move_task: 2,
+    replace_task_today: 2,
     assign_task: 2,
     rename_grocery: 2,
     move_grocery: 2,
@@ -109,5 +112,24 @@ export function parseAssistantAction(
     )
   )
     return;
-  return { type, targets: targets.map((item) => item.trim()) };
+  if (
+    type === 'need_groceries' &&
+    quantities !== null &&
+    quantities !== undefined &&
+    (!Array.isArray(quantities) ||
+      quantities.length !== targets.length ||
+      quantities.some(
+        (value) =>
+          value !== null && (typeof value !== 'string' || value.length > 250),
+      ))
+  )
+    return;
+  return {
+    type,
+    targets: targets.map((item) => item.trim()),
+    ...(type === 'need_groceries' &&
+      quantities && {
+        quantities: quantities.map((value) => value?.trim() || null),
+      }),
+  };
 }

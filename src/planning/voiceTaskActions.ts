@@ -22,6 +22,7 @@ import {
   taskListId,
 } from './taskLists';
 import { type PrepareVoiceAction, uniqueVoiceMatch } from './voiceActions';
+import { matchSpokenTask } from './voicePlanReplacement';
 
 const taskCommands = [
   'complete_task',
@@ -67,6 +68,34 @@ export function prepareVoiceTask({
       .map((task) => task.origin_task_id),
   );
   const planned = tasksForDay(diary, today);
+  if (type === 'remove_task_from_today' || type === 'make_task_main') {
+    const task = matchSpokenTask(
+      planned.filter((entry) => !entry.transferredTo),
+      title,
+    );
+    if (!task) return 'Уточни название дела из плана на сегодня.';
+    const removing = type === 'remove_task_from_today';
+    return {
+      description: `${removing ? 'Убрать из плана' : 'Сделать главным'} «${task.title}»`,
+      apply: async () => {
+        const sharedId = householdTaskId(task.id);
+        if (
+          removing &&
+          sharedId &&
+          (!session ||
+            !(await session.planHouseholdTask(sharedId, today, false)))
+        )
+          throw new Error('task_change_rejected');
+        setData((current) =>
+          removing
+            ? removeFromDay(current, task.id, today)
+            : makePlannedTaskMain(current, task.id, today),
+        );
+        if (removing && sharedId) await household?.refresh();
+      },
+    };
+  }
+
   const localTasks = diary.tasks.filter(
     (task) =>
       !task.transferredTo &&
@@ -77,7 +106,7 @@ export function prepareVoiceTask({
       task.source?.kind !== 'content' &&
       (task.inPlan === false || task.date >= today),
   );
-  const target = uniqueVoiceMatch(
+  const target = matchSpokenTask(
     [
       ...localTasks.map((task) => ({
         title: task.title,
@@ -206,47 +235,36 @@ export function prepareVoiceTask({
               })),
       };
     }
-    case 'add_task_to_today':
-    case 'remove_task_from_today': {
-      const add = type === 'add_task_to_today';
-      if (add && !diary.days[today]?.planGenerated)
+    case 'add_task_to_today': {
+      if (!diary.days[today]?.planGenerated)
         return 'Сначала заполни «Старт дня».';
-      if (add && planned.length >= dayPlanLimit(diary, today))
+      if (
+        planned.some(
+          (task) =>
+            task.id === taskId || timedPlacementOrigin(task.id) === taskId,
+        )
+      )
+        return 'Это дело уже в сегодняшнем плане.';
+      if (planned.length >= dayPlanLimit(diary, today))
         return 'На сегодня уже достаточно дел.';
       if (
-        add &&
         (row?.kind === 'tasks' || row?.kind === 'timer') &&
         row.planMode === 'off'
       )
         return 'Этот список отключён для плана дня.';
-      const taken = [
-        shared?.assignee_id,
-        shared?.claimed_day === today ? shared.claimed_by : null,
-      ].some((member) => member && member !== session?.ownerId);
-      if (taken || (!add && !planned.some((task) => task.id === taskId)))
-        return 'Дело недоступно для этого изменения в твоём плане.';
+      const taken = [shared?.assignee_id, shared?.claimed_by].some(
+        (member) => member && member !== session?.ownerId,
+      );
+      if (taken || shared?.completed_on || local?.done)
+        return 'Дело недоступно для добавления в твой план.';
       return {
-        description: description(
-          add ? 'Добавить на сегодня' : 'Убрать из плана',
-        ),
+        description: description('Добавить на сегодня'),
         apply: () =>
           shared && session
-            ? cloud(() => session.planHouseholdTask(shared.id, today, add))
-            : setData((current) =>
-                add
-                  ? addToDay(current, taskId, today)
-                  : removeFromDay(current, taskId, today),
-              ),
+            ? cloud(() => session.planHouseholdTask(shared.id, today, true))
+            : setData((current) => addToDay(current, taskId, today)),
       };
     }
-    case 'make_task_main':
-      if (!planned.some((task) => task.id === taskId))
-        return 'Сначала добавь это дело в план на сегодня.';
-      return {
-        description: description('Сделать главным'),
-        apply: () =>
-          setData((current) => makePlannedTaskMain(current, taskId, today)),
-      };
     case 'delete_task':
       return {
         description: description('Удалить дело'),
