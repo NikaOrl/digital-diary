@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect } from 'react';
 import { useWindowDimensions } from 'react-native';
 
-import { dateKey, type Diary } from '../../diary';
+import { type Diary, diaryDateKey } from '../../diary';
 import { prepareFocusSignal } from '../data/focusSignal';
 import {
   GoogleCalendar,
@@ -56,7 +56,7 @@ function DiaryWorkspace({
   const wide = width >= 920;
   const { destination, navigate } = useDiaryRouter();
   const now = useClock(ready ? data.timer : null, setData);
-  const today = dateKey(new Date(now));
+  const today = diaryDateKey(new Date(now));
   const calendar = useCalendarMonth(today);
   const household = useHousehold(session, today);
   const refreshHousehold = household.refresh;
@@ -79,7 +79,7 @@ function DiaryWorkspace({
     if (timerBusy) return;
     prepareFocusSignal();
     const at = Date.now();
-    const date = dateKey(new Date(at));
+    const date = diaryDateKey(new Date(at));
     setData((current) => {
       if (current.timer !== null || current.timerRemaining) return current;
       const task = focusPlanTasks(current, date).find(
@@ -120,7 +120,7 @@ function DiaryWorkspace({
         status={status}
         showAccount={!!account}
         signedIn={!!session}
-        todaySubtitle={dateFormat.format(now)}
+        todaySubtitle={dateFormat.format(new Date(`${today}T12:00:00`))}
       >
         <DiaryRouteContent
           data={data}

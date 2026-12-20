@@ -1,15 +1,10 @@
 import { type Diary } from '../../diary';
-import { householdPlacementId, householdTaskId } from '../data/household';
+import { householdTaskId } from '../data/household';
 import type { UpdateDiary } from '../data/types';
 import type { useHousehold } from '../data/useHousehold';
-import {
-  addRecurringToDay,
-  addToDay,
-  hasPlanSpace,
-  removeFromDay,
-  tasksForDay,
-} from './dayPlan';
-import { recurringPlacement, recurringPlanCandidates } from './recurringPlan';
+import { hasPlanSpace, removeFromDay, tasksForDay } from './dayPlan';
+import { applyPlanReplacement, sharedReplacementTask } from './planReplacement';
+import { recurringPlanCandidates } from './recurringPlan';
 import { diaryLists, taskSchedule } from './taskLists';
 import { type PrepareVoiceAction, uniqueVoiceMatch } from './voiceActions';
 
@@ -105,10 +100,10 @@ export function prepareVoiceReplacement({
   );
   if (!candidate)
     return 'Уточни название существующего дела, которое нужно поставить вместо него.';
-  const oldSharedId = householdTaskId(oldTask.id);
   const { local, shared } = candidate;
-  const nextId = shared ? householdPlacementId(shared.id, today) : local?.id;
-  if (!nextId || plan.some((task) => task.id === nextId))
+  const next = shared ? sharedReplacementTask(shared, today) : local;
+  const nextId = next?.id;
+  if (!next || !nextId || plan.some((task) => task.id === nextId))
     return 'Это дело уже в сегодняшнем плане.';
 
   const afterRemoval = removeFromDay(data, oldTask.id, today);
@@ -145,32 +140,14 @@ export function prepareVoiceReplacement({
 
   return {
     description: `Заменить в сегодняшнем плане «${oldTask.title}» на «${candidate.title}»`,
-    apply: async () => {
-      if (session && (oldSharedId || shared)) {
-        const saved =
-          oldSharedId && shared
-            ? await session.replaceHouseholdPlanTask(
-                oldSharedId,
-                shared.id,
-                today,
-              )
-            : oldSharedId
-              ? await session.planHouseholdTask(oldSharedId, today, false)
-              : shared &&
-                (await session.planHouseholdTask(shared.id, today, true));
-        if (!saved) throw new Error('task_change_rejected');
-      }
-      setData((current) => {
-        if (!tasksForDay(current, today).some((task) => task.id === oldTask.id))
-          return current;
-        const removed = removeFromDay(current, oldTask.id, today);
-        if (!local) return removed;
-        const placed = recurringPlacement(local.id)
-          ? addRecurringToDay(removed, local, today)
-          : addToDay(removed, local.id, today);
-        return placed === removed && !oldSharedId ? current : placed;
-      });
-      if (session && (oldSharedId || shared)) await household?.refresh();
-    },
+    apply: () =>
+      applyPlanReplacement({
+        data,
+        today,
+        oldTask,
+        next,
+        household,
+        setData,
+      }),
   };
 }

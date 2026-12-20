@@ -56,7 +56,8 @@ export function Habits({
   const [editing, setEditing] = useState<string>();
   const [deleting, setDeleting] = useState<string>();
   const [picker, setPicker] = useState(false);
-  const [selected, setSelected] = useState(today);
+  const [selectedDate, setSelected] = useState<string>();
+  const selected = selectedDate ?? today;
   const active = habitsOn(data, mode ? today : selected);
   const completed = active.filter((habit) =>
     habit.dates.includes(selected),

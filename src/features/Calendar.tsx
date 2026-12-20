@@ -1,7 +1,13 @@
 import { useContext, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { type Diary, habitsOn, id, isDiaryDate } from '../../diary';
+import {
+  type Diary,
+  habitsOn,
+  id,
+  isDiaryDate,
+  taskCompletion,
+} from '../../diary';
 import { focusEntryTitles, hasFocusTarget } from '../data/focusHistory';
 import { useCalendarMonth } from '../data/googleCalendar';
 import { householdTaskId } from '../data/household';
@@ -14,6 +20,7 @@ import {
   sharedTaskFor,
 } from '../planning/calendarCompletion';
 import { dayPlanLimit, tasksForDay, transferTasks } from '../planning/dayPlan';
+import { plannedFocusMinutes } from '../planning/focusPlan';
 import { recurringPlacement } from '../planning/recurringPlan';
 import { taskPlanMode } from '../planning/taskLists';
 import { Button, Card } from '../ui/components';
@@ -28,7 +35,6 @@ import {
 } from './CalendarMonth';
 import { CalendarSchedule } from './CalendarSchedule';
 import { FocusHistory } from './FocusHistory';
-import { dailyFocusGoal } from './FocusProgress';
 import { planFullMessage } from './today/planMessages';
 
 const fullDate = new Intl.DateTimeFormat('ru', {
@@ -57,8 +63,10 @@ export function Calendar({
   const sharedRows = new Map(
     (household?.tasks ?? []).map((row) => [row.id, row]),
   );
-  const [selected, setSelected] = useState(today);
-  const [target, setTarget] = useState(today);
+  const [selectedDate, setSelected] = useState<string>();
+  const selected = selectedDate ?? today;
+  const [targetDate, setTarget] = useState<string>();
+  const target = targetDate ?? today;
   const [focusHistoryOpen, setFocusHistoryOpen] = useState(false);
   const [completionSaving, setCompletionSaving] = useState(false);
   const [completionError, setCompletionError] = useState<string>();
@@ -143,6 +151,7 @@ export function Calendar({
     for (const date of dates)
       if (date.startsWith(month))
         plannedCounts.set(date, (plannedCounts.get(date) ?? 0) + 1);
+  const focusGoals = new Map<string, number>();
   const daily = new Map<
     string,
     { count: number; done: number; mainDone: boolean }
@@ -155,6 +164,9 @@ export function Calendar({
       mainDone: false,
     };
     entry.count++;
+    const minutes = plannedFocusMinutes(task);
+    if (minutes)
+      focusGoals.set(task.date, (focusGoals.get(task.date) ?? 0) + minutes);
     if (finishedInCalendar(data, task, task.date, sharedRows, ownerId)) {
       entry.done++;
       if (data.days[task.date]?.mainTaskId === task.id) entry.mainDone = true;
@@ -173,7 +185,8 @@ export function Calendar({
     const title = titleForEntry(entry);
     focusByTitle.set(title, (focusByTitle.get(title) ?? 0) + entry.minutes);
   }
-  const goalMinutes = data.focus[selected] ?? 0;
+  const loggedMinutes = data.focus[selected] ?? 0;
+  const focusGoal = focusGoals.get(selected) ?? 0;
   const award =
     tasks.length > 0 && finished.length === tasks.length
       ? 'all'
@@ -184,6 +197,10 @@ export function Calendar({
   async function completePastTask(task: (typeof tasks)[number]) {
     if (!archived || completionSaving) return;
     const date = selected;
+    if (taskCompletion(task).kind === 'focus') {
+      setData((current) => completeArchivedTask(current, task.id, date, today));
+      return;
+    }
     const shared = sharedTaskFor(task, sharedRows, ownerId);
     if (shared?.deleted_at || shared?.completed_on) return;
     setCompletionError(undefined);
@@ -263,7 +280,7 @@ export function Calendar({
               today={today}
               days={daily}
               focus={data.focus}
-              goal={dailyFocusGoal}
+              focusGoals={focusGoals}
               sport={sports}
               plannedCounts={plannedCounts}
               eventDates={eventDates}
@@ -304,8 +321,10 @@ export function Calendar({
                       '#F0F3EB',
                     ],
                     [
-                      `${goalMinutes}/${dailyFocusGoal} мин`,
-                      'Фокус / цель',
+                      focusGoal
+                        ? `${loggedMinutes}/${focusGoal} мин`
+                        : `${loggedMinutes} мин`,
+                      focusGoal ? 'Фокус / цель' : 'Фокус',
                       '#EEE6F4',
                     ],
                   ].map(([value, title, bg]) => (
@@ -321,7 +340,7 @@ export function Calendar({
                             style={[
                               local.focusFill,
                               {
-                                width: `${Math.min(1, goalMinutes / dailyFocusGoal) * 100}%`,
+                                width: `${Math.min(1, loggedMinutes / focusGoal) * 100}%`,
                               },
                             ]}
                           />
@@ -378,9 +397,15 @@ export function Calendar({
                     )}
                     {remaining.map((task) => {
                       const shared = sharedTaskFor(task, sharedRows, ownerId);
-                      const canComplete = shared
-                        ? !shared.deleted_at && !shared.completed_on
-                        : !householdTaskId(task.id);
+                      const timed = taskCompletion(task).kind === 'focus';
+                      const canComplete = timed
+                        ? !task.transferredTo
+                        : shared
+                          ? !shared.deleted_at && !shared.completed_on
+                          : !householdTaskId(task.id);
+                      const completionLabel = timed
+                        ? 'Фокус выполнен'
+                        : 'Выполнено';
                       const transferable = eligible.some(
                         (entry) => entry.id === task.id,
                       );
@@ -404,7 +429,7 @@ export function Calendar({
                           {archived && canComplete && (
                             <Pressable
                               accessibilityRole="button"
-                              accessibilityLabel={`Отметить выполненным — ${task.title}`}
+                              accessibilityLabel={`${completionLabel} — ${task.title}`}
                               disabled={completionSaving}
                               style={({ pressed }) => [
                                 local.completeAction,
@@ -416,7 +441,7 @@ export function Calendar({
                               <Text
                                 style={[styles.smallLabel, local.completeLabel]}
                               >
-                                Выполнено
+                                {completionLabel}
                               </Text>
                             </Pressable>
                           )}

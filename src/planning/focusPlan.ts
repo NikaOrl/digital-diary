@@ -1,6 +1,6 @@
 import {
-  dateKey,
   type Diary,
+  diaryDateKey,
   logFocus,
   type Task,
   taskCompletion,
@@ -11,8 +11,15 @@ import { tasksForDay } from './dayPlan';
 
 export function focusPlanTasks(data: Diary, today: string) {
   return tasksForDay(data, today).filter(
-    (task) => !task.transferredTo && taskCompletion(task).kind === 'focus',
+    (task) => plannedFocusMinutes(task) > 0,
   );
+}
+
+export function plannedFocusMinutes(task: Task) {
+  const completion = taskCompletion(task);
+  return !task.transferredTo && completion.kind === 'focus'
+    ? completion.minutes
+    : 0;
 }
 
 export function remainingTaskFocus(data: Diary, task: Task, date: string) {
@@ -30,7 +37,7 @@ export function saveFocusTimer(
   if (data.timer === null && !data.timerRemaining) return data;
   const taskId = data.timerTaskId;
   const category = data.focusCategory ?? 'personal';
-  const date = data.timerDate ?? dateKey(new Date(at));
+  const date = data.timerDate ?? diaryDateKey(new Date(at));
   const task = data.tasks.find((item) => item.id === taskId);
   const updated =
     minutes > 0 && (taskId || category !== 'personal')

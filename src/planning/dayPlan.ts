@@ -69,9 +69,9 @@ export function dayTaskPriority(diary: Diary, task: Task, date: string) {
   const schedule = taskSchedule(diary, task);
   return {
     priority: recurringPlacement(task.id)
-      ? 1
+      ? 0
       : schedule?.kind === 'date' && schedule.date === date
-        ? 0
+        ? 1
         : schedule
           ? 2
           : 3,
@@ -82,7 +82,7 @@ export function dayTaskPriority(diary: Diary, task: Task, date: string) {
   };
 }
 
-function byDayPriority(diary: Diary, date: string) {
+export function byDayPriority(diary: Diary, date: string) {
   return (left: Task, right: Task) => {
     const first = dayTaskPriority(diary, left, date);
     const second = dayTaskPriority(diary, right, date);
@@ -92,6 +92,41 @@ function byDayPriority(diary: Diary, date: string) {
       first.created_on.localeCompare(second.created_on)
     );
   };
+}
+
+export function isPlanTimer(task: Task) {
+  return (
+    !task.transferredTo &&
+    task.source?.kind !== 'content' &&
+    taskCompletion(task).kind === 'focus'
+  );
+}
+
+export function rankDayCandidates(
+  diary: Diary,
+  date: string,
+  candidates: Task[],
+  existing = tasksForDay(diary, date),
+  mode: 'automatic' | 'replacement' = 'automatic',
+) {
+  const ranked = [...candidates].sort(byDayPriority(diary, date));
+  const content = existing.some(
+    (task) => task.source?.kind === 'content' && !task.transferredTo,
+  )
+    ? undefined
+    : ranked.find((task) => task.source?.kind === 'content');
+  const timers = ranked.filter(isPlanTimer);
+  const ordinary = ranked.filter(
+    (task) => task.source?.kind !== 'content' && !isPlanTimer(task),
+  );
+  if (mode === 'replacement')
+    return [...timers, ...(content ? [content] : []), ...ordinary];
+
+  return [
+    ...(content ? [content] : []),
+    ...(existing.some(isPlanTimer) ? [] : timers.slice(0, 1)),
+    ...ordinary,
+  ];
 }
 
 export function mainTaskSuggestions(diary: Diary, date: string, tasks: Task[]) {
@@ -252,14 +287,21 @@ export function fillTaskPlan(
   today: string,
   excluded?: ReadonlySet<string>,
   recurring: Task[] = [],
+  householdRanking?: { candidates: Task[]; existing: Task[] },
 ): Diary {
   const room = dayPlanLimit(diary, today) - tasksForDay(diary, today).length;
   if (room <= 0) return diary;
-  const candidates = [
-    ...taskPlanCandidates(diary, today, excluded),
-    ...recurring,
-  ]
-    .sort(byDayPriority(diary, today))
+  const candidates = rankDayCandidates(
+    diary,
+    today,
+    [
+      ...taskPlanCandidates(diary, today, excluded),
+      ...recurring,
+      ...(householdRanking?.candidates ?? []),
+    ],
+    householdRanking?.existing,
+  )
+    .filter((task) => !householdTaskId(task.id))
     .slice(0, room);
 
   return candidates.reduce((current, task) => {

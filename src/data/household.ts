@@ -35,8 +35,11 @@ export function householdTaskId(placement: string) {
   return placement.split(':')[1];
 }
 
-export type PlanPriority = {
-  priority: number;
-  due_on: string | null;
-  created_on: string;
-};
+export type PlanPriority =
+  | {
+      priority: number;
+      due_on: string | null;
+      created_on: string;
+      timed?: boolean;
+    }
+  | { timer_already_planned: boolean };

@@ -22,6 +22,7 @@ export function TaskRow({
   badge,
   highlighted,
   reservedBy,
+  plannedToday,
   style,
   extraAction,
   onEdit,
@@ -37,29 +38,35 @@ export function TaskRow({
   badge?: ReactNode;
   highlighted?: boolean;
   reservedBy?: string;
+  plannedToday?: boolean;
   style?: StyleProp<ViewStyle>;
   extraAction?: ReactNode;
   onEdit?: () => void;
   onActions?: () => void;
 }) {
+  const inPlan = Boolean(reservedBy || plannedToday);
   const summary = (
     <View style={local.summary}>
       <Text
         style={[
           styles.taskTitle,
           local.title,
-          reservedBy && local.reservedTitle,
+          inPlan && local.reservedTitle,
           strikeThrough && styles.crossed,
         ]}
       >
         {title}
       </Text>
-      {(reservedBy || badge || detail) && (
+      {(inPlan || badge || detail) && (
         <View style={local.metadata}>
-          {reservedBy && (
+          {inPlan && (
             <TaskRowBadge
-              label={`▦ Уже в плане · ${reservedBy}`}
-              tone="reserved"
+              label={
+                reservedBy
+                  ? `▦ Уже в плане · ${reservedBy}`
+                  : '▦ В плане сегодня'
+              }
+              tone={reservedBy ? 'reserved' : 'planned'}
             />
           )}
           {badge}
@@ -73,7 +80,8 @@ export function TaskRow({
       style={[
         local.row,
         highlighted && local.highlighted,
-        reservedBy && local.reserved,
+        inPlan && local.reserved,
+        plannedToday && !reservedBy && local.planned,
         style,
       ]}
     >
@@ -125,7 +133,7 @@ export function TaskRowBadge({
   accessibilityLabel,
 }: {
   label: string;
-  tone?: 'neutral' | 'lavender' | 'mint' | 'reserved';
+  tone?: 'neutral' | 'lavender' | 'mint' | 'reserved' | 'planned';
   accessibilityLabel?: string;
 }) {
   return (
@@ -136,6 +144,7 @@ export function TaskRowBadge({
         tone === 'lavender' && local.lavender,
         tone === 'mint' && local.mint,
         tone === 'reserved' && local.reservedBadge,
+        tone === 'planned' && local.plannedBadge,
       ]}
     >
       {label}
@@ -162,6 +171,16 @@ const local = StyleSheet.create({
     borderStartWidth: 4,
     borderStartColor: '#AD792C',
     paddingStart: 3,
+  },
+  planned: {
+    backgroundColor: '#EFF3EA',
+    borderColor: '#CADAC5',
+    borderStartColor: '#64845E',
+  },
+  plannedBadge: {
+    backgroundColor: '#D6E6CF',
+    color: '#304C2C',
+    fontWeight: '800',
   },
   reservedTitle: { color: '#64685D' },
   reservedBadge: {

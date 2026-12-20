@@ -12,6 +12,13 @@ export const dateKey = (date = new Date()) =>
     String(date.getDate()).padStart(2, '0'),
   ].join('-');
 
+export const diaryDayStartHour = 6;
+
+export function diaryDateKey(date = new Date()) {
+  const civilDate = dateKey(date);
+  return date.getHours() < diaryDayStartHour ? shift(civilDate, -1) : civilDate;
+}
+
 export function shift(date: string, days: number) {
   const value = new Date(`${date}T12:00:00`);
   value.setDate(value.getDate() + days);

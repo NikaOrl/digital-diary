@@ -5,7 +5,6 @@ import {
   type Diary,
   type FocusCategory,
   focusLabels,
-  taskCompletion,
   taskTimerMinutes,
 } from '../../diary';
 import { focusEntryTitles, hasFocusTarget } from '../data/focusHistory';
@@ -14,6 +13,7 @@ import type { UpdateDiary } from '../data/types';
 import { Household } from '../data/useHousehold';
 import {
   focusPlanTasks,
+  plannedFocusMinutes,
   remainingTaskFocus,
   saveFocusTimer,
 } from '../planning/focusPlan';
@@ -89,14 +89,9 @@ export function FocusCard({
   );
   const progress = planTasks.reduce(
     (result, item) => {
-      const goal = taskCompletion(item);
-      if (goal.kind === 'focus') {
-        result.goal += goal.minutes;
-        result.done += Math.min(
-          goal.minutes,
-          taskTimerMinutes(data, item.id, today),
-        );
-      }
+      const goal = plannedFocusMinutes(item);
+      result.goal += goal;
+      result.done += Math.min(goal, taskTimerMinutes(data, item.id, today));
       return result;
     },
     { goal: 0, done: 0 },

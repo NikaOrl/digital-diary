@@ -121,6 +121,7 @@ export function TaskItems({
           task.claimed_by === household?.session?.ownerId &&
           task.claimed_day === today,
         done: Boolean(task.completed_on),
+        completedOn: task.completed_on ?? undefined,
         completion: task.focus_minutes
           ? { kind: 'focus', minutes: task.focus_minutes }
           : undefined,
@@ -145,18 +146,23 @@ export function TaskItems({
     ...sharedItems,
   ];
 
-  const visible = sortTasksBySchedule(
-    data,
-    items.filter(
-      (task) =>
-        task.done === showDone &&
-        (!memberColors.length ||
-          assigneeFilter.selected.includes(
-            sharedById.get(task.id)?.assignee_id ?? 'unassigned',
-          )),
-    ),
-    new Map([...sharedById].map(([id, task]) => [id, task.created_at])),
+  const filtered = items.filter(
+    (task) =>
+      task.done === showDone &&
+      (!memberColors.length ||
+        assigneeFilter.selected.includes(
+          sharedById.get(task.id)?.assignee_id ?? 'unassigned',
+        )),
   );
+  const visible = showDone
+    ? filtered.sort((left, right) =>
+        (right.completedOn ?? '').localeCompare(left.completedOn ?? ''),
+      )
+    : sortTasksBySchedule(
+        data,
+        filtered,
+        new Map([...sharedById].map(([id, task]) => [id, task.created_at])),
+      );
   const focusTotals = timed ? focusTotalsByTask(data) : undefined;
   const editing = items.find((task) => task.id === editingId);
   const actionsTask = visible.find((task) => task.id === actionsId);
@@ -577,6 +583,7 @@ export function TaskItems({
               title={task.title}
               checked={task.done}
               reservedBy={!task.done ? plannedByOther?.display_name : undefined}
+              plannedToday={planned(task, today)}
               onToggle={() => toggleTask(task)}
               badge={
                 shared && (
@@ -599,11 +606,7 @@ export function TaskItems({
                 task.completion?.kind === 'focus' &&
                   `${task.completion.minutes} мин за подход`,
                 focusMinutesLogged && `${focusMinutesLogged} мин накоплено`,
-                task.id === main
-                  ? 'Главное дело'
-                  : planned(task, today)
-                    ? 'В плане на сегодня'
-                    : undefined,
+                task.id === main && 'Главное дело',
               ]
                 .filter(Boolean)
                 .join(' · ')}

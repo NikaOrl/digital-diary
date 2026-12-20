@@ -4,6 +4,7 @@ import { Text, useWindowDimensions } from 'react-native';
 import {
   balance,
   type Diary,
+  diaryDayStartHour,
   habitsOn,
   shift,
   taskDoneForDay,
@@ -229,7 +230,8 @@ export function Today({
   ).length;
   const completedRatings =
     Number(day.mood !== undefined) + Number(day.energy !== undefined);
-  const evening = new Date(now).getHours() >= 19;
+  const hour = new Date(now).getHours();
+  const evening = hour >= 19 || hour < diaryDayStartHour;
 
   if (endPending && !evening) widgets.push(endWidget);
   if (startSteps === 3) widgets.push(startWidget);

@@ -66,7 +66,8 @@ export function Health({
   today: string;
   now: number;
 }) {
-  const [selected, setSelected] = useState(today);
+  const [selectedDate, setSelected] = useState<string>();
+  const selected = selectedDate ?? today;
   const health = data.health ?? {};
   const entry = health[selected] ?? {};
   const calendar = useCalendarMonth(selected);

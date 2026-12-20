@@ -6,9 +6,11 @@ import {
   dayPlanLimit,
   dayTaskPriority,
   fillTaskPlan,
+  isPlanTimer,
   taskPlanCandidates,
   tasksForDay,
 } from '../planning/dayPlan';
+import { sharedReplacementTask } from '../planning/planReplacement';
 import { recurringPlanCandidates } from '../planning/recurringPlan';
 import {
   markPlanGenerated,
@@ -16,7 +18,7 @@ import {
   relocatedTasks,
   startDayComplete,
 } from '../planning/startDay';
-import { householdTaskId } from './household';
+import { householdTaskId, type PlanPriority } from './household';
 import type { CloudSession } from './supabase';
 import type { UpdateDiary } from './types';
 import { mergeHouseholdPlan, type useHousehold } from './useHousehold';
@@ -118,10 +120,27 @@ export function useStartDayPlan(
           (task) => !householdTaskId(task.id) && !relocated.has(task.id),
         ).length,
     );
-    const priorities = [
+    const priorities: PlanPriority[] = [
       ...taskPlanCandidates(prepared, today, relocated),
       ...recurring(prepared),
-    ].map((task) => dayTaskPriority(prepared, task, today));
+    ].map((task) => ({
+      ...dayTaskPriority(prepared, task, today),
+      timed: isPlanTimer(task),
+    }));
+    priorities.push({
+      timer_already_planned: tasksForDay(prepared, today).some(
+        (task) => !householdTaskId(task.id) && isPlanTimer(task),
+      ),
+    });
+    const occupiedIds = new Set(
+      tasks
+        .filter(
+          (row) =>
+            row.claimed_by === session.ownerId && row.claimed_day === today,
+        )
+        .map((row) => row.id),
+    );
+    if (sharedMainId) occupiedIds.add(sharedMainId);
     pending.current = key;
     void session
       .generateHouseholdPlan(today, capacity, priorities, sharedMainId)
@@ -148,7 +167,15 @@ export function useStartDayPlan(
               ? clearMainTask(placed, today)
               : placed;
           return markPlanGenerated(
-            fillTaskPlan(withMain, today, relocated, recurring(withMain)),
+            fillTaskPlan(withMain, today, relocated, recurring(withMain), {
+              existing: tasksForDay(withMain, today).filter((task) => {
+                const sharedId = householdTaskId(task.id);
+                return !sharedId || occupiedIds.has(sharedId);
+              }),
+              candidates: rows
+                .filter((row) => !occupiedIds.has(row.id))
+                .map((row) => sharedReplacementTask(row, today)),
+            }),
             today,
           );
         });

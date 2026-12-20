@@ -151,6 +151,8 @@ export function RecurringList({
     }));
   }
 
+  const planIds = new Set(tasksForDay(data, today).map((task) => task.id));
+
   return (
     <Card title={list.title}>
       <TaskListFilters
@@ -190,6 +192,7 @@ export function RecurringList({
             title={task.title}
             checked={showWaiting}
             reservedBy={!showWaiting ? plannedByOther?.display_name : undefined}
+            plannedToday={planIds.has(recurringPlacementId(task.id, today))}
             strikeThrough={false}
             badge={
               members.length > 0 && (

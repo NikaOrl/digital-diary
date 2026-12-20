@@ -38,7 +38,7 @@ export function CalendarMonth({
   today,
   days = noDays,
   focus = noFocus,
-  goal,
+  focusGoals,
   sport = noSport,
   plannedCounts = noCounts,
   eventDates = noEvents,
@@ -52,7 +52,7 @@ export function CalendarMonth({
     { count: number; done: number; mainDone: boolean }
   >;
   focus?: Record<string, number>;
-  goal?: number;
+  focusGoals?: ReadonlyMap<string, number>;
   sport?: ReadonlyMap<string, 'mint' | 'gold'>;
   plannedCounts?: ReadonlyMap<string, number>;
   eventDates?: ReadonlySet<string>;
@@ -125,12 +125,15 @@ export function CalendarMonth({
               : planned
                 ? `0/${planned}`
                 : undefined;
-          const minutes =
-            goal !== undefined &&
-            showProgress &&
-            (entry || focus[date] !== undefined)
-              ? `${focus[date] ?? 0}/${goal}`
-              : undefined;
+          const goal = focusGoals?.get(date);
+          const logged = focus[date];
+          const minutes = showProgress
+            ? goal
+              ? `${logged ?? 0}/${goal}`
+              : logged
+                ? `${logged} мин`
+                : undefined
+            : undefined;
           const active = selected === date;
           const colors = habitDay?.colors ?? [];
           const hasHabitColors = colors.length > 0;

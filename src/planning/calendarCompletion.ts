@@ -1,14 +1,18 @@
 import {
   type Diary,
+  id,
+  logFocus,
   type Task,
   taskCompletion,
   taskDoneForDay,
 } from '../../diary';
+import { focusReference } from '../data/focusReference';
 import {
   householdPlacementId,
   type HouseholdTask,
   householdTaskId,
 } from '../data/household';
+import { remainingTaskFocus } from './focusPlan';
 
 export function sharedTaskFor(
   task: Task,
@@ -31,14 +35,10 @@ export function finishedInCalendar(
   ownerId?: string,
 ) {
   const row = sharedTaskFor(task, rows, ownerId);
-  if (
-    taskCompletion(task).kind === 'focus' &&
-    (task.completedOn === date || taskDoneForDay(diary, task, date))
-  )
-    return true;
+  if (taskCompletion(task).kind === 'focus' && task.inPlan !== false)
+    return taskDoneForDay(diary, task, date);
   if (row && ownerId)
     return row.completed_by === ownerId && row.completed_on === date;
-  if (taskCompletion(task).kind === 'focus') return false;
   return task.done && (task.completedOn ?? task.date) === date;
 }
 
@@ -52,12 +52,26 @@ export function completeArchivedTask(
   const task = diary.tasks.find(
     (item) => item.id === taskId && item.date === date && item.inPlan !== false,
   );
-  if (!task || task.completedOn === date) return diary;
-  const done = taskCompletion(task).kind === 'manual' || task.done;
+  if (!task) return diary;
+  if (taskCompletion(task).kind === 'focus') {
+    if (task.transferredTo) return diary;
+    const minutes = remainingTaskFocus(diary, task, date);
+    if (!minutes) return diary;
+    const taskId = focusReference(task.id, task);
+    return logFocus(diary, {
+      id: id(),
+      date,
+      minutes,
+      taskId,
+      category: task.source?.kind === 'content' ? 'content' : 'personal',
+      source: 'manual',
+    });
+  }
+  if (task.completedOn === date) return diary;
   return {
     ...diary,
     tasks: diary.tasks.map((item) =>
-      item.id === taskId ? { ...item, done, completedOn: date } : item,
+      item.id === taskId ? { ...item, done: true, completedOn: date } : item,
     ),
   };
 }

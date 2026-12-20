@@ -1,5 +1,5 @@
 import { useContext, useState } from 'react';
-import { Text } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import {
   type Diary,
@@ -14,10 +14,13 @@ import { Household } from '../../data/useHousehold';
 import {
   dayPlanLimit,
   makePlannedTaskMain,
-  removeFromDay,
   taskDetails,
   updatePlannedTask,
 } from '../../planning/dayPlan';
+import {
+  applyPlanReplacement,
+  planReplacementCandidates,
+} from '../../planning/planReplacement';
 import {
   markRecurringPlanTask,
   recurringPlacement,
@@ -25,8 +28,10 @@ import {
 import { taskSchedule } from '../../planning/taskLists';
 import { Button } from '../../ui/components';
 import { DashboardCard } from '../../ui/DashboardCard';
+import { DialogPanel, EditorDialog } from '../../ui/EditorDialog';
 import { ItemActionsDialog } from '../../ui/ItemActionsDialog';
 import { styles } from '../../ui/styles';
+import { TouchPressable } from '../../ui/TouchPressable';
 import { TaskAssigneePicker } from '../TaskAssigneePicker';
 import { TaskEditor } from '../TaskEditor';
 import { dayPlanEncouragement } from './planMessages';
@@ -55,7 +60,10 @@ export function DayPlanWidget({
 }) {
   const household = useContext(Household);
   const [householdError, setHouseholdError] = useState(false);
-  const [action, setAction] = useState<{ id: string; kind: 'menu' | 'edit' }>();
+  const [action, setAction] = useState<{
+    id: string;
+    kind: 'menu' | 'edit' | 'replace';
+  }>();
   const [assignee, setAssignee] = useState('unassigned');
   const [saving, setSaving] = useState(false);
   const [actionError, setActionError] = useState('');
@@ -120,27 +128,30 @@ export function DayPlanWidget({
     }
   }
 
-  async function removeTask() {
+  const replacements =
+    selected && action?.kind === 'replace'
+      ? planReplacementCandidates(data, today, household, selected.id)
+      : [];
+
+  async function replaceTask(next: Task) {
     if (!selected || saving) return;
     setSaving(true);
     setActionError('');
     try {
-      if (selectedSharedId) {
-        if (
-          !household?.session ||
-          !(await household.session.planHouseholdTask(
-            selectedSharedId,
-            today,
-            false,
-          ))
-        )
-          throw new Error('Shared task unavailable');
-      }
-      setData((current) => removeFromDay(current, selected.id, today));
+      await applyPlanReplacement({
+        data,
+        today,
+        oldTask: selected,
+        next,
+        household,
+        setData,
+      });
       setAction(undefined);
-      if (selectedSharedId) await household?.refresh();
     } catch {
-      setActionError('Не удалось убрать дело из плана. Попробуй ещё раз.');
+      setActionError(
+        'Не удалось заменить дело. Возможно, оно уже в другом плане.',
+      );
+      await household?.refresh();
     } finally {
       setSaving(false);
     }
@@ -281,14 +292,65 @@ export function DayPlanWidget({
                 closeAction();
               },
             },
-            {
-              label: 'Убрать из плана',
-              tone: 'danger',
+            !taskDoneForDay(data, selected, today) && {
+              label: 'Заменить',
               disabled: saving,
-              onPress: () => void removeTask(),
+              onPress: () => {
+                setActionError('');
+                setAction({ id: selected.id, kind: 'replace' });
+              },
             },
           ]}
         />
+      )}
+      {selected && action?.kind === 'replace' && (
+        <EditorDialog onClose={closeAction}>
+          <DialogPanel journal title="Заменить дело" onClose={closeAction}>
+            <Text style={styles.muted}>Вместо «{selected.title}»</Text>
+            {actionError && (
+              <Text accessibilityRole="alert" style={styles.error}>
+                {actionError}
+              </Text>
+            )}
+            {!replacements.length && (
+              <Text style={styles.muted}>
+                {household?.session && (!household.members || household.error)
+                  ? 'Общие дела сейчас недоступны.'
+                  : 'На сегодня нет подходящих дел для замены.'}
+              </Text>
+            )}
+            <View style={styles.group}>
+              {replacements.map((task) => {
+                const completion = taskCompletion(task);
+                const details = [
+                  taskDetails(task, taskSchedule(data, task)),
+                  recurringPlacement(task.id) && 'Регулярное',
+                  completion.kind === 'focus' && `${completion.minutes} мин`,
+                ]
+                  .filter(Boolean)
+                  .join(' · ');
+                return (
+                  <TouchPressable
+                    key={task.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Заменить на «${task.title}»`}
+                    disabled={saving}
+                    onPress={() => void replaceTask(task)}
+                    style={({ pressed }) => [
+                      local.replacement,
+                      (pressed || saving) && styles.disabled,
+                    ]}
+                  >
+                    <Text style={styles.taskTitle}>{task.title}</Text>
+                    {!!details && (
+                      <Text style={styles.smallLabel}>{details}</Text>
+                    )}
+                  </TouchPressable>
+                );
+              })}
+            </View>
+          </DialogPanel>
+        </EditorDialog>
       )}
       <DashboardCard
         title="План на сегодня"
@@ -334,3 +396,15 @@ export function DayPlanWidget({
     </>
   );
 }
+
+const local = StyleSheet.create({
+  replacement: {
+    minHeight: 44,
+    justifyContent: 'center',
+    gap: 2,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 10,
+    backgroundColor: '#EFF3EA',
+  },
+});
