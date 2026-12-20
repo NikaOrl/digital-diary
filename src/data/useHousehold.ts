@@ -2,7 +2,12 @@ import { createContext, useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 
 import type { Diary, Task } from '../../diary';
-import { householdPlacementId, householdTaskId } from './household';
+import {
+  householdPlacementId,
+  householdTaskCompletion,
+  householdTaskId,
+  householdTaskSchedule,
+} from './household';
 import type { CloudSession } from './supabase';
 
 export function useHousehold(session: CloudSession | undefined, today: string) {
@@ -108,22 +113,18 @@ export function mergeHouseholdPlan(
   const additions: Task[] = rows.flatMap((row) => {
     const id = householdPlacementId(row.id, today);
     if (existing.has(id)) return [];
+    const done = ownCompletion(row, ownerId, today);
     return [
       {
         id,
         title: row.title,
         time: '',
         date: today,
-        done: ownCompletion(row, ownerId, today),
-        completedOn: ownCompletion(row, ownerId, today) ? today : undefined,
-        completion: row.focus_minutes
-          ? { kind: 'focus', minutes: row.focus_minutes }
-          : undefined,
+        done,
+        completedOn: done ? today : undefined,
+        completion: householdTaskCompletion(row),
         inPlan: true,
-        schedule:
-          row.schedule_kind && row.schedule_date
-            ? { kind: row.schedule_kind, date: row.schedule_date }
-            : undefined,
+        schedule: householdTaskSchedule(row),
       },
     ];
   });
@@ -167,18 +168,15 @@ export function mergeHouseholdPlan(
     .map((task): Task => {
       const row = updates.get(task.id);
       if (row) {
-        const schedule: Task['schedule'] =
-          row.schedule_kind && row.schedule_date
-            ? { kind: row.schedule_kind, date: row.schedule_date }
-            : undefined;
+        const schedule = householdTaskSchedule(row);
         const done = ownCompletion(row, ownerId, today);
-        const minutes = row.focus_minutes ?? undefined;
+        const completion = householdTaskCompletion(row);
         if (
           task.title === row.title &&
           task.done === done &&
           (task.completion?.kind === 'focus'
             ? task.completion.minutes
-            : undefined) === minutes &&
+            : undefined) === (row.focus_minutes ?? undefined) &&
           task.schedule?.kind === schedule?.kind &&
           task.schedule?.date === schedule?.date
         )
@@ -190,7 +188,7 @@ export function mergeHouseholdPlan(
           done,
           schedule,
           completedOn: done ? today : undefined,
-          completion: minutes ? { kind: 'focus', minutes } : undefined,
+          completion,
         };
       }
       const source = householdTaskId(task.id);

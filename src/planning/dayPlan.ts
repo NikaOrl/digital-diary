@@ -82,7 +82,7 @@ export function dayTaskPriority(diary: Diary, task: Task, date: string) {
   };
 }
 
-export function byDayPriority(diary: Diary, date: string) {
+function byDayPriority(diary: Diary, date: string) {
   return (left: Task, right: Task) => {
     const first = dayTaskPriority(diary, left, date);
     const second = dayTaskPriority(diary, right, date);

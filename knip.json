@@ -6,5 +6,5 @@
     "scripts/*.mjs",
     "supabase/functions/**/*.ts"
   ],
-  "ignoreDependencies": ["react-dom", "react-native-web", "expo-updates"]
+  "ignoreDependencies": ["npm", "react-dom", "react-native-web", "expo-updates"]
 }

@@ -34,9 +34,7 @@ function targetOf(text: string, marker: RegExp) {
   return titleOf(parts.before) || titleOf(parts.after);
 }
 
-export function explicitPlanCommand(
-  message: string,
-): AssistantAction | undefined {
+function explicitPlanCommand(message: string): AssistantAction | undefined {
   const removed = splitAt(message, removeVerb);
   const added = splitAt(message, addVerb);
   if (removed && added) {

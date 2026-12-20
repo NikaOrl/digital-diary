@@ -1,3 +1,5 @@
+import type { Task } from '../../diary';
+
 export type HouseholdMember = {
   owner_id: string;
   display_name: string;
@@ -33,6 +35,34 @@ export function householdPlacementId(taskId: string, day: string) {
 export function householdTaskId(placement: string) {
   if (!placement.startsWith(placementPrefix)) return undefined;
   return placement.split(':')[1];
+}
+
+export function householdTaskSchedule(row: HouseholdTask): Task['schedule'] {
+  return row.schedule_kind && row.schedule_date
+    ? { kind: row.schedule_kind, date: row.schedule_date }
+    : undefined;
+}
+
+export function householdTaskCompletion(
+  row: HouseholdTask,
+): Task['completion'] {
+  return row.focus_minutes
+    ? { kind: 'focus', minutes: row.focus_minutes }
+    : undefined;
+}
+
+export function householdPlanCandidate(row: HouseholdTask, date: string): Task {
+  return {
+    id: householdPlacementId(row.id, date),
+    title: row.title,
+    date,
+    time: '',
+    done: false,
+    inPlan: false,
+    createdOn: row.created_at.slice(0, 10),
+    completion: householdTaskCompletion(row),
+    schedule: householdTaskSchedule(row),
+  };
 }
 
 export type PlanPriority =

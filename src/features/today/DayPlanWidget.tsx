@@ -1,5 +1,5 @@
 import { useContext, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text } from 'react-native';
 
 import {
   type Diary,
@@ -28,13 +28,12 @@ import {
 import { taskSchedule } from '../../planning/taskLists';
 import { Button } from '../../ui/components';
 import { DashboardCard } from '../../ui/DashboardCard';
-import { DialogPanel, EditorDialog } from '../../ui/EditorDialog';
 import { ItemActionsDialog } from '../../ui/ItemActionsDialog';
 import { styles } from '../../ui/styles';
-import { TouchPressable } from '../../ui/TouchPressable';
 import { TaskAssigneePicker } from '../TaskAssigneePicker';
 import { TaskEditor } from '../TaskEditor';
 import { dayPlanEncouragement } from './planMessages';
+import { PlanReplacementDialog } from './PlanReplacementDialog';
 import { PlanTaskRow } from './PlanTaskRow';
 
 export function DayPlanWidget({
@@ -304,53 +303,20 @@ export function DayPlanWidget({
         />
       )}
       {selected && action?.kind === 'replace' && (
-        <EditorDialog onClose={closeAction}>
-          <DialogPanel journal title="Заменить дело" onClose={closeAction}>
-            <Text style={styles.muted}>Вместо «{selected.title}»</Text>
-            {actionError && (
-              <Text accessibilityRole="alert" style={styles.error}>
-                {actionError}
-              </Text>
-            )}
-            {!replacements.length && (
-              <Text style={styles.muted}>
-                {household?.session && (!household.members || household.error)
-                  ? 'Общие дела сейчас недоступны.'
-                  : 'На сегодня нет подходящих дел для замены.'}
-              </Text>
-            )}
-            <View style={styles.group}>
-              {replacements.map((task) => {
-                const completion = taskCompletion(task);
-                const details = [
-                  taskDetails(task, taskSchedule(data, task)),
-                  recurringPlacement(task.id) && 'Регулярное',
-                  completion.kind === 'focus' && `${completion.minutes} мин`,
-                ]
-                  .filter(Boolean)
-                  .join(' · ');
-                return (
-                  <TouchPressable
-                    key={task.id}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Заменить на «${task.title}»`}
-                    disabled={saving}
-                    onPress={() => void replaceTask(task)}
-                    style={({ pressed }) => [
-                      local.replacement,
-                      (pressed || saving) && styles.disabled,
-                    ]}
-                  >
-                    <Text style={styles.taskTitle}>{task.title}</Text>
-                    {!!details && (
-                      <Text style={styles.smallLabel}>{details}</Text>
-                    )}
-                  </TouchPressable>
-                );
-              })}
-            </View>
-          </DialogPanel>
-        </EditorDialog>
+        <PlanReplacementDialog
+          data={data}
+          title={selected.title}
+          replacements={replacements}
+          emptyMessage={
+            household?.session && (!household.members || household.error)
+              ? 'Общие дела сейчас недоступны.'
+              : 'На сегодня нет подходящих дел для замены.'
+          }
+          error={actionError}
+          saving={saving}
+          onSelect={(task) => void replaceTask(task)}
+          onClose={closeAction}
+        />
       )}
       <DashboardCard
         title="План на сегодня"
@@ -396,15 +362,3 @@ export function DayPlanWidget({
     </>
   );
 }
-
-const local = StyleSheet.create({
-  replacement: {
-    minHeight: 44,
-    justifyContent: 'center',
-    gap: 2,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 10,
-    backgroundColor: '#EFF3EA',
-  },
-});

@@ -4,7 +4,7 @@ import { type Diary, startOfWeek } from '../../diary';
 import type { FocusEntry } from '../data/focusReference';
 import { styles } from '../ui/styles';
 
-export const dailyFocusGoal = 60;
+const dailyFocusGoal = 60;
 
 export function FocusProgress({
   focus,

@@ -26,7 +26,7 @@ export const trackerPalettes = {
 } as const;
 
 export type TrackerPalette = keyof typeof trackerPalettes;
-export type TrackerOption = { id: string; title: string };
+type TrackerOption = { id: string; title: string };
 export type Tracker = {
   id: string;
   title: string;

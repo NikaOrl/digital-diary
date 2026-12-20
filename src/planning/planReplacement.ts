@@ -1,10 +1,6 @@
 import { type Diary, type Task, taskDoneForDay } from '../../diary';
 import { fillContentPlan } from '../data/content';
-import {
-  householdPlacementId,
-  type HouseholdTask,
-  householdTaskId,
-} from '../data/household';
+import { householdPlanCandidate, householdTaskId } from '../data/household';
 import type { UpdateDiary } from '../data/types';
 import type { useHousehold } from '../data/useHousehold';
 import {
@@ -25,25 +21,6 @@ import { relocatedTasks } from './startDay';
 import { diaryLists } from './taskLists';
 
 type HouseholdState = ReturnType<typeof useHousehold> | null;
-
-export function sharedReplacementTask(row: HouseholdTask, today: string): Task {
-  return {
-    id: householdPlacementId(row.id, today),
-    title: row.title,
-    date: today,
-    time: '',
-    done: false,
-    inPlan: false,
-    createdOn: row.created_at.slice(0, 10),
-    completion: row.focus_minutes
-      ? { kind: 'focus', minutes: row.focus_minutes }
-      : undefined,
-    schedule:
-      row.schedule_kind && row.schedule_date
-        ? { kind: row.schedule_kind, date: row.schedule_date }
-        : undefined,
-  };
-}
 
 export function planReplacementCandidates(
   data: Diary,
@@ -91,7 +68,7 @@ export function planReplacementCandidates(
         household?.assignedRecurring,
         household?.recurringClaims,
       ),
-      ...shared.map((row) => sharedReplacementTask(row, today)),
+      ...shared.map((row) => householdPlanCandidate(row, today)),
       ...content,
     ].filter((task) => !plannedIds.has(task.id)),
     remainingPlan,

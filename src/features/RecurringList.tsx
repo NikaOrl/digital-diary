@@ -19,9 +19,10 @@ import { listMoveTargets, moveListItem } from '../planning/taskLists';
 import { Card } from '../ui/components';
 import { ItemActionsDialog } from '../ui/ItemActionsDialog';
 import { styles } from '../ui/styles';
-import { TaskRow, TaskRowBadge } from '../ui/TaskRow';
+import { TaskRow } from '../ui/TaskRow';
 import { MoveListItemDialog } from './MoveListItemDialog';
 import { RecurringTaskEditor } from './RecurringTaskEditor';
+import { TaskAssigneeBadge } from './TaskAssigneeBadge';
 import { TaskListFilters, useAssigneeFilter } from './TaskListFilters';
 import { planFullMessage } from './today/planMessages';
 
@@ -87,8 +88,7 @@ export function RecurringList({
   const visible = items.filter(
     ({ task, next }) =>
       Boolean(next && next > today) === showWaiting &&
-      (!members.length ||
-        assigneeFilter.selected.includes(task.assigneeId ?? 'unassigned')),
+      (!members.length || assigneeFilter.includes(task.assigneeId)),
   );
   const selected =
     dialog && 'id' in dialog
@@ -170,10 +170,6 @@ export function RecurringList({
         </Text>
       )}
       {visible.map(({ task, next }) => {
-        const index = members.findIndex(
-          (member) => member.owner_id === task.assigneeId,
-        );
-        const assignee = members[index];
         const claimed = household?.recurringClaims.find(
           (entry) =>
             entry.task_id === task.id &&
@@ -196,16 +192,9 @@ export function RecurringList({
             strikeThrough={false}
             badge={
               members.length > 0 && (
-                <TaskRowBadge
-                  label={assignee?.display_name ?? 'Без исполнителя'}
-                  tone={
-                    assignee
-                      ? index % 2 === 0
-                        ? 'lavender'
-                        : 'mint'
-                      : 'neutral'
-                  }
-                  accessibilityLabel={`Исполнитель: ${assignee?.display_name ?? 'без исполнителя'}`}
+                <TaskAssigneeBadge
+                  members={members}
+                  assigneeId={task.assigneeId}
                 />
               )
             }

@@ -10,7 +10,6 @@ import {
   taskPlanCandidates,
   tasksForDay,
 } from '../planning/dayPlan';
-import { sharedReplacementTask } from '../planning/planReplacement';
 import { recurringPlanCandidates } from '../planning/recurringPlan';
 import {
   markPlanGenerated,
@@ -18,7 +17,11 @@ import {
   relocatedTasks,
   startDayComplete,
 } from '../planning/startDay';
-import { householdTaskId, type PlanPriority } from './household';
+import {
+  householdPlanCandidate,
+  householdTaskId,
+  type PlanPriority,
+} from './household';
 import type { CloudSession } from './supabase';
 import type { UpdateDiary } from './types';
 import { mergeHouseholdPlan, type useHousehold } from './useHousehold';
@@ -174,7 +177,7 @@ export function useStartDayPlan(
               }),
               candidates: rows
                 .filter((row) => !occupiedIds.has(row.id))
-                .map((row) => sharedReplacementTask(row, today)),
+                .map((row) => householdPlanCandidate(row, today)),
             }),
             today,
           );

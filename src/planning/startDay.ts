@@ -1,6 +1,6 @@
 import { type Diary, type Task } from '../../diary';
 import { fillContentPlan } from '../data/content';
-import { householdPlacementId, type HouseholdTask } from '../data/household';
+import { householdPlanCandidate, type HouseholdTask } from '../data/household';
 import {
   addRecurringToDay,
   addToDay,
@@ -53,19 +53,7 @@ export function startDayCandidates(
           !task.schedule_date ||
           task.schedule_date <= date),
     )
-    .map((task) => ({
-      id: householdPlacementId(task.id, date),
-      title: task.title,
-      date,
-      time: '',
-      done: false,
-      inPlan: false,
-      createdOn: task.created_at.slice(0, 10),
-      schedule:
-        task.schedule_kind && task.schedule_date
-          ? { kind: task.schedule_kind, date: task.schedule_date }
-          : undefined,
-    }));
+    .map((task) => householdPlanCandidate(task, date));
 
   const available =
     diary.days[date]?.planGenerated ||

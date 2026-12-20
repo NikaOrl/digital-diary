@@ -1,6 +1,10 @@
 import { type Diary, isDiaryDate, type Task } from '../../diary';
 import { timedPlacementOrigin } from '../data/focusReference';
-import { householdPlacementId, householdTaskId } from '../data/household';
+import {
+  householdPlacementId,
+  householdTaskId,
+  householdTaskSchedule,
+} from '../data/household';
 import type { UpdateDiary } from '../data/types';
 import type { useHousehold } from '../data/useHousehold';
 import {
@@ -311,9 +315,7 @@ export function prepareVoiceTask({
         type === 'schedule_task'
           ? { kind: value === 'date' ? 'date' : 'deadline', date }
           : shared
-            ? shared.schedule_kind && shared.schedule_date
-              ? { kind: shared.schedule_kind, date: shared.schedule_date }
-              : undefined
+            ? householdTaskSchedule(shared)
             : local?.schedule;
       const name = type === 'rename_task' ? value : target.title;
       const caption =

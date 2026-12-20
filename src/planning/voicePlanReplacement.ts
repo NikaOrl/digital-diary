@@ -1,9 +1,9 @@
 import { type Diary } from '../../diary';
-import { householdTaskId } from '../data/household';
+import { householdPlanCandidate, householdTaskId } from '../data/household';
 import type { UpdateDiary } from '../data/types';
 import type { useHousehold } from '../data/useHousehold';
 import { hasPlanSpace, removeFromDay, tasksForDay } from './dayPlan';
-import { applyPlanReplacement, sharedReplacementTask } from './planReplacement';
+import { applyPlanReplacement } from './planReplacement';
 import { recurringPlanCandidates } from './recurringPlan';
 import { diaryLists, taskSchedule } from './taskLists';
 import { type PrepareVoiceAction, uniqueVoiceMatch } from './voiceActions';
@@ -87,23 +87,21 @@ export function prepareVoiceReplacement({
     [
       ...privateCandidates.map((task) => ({
         title: task.title,
-        local: task,
+        task,
         shared: undefined,
       })),
-      ...sharedCandidates.map((task) => ({
-        title: task.title,
-        local: undefined,
-        shared: task,
+      ...sharedCandidates.map((shared) => ({
+        title: shared.title,
+        task: householdPlanCandidate(shared, today),
+        shared,
       })),
     ],
     targets[1],
   );
   if (!candidate)
     return 'Уточни название существующего дела, которое нужно поставить вместо него.';
-  const { local, shared } = candidate;
-  const next = shared ? sharedReplacementTask(shared, today) : local;
-  const nextId = next?.id;
-  if (!next || !nextId || plan.some((task) => task.id === nextId))
+  const { task: next, shared } = candidate;
+  if (plan.some((task) => task.id === next.id))
     return 'Это дело уже в сегодняшнем плане.';
 
   const afterRemoval = removeFromDay(data, oldTask.id, today);
@@ -129,10 +127,10 @@ export function prepareVoiceReplacement({
     )
       return 'У этого дела назначена более поздняя дата.';
   }
-  if (local) {
-    const schedule = taskSchedule(data, local);
+  if (!shared) {
+    const schedule = taskSchedule(data, next);
     if (
-      !hasPlanSpace(afterRemoval, local, today) ||
+      !hasPlanSpace(afterRemoval, next, today) ||
       (schedule?.kind === 'date' && schedule.date > today)
     )
       return 'Это дело пока нельзя добавить на сегодня.';

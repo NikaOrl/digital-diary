@@ -9,7 +9,11 @@ import {
 } from '../../diary';
 import { focusTotalsByTask, taskFocusEntries } from '../data/focusHistory';
 import { focusReference, timedPlacementOrigin } from '../data/focusReference';
-import { householdPlacementId, householdTaskId } from '../data/household';
+import {
+  householdPlacementId,
+  householdPlanCandidate,
+  householdTaskId,
+} from '../data/household';
 import type { UpdateDiary } from '../data/types';
 import { Household } from '../data/useHousehold';
 import {
@@ -38,9 +42,10 @@ import { Card } from '../ui/components';
 import { DialogPanel, EditorDialog } from '../ui/EditorDialog';
 import { ItemActionsDialog } from '../ui/ItemActionsDialog';
 import { styles } from '../ui/styles';
-import { TaskRow, TaskRowBadge } from '../ui/TaskRow';
+import { TaskRow } from '../ui/TaskRow';
 import { FocusHistory } from './FocusHistory';
 import { MoveListItemDialog } from './MoveListItemDialog';
+import { TaskAssigneeBadge } from './TaskAssigneeBadge';
 import { type TaskAssignee, TaskAssigneePicker } from './TaskAssigneePicker';
 import { TaskEditor } from './TaskEditor';
 import { TaskForm } from './TaskForm';
@@ -98,37 +103,27 @@ export function TaskItems({
       .filter((task) => task.origin_owner_id === household?.session?.ownerId)
       .map((task) => task.origin_task_id),
   );
-  const sharedItems: Task[] = [...sharedById].flatMap(([id, task]) => {
+  const lists = diaryLists(data);
+  const knownLists = new Set(
+    lists.filter((entry) => entry.kind === list.kind).map((entry) => entry.id),
+  );
+  const fallbackListId = timed
+    ? lists.find((entry) => entry.kind === 'timer')?.id
+    : inboxId;
+  const sharedItems = [...sharedById.values()].flatMap((task) => {
     if (Boolean(task.focus_minutes) !== timed) return [];
     const actualList =
       task.list_id === list.id ||
-      (list.id ===
-        (timed
-          ? diaryLists(data).find((entry) => entry.kind === 'timer')?.id
-          : inboxId) &&
-        !diaryLists(data).some(
-          (entry) => entry.id === task.list_id && entry.kind === list.kind,
-        ));
+      (list.id === fallbackListId && !knownLists.has(task.list_id));
     if (!actualList) return [];
     return [
       {
-        id,
-        title: task.title,
-        time: '',
-        date: today,
-        createdOn: task.created_at.slice(0, 10),
+        ...householdPlanCandidate(task, today),
         inPlan:
           task.claimed_by === household?.session?.ownerId &&
           task.claimed_day === today,
         done: Boolean(task.completed_on),
         completedOn: task.completed_on ?? undefined,
-        completion: task.focus_minutes
-          ? { kind: 'focus', minutes: task.focus_minutes }
-          : undefined,
-        schedule:
-          task.schedule_kind && task.schedule_date
-            ? { kind: task.schedule_kind, date: task.schedule_date }
-            : undefined,
       },
     ];
   });
@@ -150,9 +145,7 @@ export function TaskItems({
     (task) =>
       task.done === showDone &&
       (!memberColors.length ||
-        assigneeFilter.selected.includes(
-          sharedById.get(task.id)?.assignee_id ?? 'unassigned',
-        )),
+        assigneeFilter.includes(sharedById.get(task.id)?.assignee_id)),
   );
   const visible = showDone
     ? filtered.sort((left, right) =>
@@ -560,10 +553,6 @@ export function TaskItems({
         )}
         {visible.map((task) => {
           const shared = sharedById.get(task.id);
-          const memberIndex = memberColors.findIndex(
-            (person) => person.owner_id === shared?.assignee_id,
-          );
-          const member = memberColors[memberIndex];
           const focusMinutesLogged = focusTotals?.get(
             focusReference(task.id, task),
           );
@@ -587,16 +576,9 @@ export function TaskItems({
               onToggle={() => toggleTask(task)}
               badge={
                 shared && (
-                  <TaskRowBadge
-                    label={member?.display_name ?? 'Без исполнителя'}
-                    accessibilityLabel={`Исполнитель: ${member?.display_name ?? 'без исполнителя'}`}
-                    tone={
-                      member
-                        ? memberIndex % 2 === 0
-                          ? 'lavender'
-                          : 'mint'
-                        : 'neutral'
-                    }
+                  <TaskAssigneeBadge
+                    members={memberColors}
+                    assigneeId={shared?.assignee_id}
                   />
                 )
               }

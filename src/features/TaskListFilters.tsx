@@ -19,7 +19,9 @@ export function useAssigneeFilter(ownerId?: string) {
         : [...active, value];
     });
   }
-  return { selected, toggle };
+  const includes = (assigneeId?: string | null) =>
+    selected.includes(assigneeId ?? 'unassigned');
+  return { includes, toggle };
 }
 
 export function TaskListFilters({
@@ -44,9 +46,7 @@ export function TaskListFilters({
       label: member.display_name,
     })),
   ];
-  const active = options.filter((option) =>
-    filter.selected.includes(option.id),
-  );
+  const active = options.filter((option) => filter.includes(option.id));
 
   return (
     <View style={local.row}>
@@ -78,7 +78,7 @@ export function TaskListFilters({
                 <Checkbox
                   key={option.id}
                   label={option.label}
-                  checked={filter.selected.includes(option.id)}
+                  checked={filter.includes(option.id)}
                   onToggle={() => filter.toggle(option.id)}
                 >
                   <Text style={styles.buttonLabel}>{option.label}</Text>

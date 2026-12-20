@@ -3,8 +3,8 @@ import {
   parseAssistantAction,
 } from '../_shared/diaryAssistantAction.ts';
 
-export const transcriptModel = 'gpt-transcribe';
-export const assistantModel = 'gpt-6-luna';
+const transcriptModel = 'gpt-transcribe';
+const assistantModel = 'gpt-6-luna';
 
 export class ProviderError extends Error {
   constructor(public readonly status: number) {

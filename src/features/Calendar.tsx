@@ -83,16 +83,19 @@ export function Calendar({
     data.workouts?.filter((item) => item.date === selected) ?? [];
   const habits = habitsOn(data, selected);
   const tasks = tasksForDay(data, selected);
-  const finished = tasks.filter((task) =>
-    finishedInCalendar(data, task, selected, sharedRows, ownerId),
-  );
+  const plannedIds = new Set(tasks.map((task) => task.id));
+  const finished: typeof tasks = [];
+  const remaining: typeof tasks = [];
+  for (const task of tasks) {
+    const group = finishedInCalendar(data, task, selected, sharedRows, ownerId)
+      ? finished
+      : remaining;
+    group.push(task);
+  }
   const completed = [
     ...finished,
     ...additionalCompletions(data, selected, tasks, sharedRows, ownerId),
   ];
-  const remaining = tasks.filter(
-    (task) => !finishedInCalendar(data, task, selected, sharedRows, ownerId),
-  );
   const eligible = remaining.filter(
     (task) =>
       !task.transferredTo &&
@@ -105,6 +108,7 @@ export function Calendar({
   const selectedForTransfer = eligible.filter((task) =>
     picked.includes(task.id),
   );
+  const eligibleIds = new Set(eligible.map((task) => task.id));
   const selectedIds = selectedForTransfer.map((task) => task.id);
   const day = data.days[selected];
   const mainDone = finished.some((task) => task.id === day?.mainTaskId);
@@ -142,7 +146,7 @@ export function Calendar({
     .filter(
       ({ task, dates }) =>
         dates.includes(selected) &&
-        (!showDaySummary || !tasks.some((item) => item.id === task.id)),
+        (!showDaySummary || !plannedIds.has(task.id)),
     )
     .map(({ task }) => task);
   const month = selected.slice(0, 7);
@@ -406,9 +410,7 @@ export function Calendar({
                       const completionLabel = timed
                         ? 'Фокус выполнен'
                         : 'Выполнено';
-                      const transferable = eligible.some(
-                        (entry) => entry.id === task.id,
-                      );
+                      const transferable = eligibleIds.has(task.id);
                       return (
                         <View
                           key={task.id}
