@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { isDiaryDate } from '../../diary';
 import { Button } from './components';
-import { DialogPanel, EditorDialog } from './EditorDialog';
+import { EditorDialog } from './EditorDialog';
 import { MonthGrid } from './MonthGrid';
 import { styles } from './styles';
 import { TouchPressable } from './TouchPressable';
@@ -68,27 +68,26 @@ export function DatePicker({
         )}
       </View>
       {month && (
-        <EditorDialog maxWidth={360} onClose={() => setMonth(undefined)}>
-          <DialogPanel
-            journal
-            title="Выбор даты"
-            onClose={() => setMonth(undefined)}
-          >
-            <MonthGrid
-              title="Месячный календарь"
-              compact
-              minDate={minDate}
-              maxDate={maxDate}
-              monthDate={month}
-              marks={noMarks}
-              selected={value}
-              move={setMonth}
-              select={(date) => {
-                onChange(date);
-                setMonth(undefined);
-              }}
-            />
-          </DialogPanel>
+        <EditorDialog
+          maxWidth={360}
+          journal
+          title="Выбор даты"
+          onClose={() => setMonth(undefined)}
+        >
+          <MonthGrid
+            title="Месячный календарь"
+            compact
+            minDate={minDate}
+            maxDate={maxDate}
+            monthDate={month}
+            marks={noMarks}
+            selected={value}
+            move={setMonth}
+            select={(date) => {
+              onChange(date);
+              setMonth(undefined);
+            }}
+          />
         </EditorDialog>
       )}
     </>

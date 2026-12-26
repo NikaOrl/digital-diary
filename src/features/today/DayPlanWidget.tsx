@@ -28,6 +28,7 @@ import {
 import { taskSchedule } from '../../planning/taskLists';
 import { Button } from '../../ui/components';
 import { DashboardCard } from '../../ui/DashboardCard';
+import { useDialogRequest } from '../../ui/dialogPending';
 import { ItemActionsDialog } from '../../ui/ItemActionsDialog';
 import { styles } from '../../ui/styles';
 import { TaskAssigneePicker } from '../TaskAssigneePicker';
@@ -64,7 +65,7 @@ export function DayPlanWidget({
     kind: 'menu' | 'edit' | 'replace';
   }>();
   const [assignee, setAssignee] = useState('unassigned');
-  const [saving, setSaving] = useState(false);
+  const { pending: saving, begin, finish } = useDialogRequest();
   const [actionError, setActionError] = useState('');
   const mainTask = tasks.find((task) => task.id === mainId);
   const orderedTasks = mainTask
@@ -104,7 +105,7 @@ export function DayPlanWidget({
       closeAction();
       return;
     }
-    setSaving(true);
+    if (!begin()) return;
     setActionError('');
     try {
       if (!household?.session || !selectedShared)
@@ -123,7 +124,7 @@ export function DayPlanWidget({
     } catch {
       setActionError('Не удалось сохранить дело. Попробуй ещё раз.');
     } finally {
-      setSaving(false);
+      finish();
     }
   }
 
@@ -134,7 +135,7 @@ export function DayPlanWidget({
 
   async function replaceTask(next: Task) {
     if (!selected || saving) return;
-    setSaving(true);
+    if (!begin()) return;
     setActionError('');
     try {
       await applyPlanReplacement({
@@ -152,7 +153,7 @@ export function DayPlanWidget({
       );
       await household?.refresh();
     } finally {
-      setSaving(false);
+      finish();
     }
   }
 

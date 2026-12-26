@@ -12,6 +12,8 @@ import {
   useWindowDimensions,
 } from 'react-native';
 
+import { DialogPending } from './dialogPending';
+
 const TabletControls = createContext(false);
 const touchQuery = '(any-pointer: coarse)';
 
@@ -41,15 +43,19 @@ export function TabletControlsProvider({ children }: { children: ReactNode }) {
 export function TouchPressable({
   dense = false,
   style,
+  disabled,
   ...props
 }: PressableProps & { dense?: boolean }) {
   const tablet = useContext(TabletControls);
+  const pending = useContext(DialogPending);
   return (
     <Pressable
       {...props}
+      disabled={disabled || pending}
       style={(state) => [
         typeof style === 'function' ? style(state) : style,
         tablet && (dense ? hit.areaHeight : hit.area),
+        pending && !disabled && hit.pending,
       ]}
     />
   );
@@ -57,5 +63,6 @@ export function TouchPressable({
 
 const hit = StyleSheet.create({
   area: { minWidth: 48, minHeight: 48 },
+  pending: { opacity: 0.5 },
   areaHeight: { minHeight: 48 },
 });

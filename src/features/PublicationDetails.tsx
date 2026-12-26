@@ -5,7 +5,7 @@ import type { Task } from '../../diary';
 import type { FocusEntry } from '../data/focusReference';
 import type { UpdateDiary } from '../data/types';
 import { Button } from '../ui/components';
-import { DialogPanel, EditorDialog } from '../ui/EditorDialog';
+import { EditorDialog } from '../ui/EditorDialog';
 import { styles } from '../ui/styles';
 import { FocusHistory } from './FocusHistory';
 import { ManualTime } from './ManualTime';
@@ -59,53 +59,48 @@ export function PublicationDetails({
 
   const minutes = entries.reduce((sum, entry) => sum + entry.minutes, 0);
   return (
-    <EditorDialog onClose={close}>
-      <DialogPanel journal title={task.title} onClose={close}>
-        <View style={local.section}>
-          <View style={[styles.row, local.heading]}>
-            <Text style={styles.heading}>Время</Text>
-            <Text style={styles.points}>{minutes} мин</Text>
-          </View>
-          <View style={styles.row}>
-            <Button
-              label="Запустить таймер"
-              active
-              disabled={
-                task.done ||
-                timerBusy ||
-                task.date !== today ||
-                task.inPlan === false ||
-                !!task.transferredTo
-              }
-              onPress={openTimer}
-            />
-            <Button
-              label="Внести вручную"
-              onPress={() => setScreen('manual')}
-            />
-            {!!entries.length && (
-              <Button label="История" onPress={() => setScreen('history')} />
-            )}
-          </View>
+    <EditorDialog journal title={task.title} onClose={close}>
+      <View style={local.section}>
+        <View style={[styles.row, local.heading]}>
+          <Text style={styles.heading}>Время</Text>
+          <Text style={styles.points}>{minutes} мин</Text>
         </View>
-        <View style={local.section}>
-          <Text style={styles.heading}>Заметка</Text>
-          <TextInput
-            accessibilityLabel="Заметка к публикации"
-            placeholder="Например, какие кадры добавить"
-            multiline
-            maxLength={240}
-            value={draft}
-            style={[styles.input, local.note]}
-            onChangeText={setDraft}
-          />
+        <View style={styles.row}>
           <Button
-            label="Сохранить заметку"
-            disabled={draft.trim() === note}
-            onPress={() => saveNote(draft.trim())}
+            label="Запустить таймер"
+            active
+            disabled={
+              task.done ||
+              timerBusy ||
+              task.date !== today ||
+              task.inPlan === false ||
+              !!task.transferredTo
+            }
+            onPress={openTimer}
           />
+          <Button label="Внести вручную" onPress={() => setScreen('manual')} />
+          {!!entries.length && (
+            <Button label="История" onPress={() => setScreen('history')} />
+          )}
         </View>
-      </DialogPanel>
+      </View>
+      <View style={local.section}>
+        <Text style={styles.heading}>Заметка</Text>
+        <TextInput
+          accessibilityLabel="Заметка к публикации"
+          placeholder="Например, какие кадры добавить"
+          multiline
+          maxLength={240}
+          value={draft}
+          style={[styles.input, local.note]}
+          onChangeText={setDraft}
+        />
+        <Button
+          label="Сохранить заметку"
+          disabled={draft.trim() === note}
+          onPress={() => saveNote(draft.trim())}
+        />
+      </View>
     </EditorDialog>
   );
 }

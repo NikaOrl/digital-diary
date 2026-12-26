@@ -64,6 +64,23 @@ export type ShoppingItem = {
   needed: boolean;
 };
 
+export type TaskSchedule =
+  | { kind: 'date' | 'deadline'; date: string }
+  | { kind: 'period'; startsOn: string; date?: string };
+
+export function taskStartDate(schedule: TaskSchedule | undefined) {
+  if (schedule?.kind === 'date') return schedule.date;
+  if (schedule?.kind === 'period') return schedule.startsOn;
+}
+
+export function taskAvailableOn(
+  schedule: TaskSchedule | undefined,
+  day: string,
+) {
+  const startsOn = taskStartDate(schedule);
+  return !startsOn || startsOn <= day;
+}
+
 export type Task = {
   id: string;
   title: string;
@@ -76,7 +93,7 @@ export type Task = {
   createdOn?: string;
   completedOn?: string;
   completion?: TaskCompletion;
-  schedule?: { kind: 'date' | 'deadline'; date: string };
+  schedule?: TaskSchedule;
   transferredTo?: string;
   source?: {
     kind: 'gmail' | 'google-calendar' | 'content';
@@ -290,7 +307,7 @@ export function balance(data: Diary) {
 const record = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 const string = (value: unknown): value is string => typeof value === 'string';
-const date = (value: unknown) =>
+const date = (value: unknown): value is string =>
   string(value) &&
   /^\d{4}-\d{2}-\d{2}$/.test(value) &&
   !Number.isNaN(Date.parse(`${value}T12:00:00`)) &&
@@ -469,9 +486,14 @@ export function decode(raw: string): Diary {
         (task.transferredTo === undefined || string(task.transferredTo)) &&
         (task.schedule === undefined ||
           (record(task.schedule) &&
-            date(task.schedule.date) &&
-            (task.schedule.kind === 'date' ||
-              task.schedule.kind === 'deadline'))) &&
+            (task.schedule.kind === 'period'
+              ? date(task.schedule.startsOn) &&
+                (task.schedule.date === undefined ||
+                  (date(task.schedule.date) &&
+                    task.schedule.startsOn <= task.schedule.date))
+              : date(task.schedule.date) &&
+                (task.schedule.kind === 'date' ||
+                  task.schedule.kind === 'deadline')))) &&
         (task.source === undefined ||
           (record(task.source) &&
             string(task.source.externalId) &&

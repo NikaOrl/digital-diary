@@ -4,7 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import type { HouseholdMember } from '../data/household';
 import { Checkbox } from '../ui/Checkbox';
 import { Button } from '../ui/components';
-import { DialogPanel, EditorDialog } from '../ui/EditorDialog';
+import { EditorDialog } from '../ui/EditorDialog';
 import { styles } from '../ui/styles';
 
 export function useAssigneeFilter(ownerId?: string) {
@@ -24,16 +24,16 @@ export function useAssigneeFilter(ownerId?: string) {
   return { includes, toggle };
 }
 
-export function TaskListFilters({
-  labels,
-  secondary,
+export function TaskListFilters<T extends string>({
+  tabs,
+  selected,
   onChange,
   members,
   filter,
 }: {
-  labels: [string, string];
-  secondary: boolean;
-  onChange: (value: boolean) => void;
+  tabs: readonly { value: T; label: string }[];
+  selected: T;
+  onChange: (value: T) => void;
   members: HouseholdMember[];
   filter: ReturnType<typeof useAssigneeFilter>;
 }) {
@@ -51,13 +51,13 @@ export function TaskListFilters({
   return (
     <View style={local.row}>
       <View style={local.tabs}>
-        {labels.map((label, index) => (
+        {tabs.map(({ value, label }) => (
           <Button
-            key={label}
+            key={value}
             label={label}
-            active={secondary === Boolean(index)}
+            active={selected === value}
             style={local.tab}
-            onPress={() => onChange(Boolean(index))}
+            onPress={() => onChange(value)}
           />
         ))}
       </View>
@@ -71,22 +71,20 @@ export function TaskListFilters({
         />
       )}
       {open && (
-        <EditorDialog onClose={close}>
-          <DialogPanel title="Фильтр по исполнителю" onClose={close}>
-            <View style={styles.group}>
-              {options.map((option) => (
-                <Checkbox
-                  key={option.id}
-                  label={option.label}
-                  checked={filter.includes(option.id)}
-                  onToggle={() => filter.toggle(option.id)}
-                >
-                  <Text style={styles.buttonLabel}>{option.label}</Text>
-                </Checkbox>
-              ))}
-            </View>
-            <Button label="Готово" active onPress={close} />
-          </DialogPanel>
+        <EditorDialog title="Фильтр по исполнителю" onClose={close}>
+          <View style={styles.group}>
+            {options.map((option) => (
+              <Checkbox
+                key={option.id}
+                label={option.label}
+                checked={filter.includes(option.id)}
+                onToggle={() => filter.toggle(option.id)}
+              >
+                <Text style={styles.buttonLabel}>{option.label}</Text>
+              </Checkbox>
+            ))}
+          </View>
+          <Button label="Готово" active onPress={close} />
         </EditorDialog>
       )}
     </View>
@@ -97,6 +95,8 @@ const local = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
   tabs: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    maxWidth: '100%',
     gap: 2,
     paddingHorizontal: 2,
     backgroundColor: '#EFF2EA',

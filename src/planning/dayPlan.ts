@@ -3,6 +3,7 @@ import {
   id,
   isDiaryDate,
   type Task,
+  taskAvailableOn,
   taskCompletion,
   taskDoneForDay,
 } from '../../diary';
@@ -45,12 +46,18 @@ export function planned(task: Task, date: string) {
 }
 
 export function tasksForDay(diary: Diary, date: string) {
-  return diary.tasks.filter((task) => planned(task, date));
+  return diary.tasks.filter(
+    (task) =>
+      planned(task, date) &&
+      (taskAvailableOn(task.schedule, date) ||
+        taskDoneForDay(diary, task, date)),
+  );
 }
 
 export function hasPlanSpace(diary: Diary, task: Task, date: string) {
   const plan = tasksForDay(diary, date);
   return (
+    taskAvailableOn(taskSchedule(diary, task), date) &&
     taskPlanMode(diary, task) !== 'off' &&
     plan.length < dayPlanLimit(diary, date) &&
     (task.source?.kind !== 'content' ||
@@ -59,6 +66,10 @@ export function hasPlanSpace(diary: Diary, task: Task, date: string) {
 }
 
 export function taskDetails(task: Task, schedule = task.schedule) {
+  if (schedule?.kind === 'period')
+    return schedule.date
+      ? `С ${schedule.startsOn} до ${schedule.date}`
+      : `С ${schedule.startsOn}`;
   if (schedule)
     return `${schedule.kind === 'deadline' ? 'До' : 'На'} ${schedule.date}`;
   if (task.time) return task.time;
@@ -72,7 +83,7 @@ export function dayTaskPriority(diary: Diary, task: Task, date: string) {
       ? 0
       : schedule?.kind === 'date' && schedule.date === date
         ? 1
-        : schedule
+        : schedule?.date
           ? 2
           : 3,
     due_on:
@@ -277,7 +288,7 @@ export function taskPlanCandidates(
       )
         return false;
       const schedule = taskSchedule(diary, task);
-      return schedule?.kind !== 'date' || schedule.date <= today;
+      return taskAvailableOn(schedule, today);
     })
     .sort(byDayPriority(diary, today));
 }
@@ -366,7 +377,10 @@ export function updateTask(
     !name ||
     task.transferredTo ||
     task.source?.kind === 'content' ||
-    (schedule && !isDiaryDate(schedule.date))
+    (schedule?.date !== undefined && !isDiaryDate(schedule.date)) ||
+    (schedule?.kind === 'period' &&
+      (!isDiaryDate(schedule.startsOn) ||
+        Boolean(schedule.date && schedule.startsOn > schedule.date)))
   )
     return diary;
   const reschedule =
@@ -377,7 +391,7 @@ export function updateTask(
     task.date >= today &&
     !taskDoneForDay(diary, task, task.date);
   const target =
-    reschedule && hasPlanSpace(diary, task, schedule.date)
+    reschedule && hasPlanSpace(diary, { ...task, schedule }, schedule.date)
       ? schedule.date
       : undefined;
   const updated: Task = {
@@ -393,14 +407,37 @@ export function updateTask(
       inPlan: Boolean(target),
     }),
   };
+  const defer =
+    task.inPlan !== false &&
+    task.date >= today &&
+    !taskDoneForDay(diary, task, task.date) &&
+    !taskAvailableOn(schedule, updated.date);
+  if (defer) updated.inPlan = false;
   const withoutMain =
-    reschedule && diary.days[task.date]?.mainTaskId === task.id
+    (reschedule || defer) && diary.days[task.date]?.mainTaskId === task.id
       ? clearMainTask(diary, task.date)
       : diary;
-  return {
+  const result = {
     ...withoutMain,
     tasks: diary.tasks.map((item) => (item.id === task.id ? updated : item)),
   };
+  return result.tasks.reduce((current, placement) => {
+    if (
+      timedPlacementOrigin(placement.id) !== task.id ||
+      placement.inPlan === false ||
+      placement.date < today ||
+      taskDoneForDay(diary, placement, placement.date)
+    )
+      return current;
+    if (!taskAvailableOn(schedule, placement.date))
+      return removeFromDay(current, placement.id, placement.date);
+    return {
+      ...current,
+      tasks: current.tasks.map((item) =>
+        item.id === placement.id ? { ...item, schedule } : item,
+      ),
+    };
+  }, result);
 }
 
 export function updatePlannedTask(
@@ -450,8 +487,7 @@ export function updatePlannedTask(
         : item,
     ),
   };
-  return schedule?.kind === 'date' &&
-    schedule.date > today &&
+  return !taskAvailableOn(schedule, today) &&
     !taskDoneForDay(diary, task, today)
     ? removeFromDay(amended, id, today)
     : amended;
@@ -514,6 +550,7 @@ export function transferTasks(
       !timedPlacementOrigin(task.id) &&
       !recurringPlacement(task.id) &&
       taskPlanMode(diary, task) !== 'off' &&
+      taskAvailableOn(taskSchedule(diary, task), target) &&
       !taskDoneForDay(diary, task, source) &&
       !task.done &&
       !task.transferredTo,

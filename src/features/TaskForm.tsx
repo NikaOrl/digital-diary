@@ -10,9 +10,8 @@ import { TouchPressable } from '../ui/TouchPressable';
 
 type Schedule = Task['schedule'];
 const dateModes = [
-  { key: 'none', label: 'Без своей даты' },
   { key: 'date', label: 'На дату' },
-  { key: 'deadline', label: 'Дедлайн' },
+  { key: 'period', label: 'Период' },
 ] as const;
 
 export function TaskForm({
@@ -37,28 +36,49 @@ export function TaskForm({
   );
   const minutes = Number(duration);
   const [title, setTitle] = useState(task?.title ?? '');
+  const schedule = task?.schedule;
   const [mode, setMode] = useState<(typeof dateModes)[number]['key']>(
-    task?.schedule?.kind ?? 'none',
+    schedule?.kind === 'date' ? 'date' : 'period',
   );
-  const [date, setDate] = useState(task?.schedule?.date ?? today);
-  const pastDate = !task && mode !== 'none' && date < today;
+  const [date, setDate] = useState(
+    schedule?.kind === 'date' ? schedule.date : today,
+  );
+  const [startsOn, setStartsOn] = useState(
+    schedule?.kind === 'period' ? schedule.startsOn : '',
+  );
+  const [deadline, setDeadline] = useState(
+    schedule?.kind !== 'date' ? (schedule?.date ?? '') : '',
+  );
+  const dates = mode === 'date' ? [date] : [startsOn, deadline].filter(Boolean);
+  const pastDate = !titleOnly && !task && dates.some((value) => value < today);
+  const invalidRange =
+    mode === 'period' && startsOn && deadline && startsOn > deadline;
   const canSave =
     !disabled &&
     Boolean(title.trim()) &&
     (!timed || (minutes >= 1 && minutes <= 1440)) &&
-    (mode === 'none' || (isDiaryDate(date) && !pastDate));
+    (titleOnly || (!pastDate && !invalidRange && dates.every(isDiaryDate)));
 
   function submit() {
     if (!canSave) return;
-    onSave(
-      title.trim(),
-      mode === 'none' ? undefined : { kind: mode, date },
-      timed ? minutes : undefined,
-    );
+    let next: Schedule = schedule;
+    if (!titleOnly) {
+      next =
+        mode === 'date'
+          ? { kind: 'date', date }
+          : startsOn
+            ? { kind: 'period', startsOn, date: deadline || undefined }
+            : deadline
+              ? { kind: 'deadline', date: deadline }
+              : undefined;
+    }
+    onSave(title.trim(), next, timed ? minutes : undefined);
     if (!task && !onCancel) {
       setTitle('');
-      setMode('none');
+      setMode('period');
       setDate(today);
+      setStartsOn('');
+      setDeadline('');
     }
   }
 
@@ -73,15 +93,48 @@ export function TaskForm({
     />
   );
 
-  const dateInput = mode !== 'none' && (
-    <DatePicker
-      label={mode === 'deadline' ? 'Дата дедлайна' : 'Дата выполнения'}
-      value={date}
-      today={today}
-      minDate={task ? undefined : today}
-      onChange={setDate}
-    />
-  );
+  const minDate = task ? undefined : today;
+  const dateInput =
+    mode === 'date' ? (
+      <DatePicker
+        label="Дата выполнения"
+        value={date}
+        today={today}
+        minDate={minDate}
+        onChange={setDate}
+      />
+    ) : (
+      <View style={styles.group}>
+        <View style={[styles.row, local.periodDates]}>
+          <View style={local.periodDate}>
+            <Text style={styles.smallLabel}>Доступно с</Text>
+            <DatePicker
+              label="Доступно с"
+              value={startsOn}
+              today={today}
+              minDate={minDate}
+              maxDate={deadline || undefined}
+              clearable
+              onChange={setStartsOn}
+            />
+          </View>
+          <View style={local.periodDate}>
+            <Text style={styles.smallLabel}>Дедлайн</Text>
+            <DatePicker
+              label="Дедлайн"
+              value={deadline}
+              today={today}
+              minDate={startsOn || minDate}
+              clearable
+              onChange={setDeadline}
+            />
+          </View>
+        </View>
+        <Text style={styles.smallLabel}>
+          Обе даты необязательны. До даты «Доступно с» дело не попадёт в план.
+        </Text>
+      </View>
+    );
 
   const timing = (
     <View style={[styles.row, inline && local.timing]}>
@@ -142,6 +195,11 @@ export function TaskForm({
           />
         </View>
       )}
+      {invalidRange && !titleOnly && (
+        <Text style={styles.error}>
+          Дедлайн должен быть в дату начала или позже.
+        </Text>
+      )}
       {pastDate && (
         <Text style={styles.error}>Выбери сегодняшнюю дату или позже.</Text>
       )}
@@ -184,8 +242,10 @@ const local = StyleSheet.create({
     borderRadius: 14,
     backgroundColor: '#F1F4EC',
   },
+  periodDates: { alignItems: 'flex-start', columnGap: 16 },
+  periodDate: { flexGrow: 1, flexBasis: 154, gap: 4 },
   dateOption: {
-    minHeight: 38,
+    minHeight: 44,
     borderRadius: 10,
     backgroundColor: 'transparent',
   },

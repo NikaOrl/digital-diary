@@ -178,7 +178,10 @@ export function mergeHouseholdPlan(
             ? task.completion.minutes
             : undefined) === (row.focus_minutes ?? undefined) &&
           task.schedule?.kind === schedule?.kind &&
-          task.schedule?.date === schedule?.date
+          task.schedule?.date === schedule?.date &&
+          (task.schedule?.kind !== 'period' ||
+            (schedule?.kind === 'period' &&
+              task.schedule.startsOn === schedule.startsOn))
         )
           return task;
         changed = true;

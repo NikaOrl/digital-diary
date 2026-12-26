@@ -13,7 +13,7 @@ import {
 import type { UpdateDiary } from '../data/types';
 import { Checkbox } from '../ui/Checkbox';
 import { Button, Card } from '../ui/components';
-import { DialogPanel, EditorDialog } from '../ui/EditorDialog';
+import { EditorDialog } from '../ui/EditorDialog';
 import { HabitBadge, habitIconLabel, habitTint } from '../ui/HabitBadge';
 import { HabitRow } from '../ui/HabitRow';
 import { SectionColumns } from '../ui/SectionColumns';
@@ -347,31 +347,29 @@ export function Habits({
         }
       />
       {colorPicker && (
-        <EditorDialog onClose={() => setColorPicker(false)}>
-          <DialogPanel
-            journal
-            title="Цвет привычки"
-            onClose={() => setColorPicker(false)}
-          >
-            <View style={styles.row}>
-              {habitColors.map(([label, shade]) => (
-                <Button
-                  key={shade}
-                  label={label}
-                  accessibilityLabel={`Цвет: ${label}`}
-                  style={{
-                    backgroundColor: shade,
-                    borderColor: color === shade ? '#234033' : shade,
-                    borderWidth: 2,
-                  }}
-                  onPress={() => {
-                    setColor(shade);
-                    setColorPicker(false);
-                  }}
-                />
-              ))}
-            </View>
-          </DialogPanel>
+        <EditorDialog
+          journal
+          title="Цвет привычки"
+          onClose={() => setColorPicker(false)}
+        >
+          <View style={styles.row}>
+            {habitColors.map(([label, shade]) => (
+              <Button
+                key={shade}
+                label={label}
+                accessibilityLabel={`Цвет: ${label}`}
+                style={{
+                  backgroundColor: shade,
+                  borderColor: color === shade ? '#234033' : shade,
+                  borderWidth: 2,
+                }}
+                onPress={() => {
+                  setColor(shade);
+                  setColorPicker(false);
+                }}
+              />
+            ))}
+          </View>
         </EditorDialog>
       )}
       {picker && (

@@ -12,7 +12,8 @@ export function calendarTaskDates(data: Diary, task: Task): string[] {
   return [
     ...new Set([
       ...(task.inPlan !== false ? [task.date] : []),
-      ...(schedule ? [schedule.date] : []),
+      ...(schedule?.date ? [schedule.date] : []),
+      ...(schedule?.kind === 'period' ? [schedule.startsOn] : []),
     ]),
   ];
 }
@@ -41,7 +42,10 @@ export function CalendarDayPlan({
           const labels = [
             planned(task, date) && 'В плане дня',
             timing === 'date' && 'На эту дату',
-            timing === 'deadline' && 'Дедлайн',
+            (timing === 'deadline' || timing === 'period') && 'Дедлайн',
+            schedule?.kind === 'period' &&
+              schedule.startsOn === date &&
+              'Можно начать',
             task.time,
             taskDoneForDay(data, task, date) && 'Выполнено',
           ].filter(Boolean);

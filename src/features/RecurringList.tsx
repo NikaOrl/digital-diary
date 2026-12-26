@@ -156,9 +156,12 @@ export function RecurringList({
   return (
     <Card title={list.title}>
       <TaskListFilters
-        labels={['К выполнению', 'Ожидают повтора']}
-        secondary={showWaiting}
-        onChange={setShowWaiting}
+        tabs={[
+          { value: 'due', label: 'К выполнению' },
+          { value: 'waiting', label: 'Ожидают повтора' },
+        ]}
+        selected={showWaiting ? 'waiting' : 'due'}
+        onChange={(value) => setShowWaiting(value === 'waiting')}
         members={members}
         filter={assigneeFilter}
       />

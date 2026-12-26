@@ -5,7 +5,6 @@ import { type CalendarEvent, calendarKindLabels } from '../data/calendarEvents';
 import type { useCalendarMonth } from '../data/googleCalendar';
 import { Button, Card } from '../ui/components';
 import { DashboardCard } from '../ui/DashboardCard';
-import { EditorDialog } from '../ui/EditorDialog';
 import { styles } from '../ui/styles';
 import { CalendarEventEditor } from './CalendarEventEditor';
 
@@ -73,15 +72,13 @@ export function CalendarSchedule({
         <Button label="+ Событие" onPress={() => setEditor({ date })} />
       )}
       {activeEditor && canEdit && connection && (
-        <EditorDialog maxWidth={620} onClose={() => setEditor(undefined)}>
-          <CalendarEventEditor
-            key={activeEditor.event?.id ?? date}
-            connection={connection}
-            date={date}
-            event={activeEditor.event}
-            onClose={() => setEditor(undefined)}
-          />
-        </EditorDialog>
+        <CalendarEventEditor
+          key={activeEditor.event?.id ?? date}
+          connection={connection}
+          date={date}
+          event={activeEditor.event}
+          onClose={() => setEditor(undefined)}
+        />
       )}
       {events.map((event) => (
         <View key={event.id} style={[styles.row, styles.sportEvent]}>

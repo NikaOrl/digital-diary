@@ -4,7 +4,7 @@ import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { type DiaryList, id, isDiaryDate, type PlanMode } from '../../diary';
 import { Button } from '../ui/components';
 import { DatePicker } from '../ui/DatePicker';
-import { DialogPanel } from '../ui/EditorDialog';
+import { EditorDialog } from '../ui/EditorDialog';
 import { styles } from '../ui/styles';
 
 const listTypes = {
@@ -64,7 +64,7 @@ export function TaskListEditor({
 
   if (confirmingDelete && list) {
     return (
-      <DialogPanel title={`Удалить «${list.title}»?`} onClose={onCancel}>
+      <EditorDialog title={`Удалить «${list.title}»?`} onClose={onCancel}>
         <Text style={styles.muted}>
           {list.kind === 'shopping'
             ? 'Все покупки этого списка также будут удалены.'
@@ -78,12 +78,12 @@ export function TaskListEditor({
           />
           <Button label="Отмена" onPress={onCancelDelete} />
         </View>
-      </DialogPanel>
+      </EditorDialog>
     );
   }
 
   return (
-    <DialogPanel
+    <EditorDialog
       title={list ? 'Настройки списка' : 'Новый список'}
       onClose={onCancel}
     >
@@ -174,7 +174,7 @@ export function TaskListEditor({
           onPress={save}
         />
       </View>
-    </DialogPanel>
+    </EditorDialog>
   );
 }
 

@@ -396,12 +396,18 @@ function createSession(initialCredentials: Credentials, sessionId: string) {
       focusMinutes?: number;
     }) {
       return request<HouseholdTask>(
-        '/rest/v1/rpc/save_diary_list_task',
+        '/rest/v1/rpc/save_diary_list_task_with_start',
         {
           task_id: id ?? null,
           task_title: title,
-          due_kind: schedule?.kind ?? null,
+          due_kind:
+            schedule?.kind === 'period'
+              ? schedule.date
+                ? 'deadline'
+                : null
+              : (schedule?.kind ?? null),
           due_date: schedule?.date ?? null,
+          starts_on: schedule?.kind === 'period' ? schedule.startsOn : null,
           assignee,
           target_list: listId,
           auto_schedule: autoPlan,

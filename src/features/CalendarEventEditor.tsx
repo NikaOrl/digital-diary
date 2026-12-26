@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
 
 import { clockTime, dateKey, isDiaryDate, shift } from '../../diary';
@@ -14,7 +14,8 @@ import {
 import { Button } from '../ui/components';
 import { DatePicker } from '../ui/DatePicker';
 import { DialogActionButton, DialogActions } from '../ui/DialogActions';
-import { DialogPanel } from '../ui/EditorDialog';
+import { useDialogRequest } from '../ui/dialogPending';
+import { EditorDialog } from '../ui/EditorDialog';
 import { styles } from '../ui/styles';
 
 type Connection = ReturnType<typeof useGoogleConnection>;
@@ -65,9 +66,8 @@ export function CalendarEventEditor({
   const [choices, setChoices] =
     useState<Awaited<ReturnType<Connection['loadSelection']>>>();
   const [error, setError] = useState('');
-  const [saving, setSaving] = useState(false);
+  const { pending: saving, begin, finish } = useDialogRequest();
   const [deniedConnection, setDeniedConnection] = useState<string>();
-  const savingRef = useRef(false);
   const request = connection.request;
   const connectionId = connection.status.connectionId;
 
@@ -123,7 +123,7 @@ export function CalendarEventEditor({
   );
 
   async function save() {
-    if (!request || savingRef.current || !canSave) return;
+    if (!request || !canSave || connection.busy) return;
     if (
       !title.trim() ||
       !isDiaryDate(startDate) ||
@@ -171,8 +171,7 @@ export function CalendarEventEditor({
       : sameEnd
         ? new Date(original.end).toISOString()
         : endAt.toISOString();
-    savingRef.current = true;
-    setSaving(true);
+    if (!begin()) return;
     setError('');
     try {
       await request({
@@ -194,8 +193,20 @@ export function CalendarEventEditor({
       }
       setError(calendarError(failure));
     } finally {
-      savingRef.current = false;
-      setSaving(false);
+      finish();
+    }
+  }
+
+  async function enableEditing() {
+    if (connection.pending) {
+      connection.openConsent();
+      return;
+    }
+    if (!begin()) return;
+    try {
+      await connection.start();
+    } finally {
+      finish();
     }
   }
 
@@ -220,7 +231,11 @@ export function CalendarEventEditor({
   );
 
   return (
-    <DialogPanel
+    <EditorDialog
+      maxWidth={620}
+      pending={
+        saving || connection.busy || Boolean(request && !choices && !error)
+      }
       journal
       title={event ? 'Редактировать событие' : 'Новое событие'}
       onClose={onClose}
@@ -269,10 +284,7 @@ export function CalendarEventEditor({
                 : 'Разрешить редактирование'
             }
             disabled={connection.busy}
-            onPress={() => {
-              if (connection.pending) connection.openConsent();
-              else void connection.start();
-            }}
+            onPress={() => void enableEditing()}
           />
           {!!connection.error && (
             <Text accessibilityRole="alert" style={styles.error}>
@@ -338,6 +350,6 @@ export function CalendarEventEditor({
           onPress={() => void save()}
         />
       </DialogActions>
-    </DialogPanel>
+    </EditorDialog>
   );
 }

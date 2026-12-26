@@ -13,7 +13,7 @@ import {
   shoppingProduct,
 } from '../planning/taskLists';
 import { Button, Card } from '../ui/components';
-import { DialogPanel, EditorDialog } from '../ui/EditorDialog';
+import { EditorDialog } from '../ui/EditorDialog';
 import { ItemActionsDialog } from '../ui/ItemActionsDialog';
 import { styles } from '../ui/styles';
 import { TaskRow } from '../ui/TaskRow';
@@ -126,40 +126,38 @@ export function ShoppingList({
           />
         ))}
       {creating && (
-        <EditorDialog onClose={closeCreate}>
-          <DialogPanel title="Новая покупка" onClose={closeCreate}>
+        <EditorDialog title="Новая покупка" onClose={closeCreate}>
+          <TextInput
+            accessibilityLabel="Название покупки"
+            placeholder="Что нужно купить?"
+            style={styles.input}
+            value={title}
+            onChangeText={setTitle}
+            onSubmitEditing={add}
+          />
+          {groceries && (
             <TextInput
-              accessibilityLabel="Название покупки"
-              placeholder="Что нужно купить?"
+              accessibilityLabel="Количество"
+              placeholder="Количество · необязательно"
+              maxLength={250}
               style={styles.input}
-              value={title}
-              onChangeText={setTitle}
+              value={quantity}
+              onChangeText={setQuantity}
               onSubmitEditing={add}
             />
-            {groceries && (
-              <TextInput
-                accessibilityLabel="Количество"
-                placeholder="Количество · необязательно"
-                maxLength={250}
-                style={styles.input}
-                value={quantity}
-                onChangeText={setQuantity}
-                onSubmitEditing={add}
-              />
-            )}
-            {ambiguous && (
-              <Text style={styles.error}>
-                Есть несколько таких позиций. Выбери нужную и отредактируй её.
-              </Text>
-            )}
-            <Button
-              label="Добавить"
-              accessibilityLabel="Добавить покупку"
-              active
-              disabled={!title.trim() || ambiguous}
-              onPress={add}
-            />
-          </DialogPanel>
+          )}
+          {ambiguous && (
+            <Text style={styles.error}>
+              Есть несколько таких позиций. Выбери нужную и отредактируй её.
+            </Text>
+          )}
+          <Button
+            label="Добавить"
+            accessibilityLabel="Добавить покупку"
+            active
+            disabled={!title.trim() || ambiguous}
+            onPress={add}
+          />
         </EditorDialog>
       )}
       {([true, false] as const).map((needed) => {

@@ -1,6 +1,10 @@
-import { type Diary, type Task } from '../../diary';
+import { type Diary, type Task, taskAvailableOn } from '../../diary';
 import { fillContentPlan } from '../data/content';
-import { householdPlanCandidate, type HouseholdTask } from '../data/household';
+import {
+  householdPlanCandidate,
+  type HouseholdTask,
+  householdTaskSchedule,
+} from '../data/household';
 import {
   addRecurringToDay,
   addToDay,
@@ -49,9 +53,7 @@ export function startDayCandidates(
         (!task.assignee_id || task.assignee_id === ownerId) &&
         (!task.claimed_by || task.claimed_by === ownerId) &&
         (task.skipped_by !== ownerId || task.skipped_day !== date) &&
-        (task.schedule_kind !== 'date' ||
-          !task.schedule_date ||
-          task.schedule_date <= date),
+        taskAvailableOn(householdTaskSchedule(task), date),
     )
     .map((task) => householdPlanCandidate(task, date));
 

@@ -12,7 +12,6 @@ import {
   saveDiaryList,
 } from '../planning/taskLists';
 import { Button } from '../ui/components';
-import { EditorDialog } from '../ui/EditorDialog';
 import { styles } from '../ui/styles';
 import { AssignedRecurringTasks } from './AssignedRecurringTasks';
 import { RecurringList } from './RecurringList';
@@ -115,47 +114,45 @@ export function TaskList({
         </View>
       </View>
       {editor && (
-        <EditorDialog onClose={closeEditor}>
-          <TaskListEditor
-            key={editor === 'edit' ? selected.id : 'new-list'}
-            list={editor === 'edit' ? selected : undefined}
-            today={today}
-            onCancel={closeEditor}
-            onSave={(list) => {
-              setData((current) => saveDiaryList(current, list));
-              setSelectedId(list.id);
-              closeEditor();
-            }}
-            isFirst={selected.id === lists[0].id}
-            onMoveFirst={
-              editor === 'edit'
-                ? () => {
-                    setData((current) =>
-                      moveDiaryListFirst(current, selected.id),
-                    );
-                    closeEditor();
-                  }
-                : undefined
-            }
-            onDelete={
-              editor === 'edit' && selected.id !== inboxId
-                ? () => setConfirmDelete(true)
-                : undefined
-            }
-            confirmingDelete={editor === 'edit' && confirmDelete}
-            onCancelDelete={() => setConfirmDelete(false)}
-            onConfirmDelete={() => {
-              setData((current) => {
-                const updated = removeDiaryList(current, selected.id);
-                return hasHousehold
-                  ? { ...updated, tasks: current.tasks, days: current.days }
-                  : updated;
-              });
-              setSelectedId(undefined);
-              closeEditor();
-            }}
-          />
-        </EditorDialog>
+        <TaskListEditor
+          key={editor === 'edit' ? selected.id : 'new-list'}
+          list={editor === 'edit' ? selected : undefined}
+          today={today}
+          onCancel={closeEditor}
+          onSave={(list) => {
+            setData((current) => saveDiaryList(current, list));
+            setSelectedId(list.id);
+            closeEditor();
+          }}
+          isFirst={selected.id === lists[0].id}
+          onMoveFirst={
+            editor === 'edit'
+              ? () => {
+                  setData((current) =>
+                    moveDiaryListFirst(current, selected.id),
+                  );
+                  closeEditor();
+                }
+              : undefined
+          }
+          onDelete={
+            editor === 'edit' && selected.id !== inboxId
+              ? () => setConfirmDelete(true)
+              : undefined
+          }
+          confirmingDelete={editor === 'edit' && confirmDelete}
+          onCancelDelete={() => setConfirmDelete(false)}
+          onConfirmDelete={() => {
+            setData((current) => {
+              const updated = removeDiaryList(current, selected.id);
+              return hasHousehold
+                ? { ...updated, tasks: current.tasks, days: current.days }
+                : updated;
+            });
+            setSelectedId(undefined);
+            closeEditor();
+          }}
+        />
       )}
       {assignedOpen && refreshAssigned ? (
         <AssignedRecurringTasks

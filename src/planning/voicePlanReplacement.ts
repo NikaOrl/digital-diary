@@ -1,5 +1,9 @@
-import { type Diary } from '../../diary';
-import { householdPlanCandidate, householdTaskId } from '../data/household';
+import { type Diary, taskAvailableOn } from '../../diary';
+import {
+  householdPlanCandidate,
+  householdTaskId,
+  householdTaskSchedule,
+} from '../data/household';
 import type { UpdateDiary } from '../data/types';
 import type { useHousehold } from '../data/useHousehold';
 import { hasPlanSpace, removeFromDay, tasksForDay } from './dayPlan';
@@ -120,18 +124,14 @@ export function prepareVoiceReplacement({
       list.planMode === 'off'
     )
       return 'Этот список отключён для плана дня.';
-    if (
-      shared.schedule_kind === 'date' &&
-      shared.schedule_date &&
-      shared.schedule_date > today
-    )
+    if (!taskAvailableOn(householdTaskSchedule(shared), today))
       return 'У этого дела назначена более поздняя дата.';
   }
   if (!shared) {
     const schedule = taskSchedule(data, next);
     if (
       !hasPlanSpace(afterRemoval, next, today) ||
-      (schedule?.kind === 'date' && schedule.date > today)
+      !taskAvailableOn(schedule, today)
     )
       return 'Это дело пока нельзя добавить на сегодня.';
   }

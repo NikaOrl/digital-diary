@@ -1,6 +1,15 @@
-import { type Diary, type Task, taskDoneForDay } from '../../diary';
+import {
+  type Diary,
+  type Task,
+  taskAvailableOn,
+  taskDoneForDay,
+} from '../../diary';
 import { fillContentPlan } from '../data/content';
-import { householdPlanCandidate, householdTaskId } from '../data/household';
+import {
+  householdPlanCandidate,
+  householdTaskId,
+  householdTaskSchedule,
+} from '../data/household';
 import type { UpdateDiary } from '../data/types';
 import type { useHousehold } from '../data/useHousehold';
 import {
@@ -46,8 +55,7 @@ export function planReplacementCandidates(
       (row.skipped_day !== today || row.skipped_by !== ownerId) &&
       (list?.kind === 'tasks' || list?.kind === 'timer') &&
       list.planMode !== 'off' &&
-      (row.schedule_kind !== 'date' ||
-        Boolean(row.schedule_date && row.schedule_date <= today))
+      taskAvailableOn(householdTaskSchedule(row), today)
     );
   });
 

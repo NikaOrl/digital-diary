@@ -14,6 +14,7 @@ export type HouseholdTask = {
   deleted_at?: string | null;
   title: string;
   schedule_date: string | null;
+  available_from?: string | null;
   schedule_kind: 'date' | 'deadline' | null;
   assignee_id: string | null;
   claimed_by: string | null;
@@ -38,6 +39,12 @@ export function householdTaskId(placement: string) {
 }
 
 export function householdTaskSchedule(row: HouseholdTask): Task['schedule'] {
+  if (row.available_from)
+    return {
+      kind: 'period',
+      startsOn: row.available_from,
+      date: row.schedule_date ?? undefined,
+    };
   return row.schedule_kind && row.schedule_date
     ? { kind: row.schedule_kind, date: row.schedule_date }
     : undefined;

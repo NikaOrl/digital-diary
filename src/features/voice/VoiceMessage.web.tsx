@@ -10,7 +10,8 @@ import {
 } from '../../../supabase/functions/_shared/diaryAssistantAction';
 import type { PrepareVoiceAction } from '../../planning/voiceActions';
 import { Button } from '../../ui/components';
-import { DialogPanel, EditorDialog } from '../../ui/EditorDialog';
+import { useDialogRequest } from '../../ui/dialogPending';
+import { EditorDialog } from '../../ui/EditorDialog';
 import { styles } from '../../ui/styles';
 import { TouchPressable } from '../../ui/TouchPressable';
 import { type AssistantTurn, replyToAssistant } from './assistantConversation';
@@ -46,7 +47,7 @@ export function VoiceMessage({
   const [turn, setTurn] = useState<AssistantTurn>();
   const [replying, setReplying] = useState(false);
   const [proposals, setProposals] = useState<Proposal[]>([]);
-  const [busy, setBusy] = useState(false);
+  const { pending: busy, begin, finish } = useDialogRequest();
   const { connected, supported: localEnabled } = useLocalChatSession(
     Boolean(mode),
   );
@@ -64,7 +65,7 @@ export function VoiceMessage({
           : 'Войди в дневник, чтобы пользоваться помощником';
 
   async function run(action: () => Promise<void>) {
-    setBusy(true);
+    if (!begin()) return;
     setMessageError('');
     try {
       await action();
@@ -73,7 +74,7 @@ export function VoiceMessage({
         cloudSession ? cloudAssistantError(failure) : localChatError(failure),
       );
     } finally {
-      setBusy(false);
+      finish();
     }
   }
 
@@ -195,7 +196,8 @@ export function VoiceMessage({
       }
       setTurn(undefined);
       setReplying(false);
-      setReply('Подтверждённые изменения приняты.');
+      cancel();
+      setMode(undefined);
     });
   }
 
@@ -261,141 +263,136 @@ export function VoiceMessage({
         })}
       </View>
       {mode && (
-        <EditorDialog onClose={close}>
-          <DialogPanel
-            title={mode === 'voice' ? 'Диктовка' : 'Записать команду'}
-            journal
-            onClose={close}
-          >
-            <Text accessibilityLiveRegion="polite" style={styles.smallLabel}>
-              {connectionLabel}
-            </Text>
-            <View style={local.modeSwitch} accessibilityLabel="Режим ввода">
-              {(['voice', 'text'] as const).map((next) => {
-                const label = next === 'voice' ? 'Голосом' : 'Текстом';
-                return (
-                  <TouchPressable
-                    key={next}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: next === mode }}
-                    disabled={
-                      busy ||
-                      phase !== 'idle' ||
-                      (next === 'voice' && !supported)
-                    }
-                    onPress={() => switchMode(next)}
-                    style={[
-                      local.modeOption,
-                      next === mode && local.modeSelected,
-                    ]}
-                  >
-                    <Text style={styles.buttonLabel}>{label}</Text>
-                  </TouchPressable>
-                );
-              })}
-            </View>
-            {phase === 'recording' && (
-              <Button label="Готово" active onPress={stop} />
+        <EditorDialog
+          pending={busy || phase === 'loading' || phase === 'transcribing'}
+          title={mode === 'voice' ? 'Диктовка' : 'Записать команду'}
+          journal
+          onClose={close}
+        >
+          <Text accessibilityLiveRegion="polite" style={styles.smallLabel}>
+            {connectionLabel}
+          </Text>
+          <View style={local.modeSwitch} accessibilityLabel="Режим ввода">
+            {(['voice', 'text'] as const).map((next) => {
+              const label = next === 'voice' ? 'Голосом' : 'Текстом';
+              return (
+                <TouchPressable
+                  key={next}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: next === mode }}
+                  disabled={
+                    busy || phase !== 'idle' || (next === 'voice' && !supported)
+                  }
+                  onPress={() => switchMode(next)}
+                  style={[
+                    local.modeOption,
+                    next === mode && local.modeSelected,
+                  ]}
+                >
+                  <Text style={styles.buttonLabel}>{label}</Text>
+                </TouchPressable>
+              );
+            })}
+          </View>
+          {phase === 'recording' && (
+            <Button label="Готово" active onPress={stop} />
+          )}
+          {mode === 'voice' &&
+            phase === 'idle' &&
+            !busy &&
+            (!turn || (replying && (error || messageError))) && (
+              <Button
+                label={
+                  error || messageError ? 'Записать заново' : 'Начать запись'
+                }
+                active
+                onPress={() => void start()}
+              />
             )}
-            {mode === 'voice' &&
-              phase === 'idle' &&
-              !busy &&
-              (!turn || (replying && (error || messageError))) && (
+          {mode === 'text' && (!turn || replying) && phase === 'idle' && (
+            <>
+              <TextInput
+                accessibilityLabel={
+                  replying ? 'Текст уточнения' : 'Текст команды'
+                }
+                autoFocus
+                multiline
+                maxLength={4000}
+                value={draft}
+                editable={!busy}
+                onChangeText={(text) => {
+                  setDraft(text);
+                }}
+                placeholder={
+                  replying
+                    ? 'Напиши уточнение'
+                    : 'Например, добавь в продукты бананы'
+                }
+                style={[styles.input, local.draft]}
+              />
+              <View style={styles.row}>
                 <Button
-                  label={
-                    error || messageError ? 'Записать заново' : 'Начать запись'
-                  }
+                  label="Готово"
                   active
-                  onPress={() => void start()}
+                  disabled={busy || !canSend || !draft.trim()}
+                  onPress={() => send(draft)}
                 />
-              )}
-            {mode === 'text' && (!turn || replying) && phase === 'idle' && (
-              <>
-                <TextInput
-                  accessibilityLabel={
-                    replying ? 'Текст уточнения' : 'Текст команды'
-                  }
-                  autoFocus
-                  multiline
-                  maxLength={4000}
-                  value={draft}
-                  editable={!busy}
-                  onChangeText={(text) => {
-                    setDraft(text);
-                  }}
-                  placeholder={
-                    replying
-                      ? 'Напиши уточнение'
-                      : 'Например, добавь в продукты бананы'
-                  }
-                  style={[styles.input, local.draft]}
-                />
-                <View style={styles.row}>
-                  <Button
-                    label="Готово"
-                    active
-                    disabled={busy || !canSend || !draft.trim()}
-                    onPress={() => send(draft)}
-                  />
-                </View>
-              </>
-            )}
-            {(busy || status[phase]) && (
-              <Text accessibilityLiveRegion="polite" style={styles.muted}>
-                {busy ? 'Выполняю запрос…' : status[phase]}
-              </Text>
-            )}
-            {!!(messageError || error) && (
-              <Text accessibilityRole="alert" style={styles.error}>
-                {messageError || error}
-              </Text>
-            )}
-            {!!reply && (
-              <Text
-                selectable
-                accessibilityLiveRegion="polite"
-                style={styles.muted}
-              >
-                {reply}
-              </Text>
-            )}
-            {offerReply && !prepared.length && (
-              <Button label="Ответить" onPress={openReply} />
-            )}
-            {prepared.length > 0 && (
-              <View style={local.reply}>
-                <Text style={styles.heading}>Изменения</Text>
-                {prepared.map(({ id: requestId, change }) => (
-                  <Text
-                    key={requestId}
-                    style={
-                      typeof change === 'string' ? styles.error : styles.muted
-                    }
-                  >
-                    {typeof change === 'string' ? change : change.description}
-                  </Text>
-                ))}
-                <View style={styles.row}>
-                  {ready && (
-                    <Button
-                      label="Подтвердить"
-                      active
-                      disabled={busy || replying || phase !== 'idle'}
-                      onPress={confirm}
-                    />
-                  )}
-                  {offerReply && (
-                    <Button label="Ответить" onPress={openReply} />
-                  )}
-                  <Button
-                    label="Отмена"
-                    disabled={busy}
-                    onPress={() => setProposals([])}
-                  />
-                </View>
               </View>
-            )}
-          </DialogPanel>
+            </>
+          )}
+          {(busy || status[phase]) && (
+            <Text accessibilityLiveRegion="polite" style={styles.muted}>
+              {busy ? 'Выполняю запрос…' : status[phase]}
+            </Text>
+          )}
+          {!!(messageError || error) && (
+            <Text accessibilityRole="alert" style={styles.error}>
+              {messageError || error}
+            </Text>
+          )}
+          {!!reply && (
+            <Text
+              selectable
+              accessibilityLiveRegion="polite"
+              style={styles.muted}
+            >
+              {reply}
+            </Text>
+          )}
+          {offerReply && !prepared.length && (
+            <Button label="Ответить" onPress={openReply} />
+          )}
+          {prepared.length > 0 && (
+            <View style={local.reply}>
+              <Text style={styles.heading}>Изменения</Text>
+              {prepared.map(({ id: requestId, change }) => (
+                <Text
+                  key={requestId}
+                  style={
+                    typeof change === 'string' ? styles.error : styles.muted
+                  }
+                >
+                  {typeof change === 'string' ? change : change.description}
+                </Text>
+              ))}
+              <View style={styles.row}>
+                {ready && (
+                  <Button
+                    label="Подтвердить"
+                    active
+                    disabled={busy || replying || phase !== 'idle'}
+                    onPress={confirm}
+                  />
+                )}
+                {offerReply && <Button label="Ответить" onPress={openReply} />}
+                <Button
+                  label="Отмена"
+                  disabled={busy}
+                  onPress={() => setProposals([])}
+                />
+              </View>
+            </View>
+          )}
         </EditorDialog>
       )}
     </>

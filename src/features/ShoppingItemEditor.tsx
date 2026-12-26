@@ -9,7 +9,7 @@ import {
   shoppingProduct,
 } from '../planning/taskLists';
 import { DialogActionButton, DialogActions } from '../ui/DialogActions';
-import { DialogPanel, EditorDialog } from '../ui/EditorDialog';
+import { EditorDialog } from '../ui/EditorDialog';
 import { styles } from '../ui/styles';
 
 export function ShoppingItemEditor({
@@ -48,9 +48,13 @@ export function ShoppingItemEditor({
   }
 
   return (
-    <EditorDialog onClose={close}>
+    <EditorDialog
+      journal
+      title={confirmDelete ? 'Удалить покупку?' : 'Редактировать покупку'}
+      onClose={close}
+    >
       {confirmDelete ? (
-        <DialogPanel journal title="Удалить покупку?" onClose={close}>
+        <>
           <Text style={styles.taskTitle}>{item.title}</Text>
           <DialogActions>
             <DialogActionButton
@@ -72,9 +76,9 @@ export function ShoppingItemEditor({
               }}
             />
           </DialogActions>
-        </DialogPanel>
+        </>
       ) : (
-        <DialogPanel journal title="Редактировать покупку" onClose={close}>
+        <>
           <TextInput
             accessibilityLabel="Новое название покупки"
             style={styles.input}
@@ -112,7 +116,7 @@ export function ShoppingItemEditor({
               onPress={save}
             />
           </DialogActions>
-        </DialogPanel>
+        </>
       )}
     </EditorDialog>
   );

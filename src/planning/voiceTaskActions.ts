@@ -1,4 +1,9 @@
-import { type Diary, isDiaryDate, type Task } from '../../diary';
+import {
+  type Diary,
+  isDiaryDate,
+  type Task,
+  taskAvailableOn,
+} from '../../diary';
 import { timedPlacementOrigin } from '../data/focusReference';
 import {
   householdPlacementId,
@@ -24,6 +29,7 @@ import {
   listMoveTargets,
   moveListItem,
   taskListId,
+  taskSchedule,
 } from './taskLists';
 import { type PrepareVoiceAction, uniqueVoiceMatch } from './voiceActions';
 import { matchSpokenTask } from './voicePlanReplacement';
@@ -249,6 +255,11 @@ export function prepareVoiceTask({
         )
       )
         return 'Это дело уже в сегодняшнем плане.';
+      const schedule = shared
+        ? householdTaskSchedule(shared)
+        : local && taskSchedule(diary, local);
+      if (!taskAvailableOn(schedule, today))
+        return 'Дело станет доступно с указанной даты.';
       if (planned.length >= dayPlanLimit(diary, today))
         return 'На сегодня уже достаточно дел.';
       if (
