@@ -4,19 +4,22 @@ import type { Diary } from '../../diary';
 import {
   clearMainTask,
   dayPlanLimit,
-  dayTaskPriority,
   fillTaskPlan,
-  isPlanTimer,
-  taskPlanCandidates,
   tasksForDay,
 } from '../planning/dayPlan';
 import { recurringPlanCandidates } from '../planning/recurringPlan';
 import {
   markPlanGenerated,
   prepareStartPlan,
-  relocatedTasks,
   startDayComplete,
 } from '../planning/startDay';
+import { taskArchivedOn } from '../planning/taskLists';
+import {
+  dayTaskPriority,
+  isPlanTimer,
+  relocatedTasks,
+  taskPlanCandidates,
+} from '../planning/taskSelection';
 import {
   householdPlanCandidate,
   householdTaskId,
@@ -62,6 +65,16 @@ export function useStartDayPlan(
 
   useEffect(() => {
     const mainId = data.days[today]?.mainTaskId;
+    const main = mainId && data.tasks.find((task) => task.id === mainId);
+    if (ready && main && taskArchivedOn(data, main, today)) {
+      setData((current) =>
+        current.days[today]?.mainTaskId === main.id &&
+        taskArchivedOn(current, main, today)
+          ? clearMainTask(current, today)
+          : current,
+      );
+      return;
+    }
     if (
       !ready ||
       !mainId ||

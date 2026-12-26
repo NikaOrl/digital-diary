@@ -10,7 +10,14 @@ import {
 } from 'react';
 import { BackHandler, Platform } from 'react-native';
 
-import { type Destination, routeFromHash, routeHash } from './routes';
+import {
+  type Destination,
+  routeFromHash,
+  routeHash,
+  type TaskRoute,
+  taskRouteFromHash,
+  taskRouteHash,
+} from './routes';
 
 function browserWindow() {
   return Platform.OS === 'web' && typeof window !== 'undefined'
@@ -20,23 +27,24 @@ function browserWindow() {
 
 type Router = {
   destination: Destination;
+  taskRoute: TaskRoute;
+  navigateTasks: (route: TaskRoute, replace?: boolean) => void;
   navigate: (next: Destination) => void;
 };
 const DiaryRouter = createContext<Router | null>(null);
 
 export function DiaryRouterProvider({ children }: { children: ReactNode }) {
-  const [destination, setDestination] = useState(() =>
-    routeFromHash(browserWindow()?.location.hash ?? ''),
+  const [hash, setHash] = useState(
+    () => browserWindow()?.location.hash ?? routeHash('today'),
   );
-  const nativeHistory = useRef<Destination[]>(['today']);
+  const nativeHistory = useRef<string[]>([routeHash('today')]);
 
   useEffect(() => {
     const browser = browserWindow();
     if (browser) {
       const previousScrollRestoration = browser.history.scrollRestoration;
       browser.history.scrollRestoration = 'manual';
-      const locationChanged = () =>
-        setDestination(routeFromHash(browser.location.hash));
+      const locationChanged = () => setHash(browser.location.hash);
       browser.addEventListener('popstate', locationChanged);
       browser.addEventListener('hashchange', locationChanged);
       return () => {
@@ -49,28 +57,45 @@ export function DiaryRouterProvider({ children }: { children: ReactNode }) {
     const back = BackHandler.addEventListener('hardwareBackPress', () => {
       if (nativeHistory.current.length === 1) return false;
       nativeHistory.current.pop();
-      setDestination(nativeHistory.current[nativeHistory.current.length - 1]);
+      setHash(nativeHistory.current[nativeHistory.current.length - 1]);
       return true;
     });
     return () => back.remove();
   }, []);
 
-  const navigate = useCallback((next: Destination) => {
+  const changeRoute = useCallback((next: string, replace = false) => {
     const browser = browserWindow();
     if (browser) {
-      if (routeFromHash(browser.location.hash) !== next)
-        browser.history.pushState(null, '', routeHash(next));
-    } else if (
-      nativeHistory.current[nativeHistory.current.length - 1] !== next
-    ) {
-      nativeHistory.current.push(next);
+      if (browser.location.hash !== next) {
+        if (replace) browser.history.replaceState(null, '', next);
+        else browser.history.pushState(null, '', next);
+      }
+    } else {
+      const stack = nativeHistory.current;
+      if (replace) stack[stack.length - 1] = next;
+      else if (stack[stack.length - 1] !== next) stack.push(next);
     }
-    setDestination(next);
+    setHash(next);
   }, []);
-
+  const navigate = useCallback(
+    (next: Destination) => {
+      if (routeFromHash(hash) !== next) changeRoute(routeHash(next));
+    },
+    [hash, changeRoute],
+  );
+  const navigateTasks = useCallback(
+    (route: TaskRoute, replace = false) =>
+      changeRoute(taskRouteHash(route), replace),
+    [changeRoute],
+  );
   const router = useMemo(
-    () => ({ destination, navigate }),
-    [destination, navigate],
+    () => ({
+      destination: routeFromHash(hash),
+      taskRoute: taskRouteFromHash(hash),
+      navigate,
+      navigateTasks,
+    }),
+    [hash, navigate, navigateTasks],
   );
   return <DiaryRouter.Provider value={router}>{children}</DiaryRouter.Provider>;
 }

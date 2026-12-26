@@ -2,7 +2,7 @@ import { Text, View } from 'react-native';
 
 import { type Diary, type Task, taskDoneForDay } from '../../diary';
 import { planned } from '../planning/dayPlan';
-import { taskSchedule } from '../planning/taskLists';
+import { taskArchivedOn, taskSchedule } from '../planning/taskLists';
 import { Card } from '../ui/components';
 import { styles } from '../ui/styles';
 
@@ -10,11 +10,13 @@ export function calendarTaskDates(data: Diary, task: Task): string[] {
   if (task.transferredTo) return [];
   const schedule = taskSchedule(data, task);
   return [
-    ...new Set([
-      ...(task.inPlan !== false ? [task.date] : []),
-      ...(schedule?.date ? [schedule.date] : []),
-      ...(schedule?.kind === 'period' ? [schedule.startsOn] : []),
-    ]),
+    ...new Set(
+      [
+        ...(task.inPlan !== false ? [task.date] : []),
+        ...(schedule?.date ? [schedule.date] : []),
+        ...(schedule?.kind === 'period' ? [schedule.startsOn] : []),
+      ].filter((day) => !taskArchivedOn(data, task, day)),
+    ),
   ];
 }
 

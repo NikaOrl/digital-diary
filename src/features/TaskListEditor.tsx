@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { type DiaryList, id, isDiaryDate, type PlanMode } from '../../diary';
-import { listPlanMode } from '../planning/taskLists';
 import { Button } from '../ui/components';
 import { DatePicker } from '../ui/DatePicker';
 import { EditorDialog } from '../ui/EditorDialog';
@@ -16,6 +15,8 @@ export function TaskListEditor({
   onCancel,
   onDelete,
   onMoveFirst,
+  onArchive,
+  restoring,
   isFirst,
   confirmingDelete,
   onCancelDelete,
@@ -27,6 +28,8 @@ export function TaskListEditor({
   onSave: (list: DiaryList) => void;
   onCancel: () => void;
   onDelete?: () => void;
+  onArchive?: () => void;
+  restoring: boolean;
   onMoveFirst?: () => void;
   isFirst: boolean;
   confirmingDelete: boolean;
@@ -34,7 +37,9 @@ export function TaskListEditor({
   onConfirmDelete: () => void;
 }) {
   const [title, setTitle] = useState(list?.title ?? '');
-  const [planMode, setPlanMode] = useState<PlanMode>(listPlanMode(list));
+  const [planMode, setPlanMode] = useState<PlanMode>(
+    list?.planMode ?? 'manual',
+  );
   const [startsOn, setStartsOn] = useState(list?.startsOn ?? '');
   const [deadline, setDeadline] = useState(list?.deadline ?? '');
   const validDates = [startsOn, deadline].every(
@@ -43,8 +48,13 @@ export function TaskListEditor({
   const invalidRange = !!startsOn && !!deadline && startsOn > deadline;
   const conflictsWithTask =
     !!firstFixedDate && !!startsOn && startsOn > firstFixedDate;
+  const expired = restoring && !!deadline && deadline < today;
   const canSave =
-    Boolean(title.trim()) && validDates && !invalidRange && !conflictsWithTask;
+    !expired &&
+    Boolean(title.trim()) &&
+    validDates &&
+    !invalidRange &&
+    !conflictsWithTask;
 
   function save() {
     if (!canSave) return;
@@ -129,6 +139,11 @@ export function TaskListEditor({
           onChange={setDeadline}
           clearable
         />
+        {!!deadline && !expired && (
+          <Text style={styles.smallLabel}>
+            После дедлайна список автоматически попадёт в архив.
+          </Text>
+        )}
         {invalidRange && (
           <Text style={styles.error}>
             Дедлайн должен быть в дату начала или позже.
@@ -139,6 +154,13 @@ export function TaskListEditor({
         <Text style={styles.error}>
           В списке уже есть дело на {firstFixedDate}. Выбери дату начала не
           позже него.
+        </Text>
+      )}
+      {onArchive && <Button label="Перенести в архив" onPress={onArchive} />}
+      {expired && (
+        <Text style={styles.muted}>
+          Чтобы вернуть список из архива, убери прошедший дедлайн или выбери
+          новую дату.
         </Text>
       )}
       <View style={[styles.row, local.editorActions]}>
@@ -156,7 +178,7 @@ export function TaskListEditor({
           onPress={onCancel}
         />
         <Button
-          label="Сохранить"
+          label={restoring ? 'Вернуть из архива' : 'Сохранить'}
           style={local.compactButton}
           active
           disabled={!canSave}
@@ -170,7 +192,7 @@ export function TaskListEditor({
 const local = StyleSheet.create({
   order: { justifyContent: 'space-between' },
   footer: { justifyContent: 'flex-end' },
-  editorActions: { flexWrap: 'nowrap' },
+  editorActions: { flexWrap: 'wrap' },
   compactButton: { paddingHorizontal: 8 },
   cancelButton: { marginLeft: 'auto' },
   deleteButton: { backgroundColor: '#F7E5E3' },

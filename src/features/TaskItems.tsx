@@ -10,17 +10,13 @@ import {
   type Task,
   taskCompletion,
   taskDoneForDay,
-  taskStartDate,
 } from '../../diary';
 import { focusTotalsByTask, taskFocusEntries } from '../data/focusHistory';
-import { focusReference, timedPlacementOrigin } from '../data/focusReference';
-import {
-  householdPlacementId,
-  householdPlanCandidate,
-  householdTaskId,
-} from '../data/household';
+import { focusReference } from '../data/focusReference';
+import { householdPlacementId, householdTaskId } from '../data/household';
 import type { UpdateDiary } from '../data/types';
 import { Household } from '../data/useHousehold';
+import type { TaskTab } from '../navigation/routes';
 import {
   addToDay,
   createInboxTask,
@@ -35,18 +31,15 @@ import {
 } from '../planning/dayPlan';
 import { recurringPlacement } from '../planning/recurringPlan';
 import {
-  diaryLists,
   inboxId,
   isShoppingList,
   listMoveTargets,
   listPlanMode,
   moveListItem,
-  sortTasksBySchedule,
-  taskAvailableForListDay,
   taskCanBePlannedOn,
-  taskListId,
   taskSchedule,
 } from '../planning/taskLists';
+import { listTasks, tasksForTab } from '../planning/taskSelection';
 import { Button, Card } from '../ui/components';
 import { useDialogRequest } from '../ui/dialogPending';
 import { EditorDialog } from '../ui/EditorDialog';
@@ -56,13 +49,17 @@ import { TaskRow } from '../ui/TaskRow';
 import { FocusHistory } from './FocusHistory';
 import { MoveListItemDialog } from './MoveListItemDialog';
 import { RecurrenceFields } from './RecurrenceFields';
-import { RecurringList } from './RecurringList';
+import { RecurringTaskRow } from './RecurringTaskRow';
 import { TaskAssigneeBadge } from './TaskAssigneeBadge';
 import { type TaskAssignee, TaskAssigneePicker } from './TaskAssigneePicker';
 import { TaskEditor } from './TaskEditor';
 import { TaskForm } from './TaskForm';
 import { TaskKindBadge } from './TaskKindBadge';
-import { TaskListFilters, useAssigneeFilter } from './TaskListFilters';
+import {
+  TaskListFilters,
+  useAssigneeFilter,
+  useKindFilter,
+} from './TaskListFilters';
 import { planFullMessage } from './today/planMessages';
 
 const taskTabs = [
@@ -71,11 +68,9 @@ const taskTabs = [
   { value: 'completed', label: 'Выполненные' },
 ] as const;
 
-type TaskTab = (typeof taskTabs)[number]['value'];
-
 const emptyTasks = {
   active: 'Нет активных дел.',
-  scheduled: 'Нет дел с будущей датой начала.',
+  scheduled: 'Нет запланированных дел.',
   completed: 'Пока нет выполненных дел.',
 };
 
@@ -86,12 +81,16 @@ export function TaskItems({
   list,
   creating,
   onCloseCreate,
+  tab,
+  setTab,
 }: {
   data: Diary;
   setData: UpdateDiary;
   today: string;
   creating: boolean;
   onCloseCreate: () => void;
+  tab: TaskTab;
+  setTab: (tab: TaskTab) => void;
   list: DiaryList;
 }) {
   const household = useContext(Household);
@@ -107,8 +106,9 @@ export function TaskItems({
   const [actionsId, setActionsId] = useState<string>();
   const [moving, setMoving] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const kindFilter = useKindFilter();
   const assigneeFilter = useAssigneeFilter(household?.session?.ownerId);
-  const [tab, setTab] = useState<TaskTab>('active');
+
   const [itemKind, setItemKind] = useState<'manual' | 'timer' | 'recurring'>(
     'manual',
   );
@@ -124,7 +124,7 @@ export function TaskItems({
   const plan = tasksForDay(data, today);
   const main = data.days[today]?.mainTaskId;
   const planGenerated = Boolean(data.days[today]?.planGenerated);
-  const usesPlan = listPlanMode(list) !== 'off';
+  const usesPlan = listPlanMode(list, today) !== 'off';
   const limit = dayPlanLimit(data, today);
   const full = plan.length >= limit;
   const memberColors = [...(household?.members ?? [])].sort((a, b) =>
@@ -136,70 +136,28 @@ export function TaskItems({
       .filter((task) => !task.deleted_at)
       .map((task) => [householdPlacementId(task.id, today), task]),
   );
-  const origins = new Set(
-    householdTasks
-      .filter((task) => task.origin_owner_id === household?.session?.ownerId)
-      .map((task) => task.origin_task_id),
+  const items = listTasks(
+    data,
+    today,
+    list.id,
+    householdTasks,
+    household?.session?.ownerId,
   );
-  const lists = diaryLists(data);
-  const knownLists = new Set(lists.map((entry) => entry.id));
-  const sharedItems = [...sharedById.values()].flatMap((task) => {
-    const actualList =
-      task.list_id === list.id ||
-      (list.id === inboxId && !knownLists.has(task.list_id));
-    if (!actualList) return [];
-    return [
-      {
-        ...householdPlanCandidate(task, today),
-        inPlan:
-          task.claimed_by === household?.session?.ownerId &&
-          task.claimed_day === today,
-        done: Boolean(task.completed_on),
-        completedOn: task.completed_on ?? undefined,
-      },
-    ];
+  const recurringById = new Map(
+    (data.recurringTasks ?? []).map((task) => [task.id, task]),
+  );
+  const visible = tasksForTab(data, today, items, tab).filter((task) => {
+    const placement = recurringPlacement(task.id);
+    const assignee = placement
+      ? recurringById.get(placement.taskId)?.assigneeId
+      : sharedById.get(task.id)?.assignee_id;
+    return (
+      kindFilter.includes(
+        placement ? 'recurring' : taskCompletion(task).kind,
+      ) &&
+      (!memberColors.length || assigneeFilter.includes(assignee))
+    );
   });
-  const items = [
-    ...data.tasks.filter(
-      (task) =>
-        taskListId(data, task) === list.id &&
-        !task.transferredTo &&
-        !timedPlacementOrigin(task.id) &&
-        !recurringPlacement(task.id) &&
-        !householdTaskId(task.id) &&
-        !origins.has(task.id) &&
-        task.source?.kind !== 'content',
-    ),
-    ...sharedItems,
-  ];
-
-  const filtered = items.filter(
-    (task) =>
-      (task.done
-        ? tab === 'completed'
-        : tab ===
-          (taskAvailableForListDay(data, task, today)
-            ? 'active'
-            : 'scheduled')) &&
-      (!memberColors.length ||
-        assigneeFilter.includes(sharedById.get(task.id)?.assignee_id)),
-  );
-  const visible =
-    tab === 'completed'
-      ? filtered.sort((left, right) =>
-          (right.completedOn ?? '').localeCompare(left.completedOn ?? ''),
-        )
-      : tab === 'scheduled'
-        ? filtered.sort((left, right) =>
-            (taskStartDate(taskSchedule(data, left)) ?? '').localeCompare(
-              taskStartDate(taskSchedule(data, right)) ?? '',
-            ),
-          )
-        : sortTasksBySchedule(
-            data,
-            filtered,
-            new Map([...sharedById].map(([id, task]) => [id, task.created_at])),
-          );
   const focusTotals = focusTotalsByTask(data);
   const editing = items.find((task) => task.id === editingId);
   const actionsTask = visible.find((task) => task.id === actionsId);
@@ -236,7 +194,7 @@ export function TaskItems({
       setEditingId(undefined);
       closeCreate();
       setAssignee('unassigned');
-      setTab('active');
+      if (!original) setTab('active');
     } catch {
       setShareError(true);
     } finally {
@@ -353,6 +311,7 @@ export function TaskItems({
   }
 
   function getActions(task: Task) {
+    if (!usesPlan) return [];
     const placement =
       taskCompletion(task).kind === 'focus' && !sharedById.has(task.id)
         ? plan.find((item) => item.id === timedPlacementId(task.id, today))
@@ -565,7 +524,7 @@ export function TaskItems({
       {actionsTask && moving && (
         <MoveListItemDialog
           title={actionsTask.title}
-          targets={listMoveTargets(data, list).filter(
+          targets={listMoveTargets(data, list, today).filter(
             (target) => !isShoppingList(data, target),
           )}
           onClose={closeActions}
@@ -584,7 +543,7 @@ export function TaskItems({
               await household.refresh();
             } else {
               setData((current) =>
-                moveListItem(current, actionsTask.id, list, targetId),
+                moveListItem(current, actionsTask.id, list, targetId, today),
               );
             }
             return true;
@@ -672,6 +631,7 @@ export function TaskItems({
           onChange={setTab}
           members={memberColors}
           filter={assigneeFilter}
+          kindFilter={kindFilter}
         />
         {usesPlan && tab === 'active' && planGenerated && (
           <Text style={styles.smallLabel}>
@@ -683,14 +643,24 @@ export function TaskItems({
             Не удалось сохранить общее дело. Попробуй ещё раз.
           </Text>
         )}
-        {!visible.length &&
-          !(data.recurringTasks ?? []).some(
-            (task) => task.listId === list.id,
-          ) &&
-          !(data.shoppingItems ?? []).some(
-            (item) => item.listId === list.id,
-          ) && <Text style={styles.muted}>{emptyTasks[tab]}</Text>}
+        {!visible.length && <Text style={styles.muted}>{emptyTasks[tab]}</Text>}
         {visible.map((task) => {
+          const placement = recurringPlacement(task.id);
+          const recurring = placement && recurringById.get(placement.taskId);
+          if (recurring)
+            return (
+              <RecurringTaskRow
+                key={task.id}
+                task={recurring}
+                data={data}
+                setData={setData}
+                today={today}
+                list={list}
+                showWaiting={tab === 'scheduled'}
+                full={full}
+                plannedToday={plan.some((item) => item.id === task.id)}
+              />
+            );
           const shared = sharedById.get(task.id);
           const focusMinutesLogged = focusTotals?.get(
             focusReference(task.id, task),
@@ -712,7 +682,7 @@ export function TaskItems({
               description={task.description}
               checked={task.done}
               reservedBy={!task.done ? plannedByOther?.display_name : undefined}
-              plannedToday={planned(task, today)}
+              plannedToday={usesPlan && planned(task, today)}
               onToggle={() => toggleTask(task)}
               badge={
                 <>
@@ -747,14 +717,6 @@ export function TaskItems({
             />
           );
         })}
-        <RecurringList
-          data={data}
-          setData={setData}
-          today={today}
-          list={list}
-          tab={tab}
-          assigneeFilter={assigneeFilter}
-        />
       </Card>
     </>
   );

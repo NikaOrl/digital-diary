@@ -36,6 +36,7 @@ export type DiaryList = {
   id: string;
   title: string;
   planMode: PlanMode;
+  archivedOn?: string;
   startsOn?: string;
   deadline?: string;
 };
@@ -492,6 +493,7 @@ const validDiaryList = (list: Record<string, unknown>) =>
     list.planMode === 'manual' ||
     list.planMode === 'deadline' ||
     list.planMode === 'off') &&
+  (list.archivedOn === undefined || date(list.archivedOn)) &&
   (list.startsOn === undefined || date(list.startsOn)) &&
   (list.deadline === undefined || date(list.deadline));
 

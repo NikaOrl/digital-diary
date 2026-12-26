@@ -13,6 +13,7 @@ export function DragonFlight({
   compact: boolean;
 }) {
   const progress = total ? Math.max(0, Math.min(1, completed / total)) : 0;
+  const arrived = progress === 1;
   const position = `${progress * 100}%` as const;
   return (
     <View style={local.progress}>
@@ -36,8 +37,16 @@ export function DragonFlight({
           <View style={local.rail}>
             <Image
               accessible={false}
-              source={require('../../ui/assets/diary-dragon.png')}
-              style={[local.dragon, { left: position }]}
+              source={
+                arrived
+                  ? require('../../ui/assets/diary-dragon-fire.png')
+                  : require('../../ui/assets/diary-dragon.png')
+              }
+              style={[
+                local.dragon,
+                arrived && local.fireDragon,
+                { left: position },
+              ]}
             />
           </View>
         </View>
@@ -78,6 +87,7 @@ const local = StyleSheet.create({
     bottom: 6,
     resizeMode: 'contain',
   },
+  fireDragon: { width: 70 },
   castle: {
     position: 'absolute',
     right: 0,

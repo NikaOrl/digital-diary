@@ -1,24 +1,25 @@
 import { type Diary, type Task, taskDoneForDay } from '../../diary';
-import { fillContentPlan } from '../data/content';
-import { householdPlanCandidate, householdTaskId } from '../data/household';
+import { contentPlanCandidates, fillContentPlan } from '../data/content';
+import { householdTaskId } from '../data/household';
 import type { UpdateDiary } from '../data/types';
 import type { useHousehold } from '../data/useHousehold';
 import {
   addRecurringToDay,
   addToDay,
   automaticTaskId,
-  isPlanTimer,
   makePlannedTaskMain,
   planned,
-  rankDayCandidates,
   removeFromDay,
-  taskPlanCandidates,
   tasksForDay,
   transferTasks,
 } from './dayPlan';
 import { recurringPlacement, recurringPlanCandidates } from './recurringPlan';
-import { relocatedTasks } from './startDay';
-import { diaryLists, listPlanMode, taskCanBePlannedOn } from './taskLists';
+import {
+  relocatedTasks,
+  sharedTasks,
+  sortListTasks,
+  taskPlanCandidates,
+} from './taskSelection';
 
 type HouseholdState = ReturnType<typeof useHousehold> | null;
 
@@ -31,48 +32,35 @@ export function planReplacementCandidates(
   const ownerId = household?.session?.ownerId;
   if (ownerId && (!household?.members || household.error)) return [];
   const rows = household?.tasks ?? [];
-  const lists = new Map(diaryLists(data).map((list) => [list.id, list]));
   const plannedIds = new Set(tasksForDay(data, today).map((task) => task.id));
-  const shared = rows.filter((row) => {
-    const list = lists.get(row.list_id);
-    return (
-      ownerId &&
-      !row.deleted_at &&
-      !row.completed_on &&
-      (!row.assignee_id || row.assignee_id === ownerId) &&
-      (!row.claimed_by ||
-        (row.claimed_by === ownerId && row.claimed_day !== today)) &&
-      (row.skipped_day !== today || row.skipped_by !== ownerId) &&
-      !!list &&
-      listPlanMode(list) !== 'off' &&
-      taskCanBePlannedOn(data, householdPlanCandidate(row, today), today)
-    );
-  });
-
   const remaining = removeFromDay(data, oldTaskId, today);
   const remainingPlan = tasksForDay(remaining, today);
-  const content = tasksForDay(fillContentPlan(remaining, today), today).filter(
-    (task) => task.source?.kind === 'content' && !plannedIds.has(task.id),
-  );
-  const ranked = rankDayCandidates(
-    data,
-    today,
-    [
-      ...taskPlanCandidates(data, today, relocatedTasks(rows, ownerId)),
-      ...recurringPlanCandidates(
-        data,
-        today,
-        ownerId,
-        household?.assignedRecurring,
-        household?.recurringClaims,
-      ),
-      ...shared.map((row) => householdPlanCandidate(row, today)),
-      ...content,
-    ].filter((task) => !plannedIds.has(task.id)),
-    remainingPlan,
-    'replacement',
-  );
-  return ranked.slice(0, Math.max(10, ranked.filter(isPlanTimer).length));
+  const content = remainingPlan.some((task) => task.source?.kind === 'content')
+    ? []
+    : contentPlanCandidates(data, today, true);
+  return [
+    ...sortListTasks(
+      data,
+      today,
+      [
+        ...taskPlanCandidates(
+          data,
+          today,
+          relocatedTasks(rows, ownerId),
+          'replacement',
+        ),
+        ...recurringPlanCandidates(
+          data,
+          today,
+          ownerId,
+          household?.assignedRecurring,
+          household?.recurringClaims,
+        ),
+        ...sharedTasks(data, today, rows, ownerId, 'replacement'),
+      ].filter((task) => !plannedIds.has(task.id)),
+    ),
+    ...content,
+  ];
 }
 
 function replacePlanTask(
@@ -95,9 +83,12 @@ function replacePlanTask(
   const removed = removeFromDay(data, oldId, today);
   const isMain = data.days[today]?.mainTaskId === oldId;
   if (next.source?.kind === 'content') {
-    const updated = fillContentPlan(removed, today);
-    if (tasksForDay(updated, today).some((task) => task.id === next.id))
-      return isMain ? makePlannedTaskMain(updated, next.id, today) : updated;
+    const updated = fillContentPlan(removed, today, next.id);
+    const id =
+      next.inPlan === false ? next.id : automaticTaskId(next.id, today);
+    if (!tasksForDay(updated, today).some((task) => task.id === id))
+      return data;
+    return isMain ? makePlannedTaskMain(updated, id, today) : updated;
   }
   if (recurringPlacement(next.id)) {
     const updated = addRecurringToDay(removed, next, today, isMain);

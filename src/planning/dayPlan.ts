@@ -14,7 +14,8 @@ import {
   recurringPlacement,
   recurringPlanCandidates,
 } from './recurringPlan';
-import { taskCanBePlannedOn, taskPlanMode, taskSchedule } from './taskLists';
+import { taskArchivedOn, taskCanBePlannedOn, taskPlanMode } from './taskLists';
+import { rankDayCandidates, taskPlanCandidates } from './taskSelection';
 
 const defaultDayLimit = 5;
 
@@ -49,6 +50,7 @@ export function tasksForDay(diary: Diary, date: string) {
   return diary.tasks.filter(
     (task) =>
       planned(task, date) &&
+      !taskArchivedOn(diary, task, date) &&
       (taskCanBePlannedOn(diary, task, date) ||
         taskDoneForDay(diary, task, date)),
   );
@@ -58,7 +60,7 @@ export function hasPlanSpace(diary: Diary, task: Task, date: string) {
   const plan = tasksForDay(diary, date);
   return (
     taskCanBePlannedOn(diary, task, date) &&
-    taskPlanMode(diary, task) !== 'off' &&
+    taskPlanMode(diary, task, date) !== 'off' &&
     plan.length < dayPlanLimit(diary, date) &&
     (task.source?.kind !== 'content' ||
       !plan.some((item) => item.source?.kind === 'content'))
@@ -76,82 +78,6 @@ export function taskDetails(task: Task, schedule = task.schedule) {
   return 'Без даты';
 }
 
-export function dayTaskPriority(diary: Diary, task: Task, date: string) {
-  const schedule = taskSchedule(diary, task);
-  return {
-    priority: recurringPlacement(task.id)
-      ? 0
-      : schedule?.kind === 'date' && schedule.date === date
-        ? 1
-        : schedule?.date
-          ? 2
-          : 3,
-    due_on:
-      schedule?.date ??
-      (recurringPlacement(task.id) ? (task.createdOn ?? date) : null),
-    created_on: task.createdOn ?? task.date,
-  };
-}
-
-function byDayPriority(diary: Diary, date: string) {
-  return (left: Task, right: Task) => {
-    const first = dayTaskPriority(diary, left, date);
-    const second = dayTaskPriority(diary, right, date);
-    return (
-      first.priority - second.priority ||
-      (first.due_on ?? '').localeCompare(second.due_on ?? '') ||
-      first.created_on.localeCompare(second.created_on)
-    );
-  };
-}
-
-export function isPlanTimer(task: Task) {
-  return (
-    !task.transferredTo &&
-    task.source?.kind !== 'content' &&
-    taskCompletion(task).kind === 'focus'
-  );
-}
-
-export function rankDayCandidates(
-  diary: Diary,
-  date: string,
-  candidates: Task[],
-  existing = tasksForDay(diary, date),
-  mode: 'automatic' | 'replacement' = 'automatic',
-) {
-  const ranked = [...candidates].sort(byDayPriority(diary, date));
-  const content = existing.some(
-    (task) => task.source?.kind === 'content' && !task.transferredTo,
-  )
-    ? undefined
-    : ranked.find((task) => task.source?.kind === 'content');
-  const timers = ranked.filter(isPlanTimer);
-  const ordinary = ranked.filter(
-    (task) => task.source?.kind !== 'content' && !isPlanTimer(task),
-  );
-  if (mode === 'replacement')
-    return [...timers, ...(content ? [content] : []), ...ordinary];
-
-  return [
-    ...(content ? [content] : []),
-    ...(existing.some(isPlanTimer) ? [] : timers.slice(0, 1)),
-    ...ordinary,
-  ];
-}
-
-export function mainTaskSuggestions(diary: Diary, date: string, tasks: Task[]) {
-  const priority = byDayPriority(diary, date);
-  return tasks
-    .filter((task) => !task.transferredTo)
-    .sort(
-      (left, right) =>
-        Number(taskDoneForDay(diary, left, date)) -
-          Number(taskDoneForDay(diary, right, date)) || priority(left, right),
-    )
-    .slice(0, 3);
-}
-
 export function timedPlacementId(id: string, date: string) {
   return `timed:${id}:${date}`;
 }
@@ -165,6 +91,7 @@ export function addToDay(
   const task = diary.tasks.find((item) => item.id === id);
   if (
     !task ||
+    taskArchivedOn(diary, task, date) ||
     (task.done && !(asMain && planned(task, date))) ||
     task.transferredTo ||
     (!planned(task, date) && task.inPlan !== false)
@@ -173,7 +100,7 @@ export function addToDay(
   if (!planned(task, date) && !hasPlanSpace(diary, task, date)) return diary;
   if (
     asMain &&
-    diary.tasks.some(
+    tasksForDay(diary, date).some(
       (item) => item.id === diary.days[date]?.mainTaskId && planned(item, date),
     )
   )
@@ -261,39 +188,6 @@ export function removeFromDay(diary: Diary, id: string, date: string): Diary {
   };
 }
 
-export function taskPlanCandidates(
-  diary: Diary,
-  today: string,
-  excluded?: ReadonlySet<string>,
-) {
-  return diary.tasks
-    .filter((task) => {
-      if (
-        task.source?.kind === 'content' ||
-        Boolean(recurringPlacement(task.id)) ||
-        Boolean(timedPlacementOrigin(task.id)) ||
-        (taskCompletion(task).kind === 'focus' &&
-          diary.tasks.some(
-            (item) =>
-              item.id === timedPlacementId(task.id, today) &&
-              planned(item, today),
-          )) ||
-        Boolean(householdTaskId(task.id)) ||
-        excluded?.has(task.id) ||
-        taskPlanMode(diary, task) === 'off' ||
-        task.done ||
-        task.transferredTo ||
-        task.skipAutoPlanOn === today ||
-        (task.createdOn ?? task.date) > today ||
-        (task.inPlan !== false &&
-          (task.date >= today || taskDoneForDay(diary, task)))
-      )
-        return false;
-      return taskCanBePlannedOn(diary, task, today);
-    })
-    .sort(byDayPriority(diary, today));
-}
-
 export function fillTaskPlan(
   diary: Diary,
   today: string,
@@ -311,7 +205,7 @@ export function fillTaskPlan(
       ...recurring,
       ...(householdRanking?.candidates ?? []),
     ],
-    householdRanking?.existing,
+    householdRanking?.existing ?? tasksForDay(diary, today),
   )
     .filter((task) => !householdTaskId(task.id))
     .slice(0, room);
@@ -583,7 +477,7 @@ export function transferTasks(
       !householdTaskId(task.id) &&
       !timedPlacementOrigin(task.id) &&
       !recurringPlacement(task.id) &&
-      taskPlanMode(diary, task) !== 'off' &&
+      taskPlanMode(diary, task, target) !== 'off' &&
       taskCanBePlannedOn(diary, task, target) &&
       !taskDoneForDay(diary, task, source) &&
       !task.done &&

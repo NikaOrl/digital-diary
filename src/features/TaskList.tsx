@@ -4,9 +4,11 @@ import { StyleSheet, Text, View } from 'react-native';
 import type { Diary } from '../../diary';
 import type { UpdateDiary } from '../data/types';
 import { Household } from '../data/useHousehold';
+import { useDiaryRouter } from '../navigation/DiaryRouter';
 import {
   diaryLists,
   inboxId,
+  isListArchived,
   isShoppingList,
   moveDiaryListFirst,
   removeDiaryList,
@@ -33,7 +35,9 @@ export function TaskList({
   const assigned = household?.assignedRecurring ?? [];
   const refreshAssigned = household?.refreshAssigned;
   const hasHousehold = Boolean(household?.members?.length);
-  const [showAssigned, setShowAssigned] = useState(false);
+  const { taskRoute, navigateTasks } = useDiaryRouter();
+  const showAssigned = taskRoute.view === 'assigned';
+  const selectedId = taskRoute.listId;
   useEffect(() => {
     if (hasHousehold) void refreshAssigned?.().catch(() => {});
   }, [hasHousehold, refreshAssigned]);
@@ -41,11 +45,41 @@ export function TaskList({
     showAssigned && assigned.length > 0 && refreshAssigned && session;
   const [creatingItem, setCreatingItem] = useState(false);
   const closeItem = () => setCreatingItem(false);
-  const [selectedId, setSelectedId] = useState<string>();
+
   const [editor, setEditor] = useState<'create' | 'edit'>();
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const lists = diaryLists(data);
-  const selected = lists.find((list) => list.id === selectedId) ?? lists[0];
+
+  const catalog = diaryLists(data);
+  const requested = catalog.find((list) => list.id === selectedId);
+  const archive = requested
+    ? isListArchived(requested, today)
+    : taskRoute.view === 'archive';
+  const view = archive ? 'archive' : 'list';
+  const lists = catalog.filter(
+    (list) => isListArchived(list, today) === archive,
+  );
+  const hasList = lists.length > 0;
+  const selected = requested ?? lists[0] ?? catalog[0];
+  const tab = requested ? (taskRoute.tab ?? 'active') : 'active';
+  useEffect(() => {
+    if (
+      !showAssigned &&
+      hasList &&
+      (!selectedId || (requested && taskRoute.view !== view))
+    ) {
+      navigateTasks({ view, listId: selected.id, tab }, true);
+    }
+  }, [
+    showAssigned,
+    hasList,
+    selectedId,
+    requested,
+    taskRoute.view,
+    view,
+    navigateTasks,
+    selected.id,
+    tab,
+  ]);
 
   const shopping = isShoppingList(data, selected);
   const fixedDates = [
@@ -85,25 +119,29 @@ export function TaskList({
               label={list.title}
               active={!assignedOpen && selected.id === list.id}
               onPress={() => {
-                setShowAssigned(false);
                 closeItem();
-                setSelectedId(list.id);
+                navigateTasks({
+                  view,
+                  listId: list.id,
+                  tab: list.id === selected.id ? tab : 'active',
+                });
               }}
             />
           ))}
-          {assigned.length > 0 && (
+          {!archive && assigned.length > 0 && (
             <Button
               label="Назначено мне"
               active={Boolean(assignedOpen)}
               onPress={() => {
-                setShowAssigned(true);
+                closeItem();
+                navigateTasks({ view: 'assigned' });
                 void refreshAssigned?.().catch(() => {});
               }}
             />
           )}
         </View>
         <View style={[styles.row, local.actions]}>
-          {!assignedOpen && (
+          {hasList && !archive && !assignedOpen && (
             <Button
               label={shopping ? 'Покупка' : 'Дело'}
               icon="+"
@@ -120,11 +158,18 @@ export function TaskList({
             accessibilityLabel="Добавить список"
             style={local.action}
             onPress={() => {
-              setShowAssigned(false);
               setEditor('create');
             }}
           />
-          {!assignedOpen && (
+          <Button
+            label={archive ? 'К спискам' : 'Архив'}
+            active={archive}
+            onPress={() => {
+              navigateTasks({ view: archive ? 'list' : 'archive' });
+              closeItem();
+            }}
+          />
+          {hasList && !assignedOpen && (
             <Button
               icon="⚙"
               accessibilityLabel={`Настройки списка «${selected.title}»`}
@@ -134,6 +179,13 @@ export function TaskList({
           )}
         </View>
       </View>
+      {archive && (
+        <Text style={styles.muted}>
+          {hasList
+            ? 'Архив · Дела из этих списков не участвуют в плане дня. Для переноса открой меню дела.'
+            : 'Архив пуст.'}
+        </Text>
+      )}
       {editor && (
         <TaskListEditor
           key={editor === 'edit' ? selected.id : 'new-list'}
@@ -143,12 +195,28 @@ export function TaskList({
           onCancel={closeEditor}
           onSave={(list) => {
             setData((current) => saveDiaryList(current, list));
-            setSelectedId(list.id);
+            navigateTasks({
+              view: isListArchived(list, today) ? 'archive' : 'list',
+              listId: list.id,
+              tab: editor === 'edit' ? tab : 'active',
+            });
             closeEditor();
           }}
-          isFirst={selected.id === lists[0].id}
+          isFirst={selected.id === lists[0]?.id}
+          onArchive={
+            editor === 'edit' && !archive
+              ? () => {
+                  setData((current) =>
+                    saveDiaryList(current, { ...selected, archivedOn: today }),
+                  );
+                  navigateTasks({ view: 'list' }, true);
+                  closeEditor();
+                }
+              : undefined
+          }
+          restoring={archive && editor === 'edit'}
           onMoveFirst={
-            editor === 'edit'
+            editor === 'edit' && !archive
               ? () => {
                   setData((current) =>
                     moveDiaryListFirst(current, selected.id),
@@ -171,7 +239,7 @@ export function TaskList({
                 ? { ...updated, tasks: current.tasks, days: current.days }
                 : updated;
             });
-            setSelectedId(undefined);
+            navigateTasks({ view }, true);
             closeEditor();
           }}
         />
@@ -185,6 +253,12 @@ export function TaskList({
           today={today}
           refresh={refreshAssigned}
         />
+      ) : !hasList ? (
+        archive ? null : (
+          <Text style={styles.muted}>
+            Нет активных списков. Создай список или верни его из архива.
+          </Text>
+        )
       ) : shopping ? (
         <Card title={selected.title}>
           <ShoppingList
@@ -209,6 +283,10 @@ export function TaskList({
             </Text>
           )}
           <TaskItems
+            tab={tab}
+            setTab={(next) =>
+              navigateTasks({ view, listId: selected.id, tab: next })
+            }
             key={selected.id}
             creating={creatingItem}
             onCloseCreate={closeItem}

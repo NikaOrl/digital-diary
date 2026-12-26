@@ -21,6 +21,25 @@ export function recurringPlacement(id: string) {
     : undefined;
 }
 
+export function recurringDayTask(
+  task: RecurringTask,
+  today: string,
+  due?: string,
+  ownerId?: string,
+): Task {
+  return {
+    id: recurringPlacementId(task.id, today, ownerId),
+    title: task.title,
+    description: task.description,
+    listId: task.listId,
+    time: '',
+    date: today,
+    done: false,
+    inPlan: false,
+    createdOn: due ?? today,
+  };
+}
+
 export function recurringPlanCandidates(
   diary: Diary,
   today: string,
@@ -36,9 +55,9 @@ export function recurringPlanCandidates(
     ...assigned.map((task) => ({ task, ownerId: task.ownerId })),
   ].flatMap(({ task, ownerId: sourceOwner }) => {
     const due = recurringDueDate(diary, task);
-    const id = recurringPlacementId(task.id, today, sourceOwner);
+
     if (
-      listPlanMode(lists.get(task.listId)) === 'off' ||
+      listPlanMode(lists.get(task.listId), today) === 'off' ||
       (due && due > today) ||
       claims.some(
         (claim) => claim.task_id === task.id && claim.owner_id !== ownerId,
@@ -49,19 +68,7 @@ export function recurringPlanCandidates(
       })
     )
       return [];
-    return [
-      {
-        id,
-        title: task.title,
-        description: task.description,
-        listId: task.listId,
-        time: '',
-        date: today,
-        done: false,
-        inPlan: false,
-        createdOn: due ?? today,
-      },
-    ];
+    return [recurringDayTask(task, today, due, sourceOwner)];
   });
 }
 

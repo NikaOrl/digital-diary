@@ -20,12 +20,14 @@ export function Button({
   disabled = false,
   style,
   labelStyle,
+  iconStyle,
 }: {
   onPress: () => void;
   active?: boolean;
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
   labelStyle?: StyleProp<TextStyle>;
+  iconStyle?: StyleProp<TextStyle>;
 } & (
   | { label: string; icon?: string; accessibilityLabel?: string }
   | { label?: never; icon: string; accessibilityLabel: string }
@@ -48,7 +50,12 @@ export function Button({
       {icon && (
         <Text
           accessible={false}
-          style={[styles.buttonLabel, local.icon, active && styles.activeLabel]}
+          style={[
+            styles.buttonLabel,
+            local.icon,
+            active && styles.activeLabel,
+            iconStyle,
+          ]}
         >
           {icon}
         </Text>

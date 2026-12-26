@@ -95,12 +95,35 @@ function byContentPriority(data: Diary) {
   };
 }
 
-export function fillContentPlan(data: Diary, today: string): Diary {
+export function contentPlanCandidates(
+  data: Diary,
+  today: string,
+  manual = false,
+) {
+  return data.tasks
+    .filter(
+      (task) =>
+        task.source?.kind === 'content' &&
+        !task.done &&
+        !task.transferredTo &&
+        (manual || task.skipAutoPlanOn !== today) &&
+        (task.inPlan === false || task.date < today) &&
+        (task.createdOn ?? task.date) <= today,
+    )
+    .sort(byContentPriority(data));
+}
+
+export function fillContentPlan(
+  data: Diary,
+  today: string,
+  selectedId?: string,
+): Diary {
   const planned = tasksForDay(data, today);
   const priority = byContentPriority(data);
   const content = planned.filter((task) => task.source?.kind === 'content');
 
   if (content.length) {
+    if (selectedId !== undefined) return data;
     const rank = (task: Task) => {
       if (task.id === data.timerTaskId) return 0;
       if (taskTimerMinutes(data, task.id, today) > 0) return 1;
@@ -142,17 +165,15 @@ export function fillContentPlan(data: Diary, today: string): Diary {
   }
 
   if (planned.length >= dayPlanLimit(data, today)) return data;
-  const [next] = data.tasks
-    .filter(
-      (task) =>
-        task.source?.kind === 'content' &&
-        !task.done &&
-        !task.transferredTo &&
-        task.skipAutoPlanOn !== today &&
-        (task.inPlan === false || task.date < today) &&
-        (task.createdOn ?? task.date) <= today,
-    )
-    .sort(priority);
+  const candidates = contentPlanCandidates(
+    data,
+    today,
+    selectedId !== undefined,
+  );
+  const next =
+    selectedId === undefined
+      ? candidates[0]
+      : candidates.find((task) => task.id === selectedId);
   if (!next) return data;
 
   const copy = next.inPlan !== false;

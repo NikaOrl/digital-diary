@@ -7,10 +7,20 @@ import { Button } from '../ui/components';
 import { EditorDialog } from '../ui/EditorDialog';
 import { styles } from '../ui/styles';
 
+const kinds = [
+  { id: 'manual', label: 'Обычное' },
+  { id: 'focus', label: 'По таймеру' },
+  { id: 'recurring', label: 'Повторяющееся' },
+];
+export function useKindFilter() {
+  return useSelection(kinds.map((kind) => kind.id));
+}
 export function useAssigneeFilter(ownerId?: string) {
+  return useSelection(ownerId ? ['unassigned', ownerId] : ['unassigned']);
+}
+function useSelection(defaults: string[]) {
   const [selection, setSelection] = useState<readonly string[]>();
-  const selected =
-    selection ?? (ownerId ? ['unassigned', ownerId] : ['unassigned']);
+  const selected = selection ?? defaults;
   function toggle(value: string) {
     setSelection((current) => {
       const active = current ?? selected;
@@ -24,21 +34,51 @@ export function useAssigneeFilter(ownerId?: string) {
   return { includes, toggle };
 }
 
+export function TaskTabs<T extends string>({
+  tabs,
+  selected,
+  onChange,
+}: {
+  tabs: readonly { value: T; label: string; attention?: boolean }[];
+  selected: T;
+  onChange: (value: T) => void;
+}) {
+  return (
+    <View style={local.tabs}>
+      {tabs.map(({ value, label, attention }) => (
+        <Button
+          key={value}
+          label={label}
+          icon={attention ? '!' : undefined}
+          iconStyle={local.attention}
+          labelStyle={local.tabLabel}
+          accessibilityLabel={
+            attention ? `${label}, есть срочные или повторяющиеся дела` : label
+          }
+          active={selected === value}
+          style={local.tab}
+          onPress={() => onChange(value)}
+        />
+      ))}
+    </View>
+  );
+}
+
 export function TaskListFilters<T extends string>({
   tabs,
   selected,
   onChange,
   members,
+  kindFilter,
   filter,
 }: {
   tabs: readonly { value: T; label: string }[];
   selected: T;
   onChange: (value: T) => void;
   members: HouseholdMember[];
+  kindFilter: ReturnType<typeof useKindFilter>;
   filter: ReturnType<typeof useAssigneeFilter>;
 }) {
-  const [open, setOpen] = useState(false);
-  const close = () => setOpen(false);
   const options = [
     { id: 'unassigned', label: 'Без исполнителя' },
     ...members.map((member) => ({
@@ -46,32 +86,56 @@ export function TaskListFilters<T extends string>({
       label: member.display_name,
     })),
   ];
-  const active = options.filter((option) => filter.includes(option.id));
 
   return (
     <View style={local.row}>
-      <View style={local.tabs}>
-        {tabs.map(({ value, label }) => (
-          <Button
-            key={value}
-            label={label}
-            active={selected === value}
-            style={local.tab}
-            onPress={() => onChange(value)}
+      <TaskTabs tabs={tabs} selected={selected} onChange={onChange} />
+      <View style={styles.row}>
+        {members.length > 0 && (
+          <SelectionFilter
+            options={options}
+            filter={filter}
+            title="Фильтр по исполнителю"
+            icon="≡"
           />
-        ))}
-      </View>
-      {members.length > 0 && (
-        <Button
-          icon="≡"
-          label={String(active.length)}
-          accessibilityLabel={`Фильтр по исполнителю, выбрано: ${active.map((option) => option.label).join(', ') || 'никого'}`}
-          active
-          onPress={() => setOpen(true)}
+        )}
+        <SelectionFilter
+          options={kinds}
+          filter={kindFilter}
+          title="Фильтр по типу"
+          prefix="Тип"
         />
-      )}
+      </View>
+    </View>
+  );
+}
+function SelectionFilter({
+  options,
+  filter,
+  title,
+  icon,
+  prefix,
+}: {
+  options: { id: string; label: string }[];
+  filter: ReturnType<typeof useSelection>;
+  title: string;
+  icon?: string;
+  prefix?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const close = () => setOpen(false);
+  const active = options.filter((option) => filter.includes(option.id));
+  return (
+    <>
+      <Button
+        icon={icon}
+        label={prefix ? `${prefix} · ${active.length}` : String(active.length)}
+        accessibilityLabel={`${title}, выбрано: ${active.map((option) => option.label).join(', ') || 'ничего'}`}
+        active
+        onPress={() => setOpen(true)}
+      />
       {open && (
-        <EditorDialog title="Фильтр по исполнителю" onClose={close}>
+        <EditorDialog title={title} onClose={close}>
           <View style={styles.group}>
             {options.map((option) => (
               <Checkbox
@@ -87,7 +151,7 @@ export function TaskListFilters<T extends string>({
           <Button label="Готово" active onPress={close} />
         </EditorDialog>
       )}
-    </View>
+    </>
   );
 }
 
@@ -102,5 +166,18 @@ const local = StyleSheet.create({
     backgroundColor: '#EFF2EA',
     borderRadius: 12,
   },
-  tab: { paddingHorizontal: 8 },
+  tab: { paddingHorizontal: 8, maxWidth: '100%', minWidth: 44 },
+  tabLabel: { flexShrink: 1 },
+  attention: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    backgroundColor: '#D52A3B',
+    width: 17,
+    height: 17,
+    lineHeight: 17,
+    textAlign: 'center',
+    borderRadius: 9,
+    overflow: 'hidden',
+  },
 });

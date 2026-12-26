@@ -1,13 +1,11 @@
 import { type Diary, type Task } from '../../diary';
 import { fillContentPlan } from '../data/content';
-import { householdPlanCandidate, type HouseholdTask } from '../data/household';
+import { type HouseholdTask } from '../data/household';
 import {
   addRecurringToDay,
   addToDay,
   automaticTaskId,
   dayPlanLimit,
-  mainTaskSuggestions,
-  taskPlanCandidates,
   tasksForDay,
   transferTasks,
 } from './dayPlan';
@@ -15,7 +13,12 @@ import {
   type AssignedRecurringTask,
   recurringPlanCandidates,
 } from './recurringPlan';
-import { diaryLists, listPlanMode, taskCanBePlannedOn } from './taskLists';
+import {
+  mainTaskSuggestions,
+  relocatedTasks,
+  sharedTasks,
+  taskPlanCandidates,
+} from './taskSelection';
 
 export function startDayComplete(diary: Diary, date: string) {
   const day = diary.days[date];
@@ -40,20 +43,7 @@ export function startDayCandidates(
   const content = tasksForDay(fillContentPlan(diary, date), date).filter(
     (task) => task.source?.kind === 'content',
   );
-  const lists = new Map(diaryLists(diary).map((list) => [list.id, list]));
-  const shared: Task[] = rows
-    .filter(
-      (task) =>
-        ownerId &&
-        !task.deleted_at &&
-        !task.completed_on &&
-        listPlanMode(lists.get(task.list_id)) !== 'off' &&
-        (!task.assignee_id || task.assignee_id === ownerId) &&
-        (!task.claimed_by || task.claimed_by === ownerId) &&
-        (task.skipped_by !== ownerId || task.skipped_day !== date) &&
-        taskCanBePlannedOn(diary, householdPlanCandidate(task, date), date),
-    )
-    .map((task) => householdPlanCandidate(task, date));
+  const shared = sharedTasks(diary, date, rows, ownerId, 'automatic');
 
   const available =
     diary.days[date]?.planGenerated ||
@@ -159,14 +149,4 @@ export function markPlanGenerated(diary: Diary, date: string): Diary {
       [date]: { ...diary.days[date], planGenerated: true },
     },
   };
-}
-
-export function relocatedTasks(rows: HouseholdTask[], ownerId?: string) {
-  return new Set(
-    rows.flatMap((task) =>
-      task.origin_owner_id === ownerId && task.origin_task_id
-        ? [task.origin_task_id]
-        : [],
-    ),
-  );
 }

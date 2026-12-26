@@ -26,6 +26,7 @@ import {
   recurringPlacement,
 } from '../../planning/recurringPlan';
 import { taskSchedule } from '../../planning/taskLists';
+import { sortListTasks } from '../../planning/taskSelection';
 import { Button } from '../../ui/components';
 import { DashboardCard } from '../../ui/DashboardCard';
 import { useDialogRequest } from '../../ui/dialogPending';
@@ -67,10 +68,7 @@ export function DayPlanWidget({
   const [assignee, setAssignee] = useState('unassigned');
   const { pending: saving, begin, finish } = useDialogRequest();
   const [actionError, setActionError] = useState('');
-  const mainTask = tasks.find((task) => task.id === mainId);
-  const orderedTasks = mainTask
-    ? [mainTask, ...tasks.filter((task) => task.id !== mainTask.id)]
-    : tasks;
+  const orderedTasks = sortListTasks(data, today, tasks, mainId);
   const selected = tasks.find(
     (task) => task.id === action?.id && !task.transferredTo,
   );
@@ -311,6 +309,7 @@ export function DayPlanWidget({
       )}
       {selected && action?.kind === 'replace' && (
         <PlanReplacementDialog
+          today={today}
           data={data}
           title={selected.title}
           replacements={replacements}
