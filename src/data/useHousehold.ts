@@ -118,6 +118,7 @@ export function mergeHouseholdPlan(
       {
         id,
         title: row.title,
+        description: row.description ?? undefined,
         listId: row.list_id,
         time: '',
         date: today,
@@ -177,6 +178,7 @@ export function mergeHouseholdPlan(
         const completion = householdTaskCompletion(row);
         if (
           task.title === row.title &&
+          task.description === (row.description ?? undefined) &&
           task.focusActive ===
             (row.focus_minutes ? (row.focus_active ?? undefined) : undefined) &&
           task.listId === row.list_id &&
@@ -195,6 +197,7 @@ export function mergeHouseholdPlan(
         return {
           ...task,
           title: row.title,
+          description: row.description ?? undefined,
           listId: row.list_id,
           done,
           schedule,

@@ -45,6 +45,7 @@ type RecurrenceUnit = (typeof recurrenceUnits)[number];
 export const maxRecurrenceInterval = 999;
 export type RecurringTask = {
   id: string;
+  description?: string;
   listId: string;
   title: string;
   interval: number;
@@ -80,6 +81,7 @@ export function taskAvailableOn(
 
 export type Task = {
   id: string;
+  description?: string;
   title: string;
   time: string;
   date: string;

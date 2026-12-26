@@ -111,6 +111,7 @@ export function RecurringList({
                 ? {
                     ...entry,
                     title: task.title,
+                    description: task.description,
                     interval: task.interval,
                     unit: task.unit,
                     assigneeId: task.assigneeId,
@@ -172,6 +173,7 @@ export function RecurringList({
           <TaskRow
             key={task.id}
             title={task.title}
+            description={task.description}
             checked={Boolean(showWaiting && task.completedOn)}
             reservedBy={!showWaiting ? plannedByOther?.display_name : undefined}
             plannedToday={planIds.has(recurringPlacementId(task.id, today))}

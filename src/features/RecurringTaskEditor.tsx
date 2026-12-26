@@ -44,15 +44,21 @@ export function RecurringTaskEditor({
       )}
       <TaskForm
         today={today}
-        task={task && createInboxTask(task.title, today, undefined, task.id)}
+        task={
+          task && {
+            ...createInboxTask(task.title, today, undefined, task.id),
+            description: task.description,
+          }
+        }
         disabled={!canSave}
         hideSchedule
         onCancel={onClose}
-        onSave={(title) =>
+        onSave={(title, _schedule, _minutes, _active, description) =>
           onSave({
             id: task?.id ?? id(),
             listId,
             title,
+            description,
             interval,
             unit,
             assigneeId: assignee === 'unassigned' ? undefined : assignee,

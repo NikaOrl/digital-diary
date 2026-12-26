@@ -93,6 +93,7 @@ export function AssignedRecurringTasks({
           <TaskRow
             key={`${task.ownerId}:${task.id}`}
             title={task.title}
+            description={task.description}
             checked={waiting}
             strikeThrough={false}
             detail={

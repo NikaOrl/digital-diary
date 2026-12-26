@@ -30,6 +30,7 @@ export function TaskEditor({
     schedule: Task['schedule'],
     focusMinutes?: number,
     focusActive?: boolean,
+    description?: string,
   ) => void;
   timed?: boolean;
   titleOnly?: boolean;
@@ -55,7 +56,7 @@ export function TaskEditor({
         onCancel={close}
         onSave={
           save ??
-          ((title, schedule, focusMinutes, focusActive) => {
+          ((title, schedule, focusMinutes, focusActive, description) => {
             setData((current) =>
               updateTask(
                 current,
@@ -65,6 +66,7 @@ export function TaskEditor({
                 schedule,
                 focusMinutes,
                 focusActive,
+                description,
               ),
             );
             close();

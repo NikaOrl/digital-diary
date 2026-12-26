@@ -43,6 +43,7 @@ export function TaskForm({
     schedule: Schedule,
     focusMinutes?: number,
     focusActive?: boolean,
+    description?: string,
   ) => void;
   timed?: boolean;
   titleOnly?: boolean;
@@ -55,6 +56,7 @@ export function TaskForm({
   const minutes = Number(duration);
   const [focusActive, setFocusActive] = useState(task?.focusActive !== false);
   const [title, setTitle] = useState(task?.title ?? '');
+  const [description, setDescription] = useState(task?.description ?? '');
   const schedule = task?.schedule;
   const [mode, setMode] = useState<(typeof dateModes)[number]['key']>(
     schedule?.kind === 'date' ? 'date' : 'period',
@@ -102,9 +104,11 @@ export function TaskForm({
       next,
       timed ? minutes : undefined,
       timed ? focusActive : undefined,
+      description.trim(),
     );
     if (!task && !onCancel) {
       setTitle('');
+      setDescription('');
       setMode('period');
       setDate(today);
       setStartsOn('');
@@ -212,6 +216,17 @@ export function TaskForm({
         onSubmitEditing={submit}
         style={[styles.input, task && local.editTitle]}
       />
+      <View style={styles.group}>
+        <Text style={styles.smallLabel}>Описание (необязательно)</Text>
+        <TextInput
+          accessibilityLabel="Описание дела"
+          editable={!disabled}
+          multiline
+          value={description}
+          onChangeText={setDescription}
+          style={[styles.input, local.description]}
+        />
+      </View>
       {extraFields}
       {timed && (
         <View style={styles.group}>
@@ -289,6 +304,7 @@ const local = StyleSheet.create({
     minHeight: 44,
   },
   relevanceCopy: { flex: 1, minWidth: 0 },
+  description: { minHeight: 96, maxHeight: 200, textAlignVertical: 'top' },
   editTitle: { minHeight: 62, textAlignVertical: 'top' },
   toolbar: { justifyContent: 'space-between', columnGap: 20, rowGap: 10 },
   timing: { maxWidth: '100%', columnGap: 10 },

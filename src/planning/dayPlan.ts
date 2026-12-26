@@ -371,6 +371,7 @@ export function updateTask(
   schedule: Task['schedule'],
   focusMinutes?: number,
   focusActive?: boolean,
+  description?: string,
 ): Diary {
   const task = diary.tasks.find((item) => item.id === taskId);
   const name = title.trim();
@@ -404,6 +405,7 @@ export function updateTask(
     ...(focusActive !== undefined && { focusActive }),
     ...(focusActive === true && { skipAutoPlanOn: undefined }),
     title: name,
+    ...(description !== undefined && { description }),
     schedule,
     ...(reschedule && {
       createdOn: task.createdOn ?? task.date,
@@ -439,7 +441,12 @@ export function updateTask(
       ...current,
       tasks: current.tasks.map((item) =>
         item.id === placement.id
-          ? { ...item, schedule, focusActive: focusActive ?? item.focusActive }
+          ? {
+              ...item,
+              schedule,
+              focusActive: focusActive ?? item.focusActive,
+              ...(description !== undefined && { description }),
+            }
           : item,
       ),
     };
@@ -454,6 +461,7 @@ export function updatePlannedTask(
   schedule: Task['schedule'],
   focusMinutes?: number,
   focusActive?: boolean,
+  description?: string,
 ): Diary {
   const task = diary.tasks.find(
     (item) => item.id === id && planned(item, today) && !item.transferredTo,
@@ -463,7 +471,13 @@ export function updatePlannedTask(
     return {
       ...diary,
       tasks: diary.tasks.map((item) =>
-        item.id === id ? { ...item, title: title.trim() } : item,
+        item.id === id
+          ? {
+              ...item,
+              title: title.trim(),
+              ...(description !== undefined && { description }),
+            }
+          : item,
       ),
     };
   }
@@ -477,6 +491,7 @@ export function updatePlannedTask(
       schedule,
       focusMinutes,
       focusActive,
+      description,
     );
   const updated = updateTask(
     diary,
@@ -486,6 +501,7 @@ export function updatePlannedTask(
     schedule,
     focusMinutes,
     focusActive,
+    description,
   );
   const amended: Diary = {
     ...updated,
@@ -494,6 +510,7 @@ export function updatePlannedTask(
         ? {
             ...item,
             title: title.trim(),
+            ...(description !== undefined && { description }),
             focusActive: focusActive ?? item.focusActive,
             schedule,
             completion:

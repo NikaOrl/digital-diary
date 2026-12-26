@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import {
   type StyleProp,
   StyleSheet,
@@ -6,13 +6,17 @@ import {
   View,
   type ViewStyle,
 } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 
 import { Checkbox } from './Checkbox';
 import { Button } from './components';
+import { EditorDialog } from './EditorDialog';
 import { styles } from './styles';
+import { TouchPressable } from './TouchPressable';
 
 export function TaskRow({
   title,
+  description,
   checked,
   checkLabel,
   onToggle,
@@ -29,6 +33,7 @@ export function TaskRow({
   onActions,
 }: {
   title: string;
+  description?: string;
   checked: boolean;
   checkLabel?: string;
   onToggle?: () => void;
@@ -44,6 +49,7 @@ export function TaskRow({
   onEdit?: () => void;
   onActions?: () => void;
 }) {
+  const [showDescription, setShowDescription] = useState(false);
   const inPlan = Boolean(reservedBy || plannedToday);
   const summary = (
     <View style={local.summary}>
@@ -105,6 +111,36 @@ export function TaskRow({
           )}
           {summary}
         </>
+      )}
+      {description && (
+        <TouchPressable
+          accessibilityRole="button"
+          accessibilityLabel={`Описание — ${title}`}
+          style={[styles.button, local.control, local.descriptionButton]}
+          onPress={() => setShowDescription(true)}
+        >
+          <Svg width={20} height={20} viewBox="0 0 24 24" accessible={false}>
+            <Path
+              d="M7 3h7l4 4v14H6V3h1m7 0v5h4M9 12h6m-6 4h6"
+              fill="none"
+              stroke="#304334"
+              strokeWidth={1.7}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </Svg>
+        </TouchPressable>
+      )}
+      {showDescription && description && (
+        <EditorDialog
+          title={title}
+          journal
+          onClose={() => setShowDescription(false)}
+        >
+          <Text selectable style={local.description}>
+            {description}
+          </Text>
+        </EditorDialog>
       )}
       {extraAction}
       {onEdit && (
@@ -215,6 +251,8 @@ const local = StyleSheet.create({
   },
   lavender: { color: '#673179', backgroundColor: '#ECD9F2' },
   mint: { color: '#225841', backgroundColor: '#CDEBD9' },
+  description: { color: '#304334', fontSize: 16, lineHeight: 24 },
+  descriptionButton: { paddingHorizontal: 0 },
   control: {
     alignSelf: 'center',
     minHeight: 44,

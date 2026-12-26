@@ -53,6 +53,7 @@ export function recurringPlanCandidates(
       {
         id,
         title: task.title,
+        description: task.description,
         listId: task.listId,
         time: '',
         date: today,

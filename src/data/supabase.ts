@@ -309,12 +309,13 @@ function createSession(initialCredentials: Credentials, sessionId: string) {
           id: string;
           list_id: string;
           title: string;
+          description: string | null;
           repeat_every: number;
           repeat_unit: RecurringTask['unit'];
           completed_on: string | null;
         }[]
       >(
-        `/rest/v1/diary_recurring_tasks?select=owner_id,id,list_id,title,repeat_every,repeat_unit,completed_on&assignee_id=eq.${ownerId}&owner_id=neq.${ownerId}`,
+        `/rest/v1/diary_recurring_tasks?select=owner_id,id,list_id,title,description,repeat_every,repeat_unit,completed_on&assignee_id=eq.${ownerId}&owner_id=neq.${ownerId}`,
         undefined,
         await accessToken(),
       );
@@ -323,6 +324,7 @@ function createSession(initialCredentials: Credentials, sessionId: string) {
         id: row.id,
         listId: row.list_id,
         title: row.title,
+        description: row.description ?? undefined,
         interval: row.repeat_every,
         unit: row.repeat_unit,
         completedOn: row.completed_on ?? undefined,
@@ -385,6 +387,7 @@ function createSession(initialCredentials: Credentials, sessionId: string) {
       originalCreatedOn,
       focusMinutes,
       focusActive,
+      description,
     }: {
       id?: string;
       title: string;
@@ -396,6 +399,7 @@ function createSession(initialCredentials: Credentials, sessionId: string) {
       originalCreatedOn?: string;
       focusMinutes?: number;
       focusActive?: boolean;
+      description?: string;
     }) {
       return request<HouseholdTask>(
         '/rest/v1/rpc/save_diary_task',
@@ -416,6 +420,9 @@ function createSession(initialCredentials: Credentials, sessionId: string) {
           original_id: originalId ?? null,
           original_created_on: originalCreatedOn ?? null,
           timer_active: focusActive ?? null,
+          ...(description === undefined
+            ? {}
+            : { task_description: description }),
           ...(focusMinutes === undefined
             ? {}
             : { focus_minutes_per_session: focusMinutes }),

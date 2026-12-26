@@ -39,6 +39,7 @@ export function PlanTaskRow({
   return (
     <TaskRow
       title={task.title}
+      description={task.description}
       checked={done}
       checkLabel={(done ? 'Снять отметку: ' : 'Выполнить: ') + task.title}
       onToggle={timed ? undefined : onToggle}

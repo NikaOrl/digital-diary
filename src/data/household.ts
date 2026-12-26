@@ -13,6 +13,7 @@ export type HouseholdTask = {
   created_at: string;
   deleted_at?: string | null;
   title: string;
+  description?: string | null;
   schedule_date: string | null;
   available_from?: string | null;
   schedule_kind: 'date' | 'deadline' | null;
@@ -63,6 +64,7 @@ export function householdPlanCandidate(row: HouseholdTask, date: string): Task {
   return {
     id: householdPlacementId(row.id, date),
     title: row.title,
+    description: row.description ?? undefined,
     listId: row.list_id,
     date,
     time: '',

@@ -90,6 +90,7 @@ export function DayPlanWidget({
     schedule: Task['schedule'],
     focusMinutes?: number,
     focusActive?: boolean,
+    description?: string,
   ) {
     if (!selected || saving) return;
     if (!selectedSharedId) {
@@ -102,6 +103,7 @@ export function DayPlanWidget({
           schedule,
           focusMinutes,
           focusActive,
+          description,
         ),
       );
       closeAction();
@@ -121,6 +123,7 @@ export function DayPlanWidget({
         assignee: assignee === 'unassigned' ? null : assignee,
         focusMinutes,
         focusActive,
+        description,
       });
       await household.refresh();
       setAction(undefined);
@@ -247,8 +250,8 @@ export function DayPlanWidget({
           }
           titleOnly={selected.source?.kind === 'content'}
           saving={saving}
-          save={(title, schedule, minutes, focusActive) =>
-            void saveTask(title, schedule, minutes, focusActive)
+          save={(title, schedule, minutes, focusActive, description) =>
+            void saveTask(title, schedule, minutes, focusActive, description)
           }
           close={closeAction}
           options={
@@ -339,27 +342,41 @@ export function DayPlanWidget({
         {!tasks.length && (
           <Text style={styles.muted}>Выбери дела из общего списка.</Text>
         )}
-        {orderedTasks.map((task) => (
-          <PlanTaskRow
-            key={task.id}
-            task={task}
-            done={taskDoneForDay(data, task, today)}
-            main={task.id === mainId}
-            minutes={taskTimerMinutes(data, task.id, today)}
-            details={
-              taskSchedule(data, task) || task.time
-                ? taskDetails(task, taskSchedule(data, task))
-                : ''
-            }
-            timerBusy={timerBusy}
-            onToggle={() => toggleTask(task)}
-            onTimer={() => openTimer(task.id)}
-            onActions={() => {
-              setActionError('');
-              setAction({ id: task.id, kind: 'menu' });
-            }}
-          />
-        ))}
+        {orderedTasks.map((task) => {
+          const recurring = recurringPlacement(task.id);
+          const source = recurring?.ownerId
+            ? household?.assignedRecurring.find(
+                (entry) =>
+                  entry.id === recurring.taskId &&
+                  entry.ownerId === recurring.ownerId,
+              )
+            : data.recurringTasks?.find(
+                (entry) => entry.id === recurring?.taskId,
+              );
+          return (
+            <PlanTaskRow
+              key={task.id}
+              task={
+                source ? { ...task, description: source.description } : task
+              }
+              done={taskDoneForDay(data, task, today)}
+              main={task.id === mainId}
+              minutes={taskTimerMinutes(data, task.id, today)}
+              details={
+                taskSchedule(data, task) || task.time
+                  ? taskDetails(task, taskSchedule(data, task))
+                  : ''
+              }
+              timerBusy={timerBusy}
+              onToggle={() => toggleTask(task)}
+              onTimer={() => openTimer(task.id)}
+              onActions={() => {
+                setActionError('');
+                setAction({ id: task.id, kind: 'menu' });
+              }}
+            />
+          );
+        })}
         <Text style={styles.muted}>{dayPlanEncouragement(energy)}</Text>
         <Button label="Открыть список дел" onPress={openTasks} />
       </DashboardCard>

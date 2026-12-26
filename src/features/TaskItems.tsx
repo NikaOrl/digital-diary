@@ -211,6 +211,7 @@ export function TaskItems({
     original?: Task,
     focusMinutes?: number,
     focusActive?: boolean,
+    description?: string,
   ) {
     if (!household?.session || !begin()) return;
     setShareError(false);
@@ -227,6 +228,7 @@ export function TaskItems({
         originalCreatedOn: original?.createdOn ?? original?.date,
         focusMinutes,
         focusActive,
+        description,
       });
       if (original && !sharedId)
         setData((current) => deleteTask(current, original.id));
@@ -300,6 +302,8 @@ export function TaskItems({
     title: string,
     schedule: Task['schedule'],
     focusMinutes?: number,
+    focusActive?: boolean,
+    description?: string,
   ) {
     if (itemKind === 'recurring') {
       const interval = Number(recurrenceCount);
@@ -309,6 +313,7 @@ export function TaskItems({
         id: id(),
         listId: list.id,
         title,
+        description,
         interval,
         unit: recurrenceUnit,
         assigneeId: assignee === 'unassigned' ? undefined : assignee,
@@ -323,11 +328,20 @@ export function TaskItems({
       return;
     }
     if (household?.members?.length) {
-      void saveShared(title, schedule, assignee, undefined, focusMinutes);
+      void saveShared(
+        title,
+        schedule,
+        assignee,
+        undefined,
+        focusMinutes,
+        focusActive,
+        description,
+      );
       return;
     }
     const task = {
       ...createInboxTask(title, today, schedule),
+      description,
       ...(focusMinutes !== undefined && {
         completion: { kind: 'focus' as const, minutes: focusMinutes },
       }),
@@ -533,7 +547,7 @@ export function TaskItems({
           }
           save={
             household?.members?.length
-              ? (title, schedule, focusMinutes, focusActive) => {
+              ? (title, schedule, focusMinutes, focusActive, description) => {
                   void saveShared(
                     title,
                     schedule,
@@ -541,6 +555,7 @@ export function TaskItems({
                     editing,
                     focusMinutes,
                     focusActive,
+                    description,
                   );
                 }
               : undefined
@@ -694,6 +709,7 @@ export function TaskItems({
             <TaskRow
               key={task.id}
               title={task.title}
+              description={task.description}
               checked={task.done}
               reservedBy={!task.done ? plannedByOther?.display_name : undefined}
               plannedToday={planned(task, today)}
