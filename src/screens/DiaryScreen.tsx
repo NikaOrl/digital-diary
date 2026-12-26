@@ -29,6 +29,7 @@ type DiaryScreenProps = {
   account?: ReactNode;
   session?: CloudSession;
   refresh?: () => Promise<void>;
+  pending?: boolean;
   status?: string;
 };
 
@@ -50,6 +51,7 @@ function DiaryWorkspace({
   session,
   refresh,
   connection,
+  pending = false,
   status = 'На этом устройстве',
 }: DiaryScreenProps & { connection: ReturnType<typeof useGoogleConnection> }) {
   const { width } = useWindowDimensions();
@@ -112,6 +114,7 @@ function DiaryWorkspace({
   return (
     <Household.Provider value={household}>
       <DiaryLayout
+        canUpdate={ready && !pending && !error}
         headerActions={
           ready && <VoiceMessage {...assistant} iconOnly={!wide} />
         }

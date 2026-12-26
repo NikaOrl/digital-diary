@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Platform, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { UpdateBanner } from '../features/UpdateBanner';
 import { useDiaryRouter } from '../navigation/DiaryRouter';
 import { type Destination, routeLabel } from '../navigation/routes';
 import { SectionScrollView } from '../navigation/SectionScrollView';
@@ -33,6 +34,7 @@ type DiaryLayoutProps = {
   headerActions?: ReactNode;
   wide: boolean;
   ready: boolean;
+  canUpdate: boolean;
   status: string;
   showAccount: boolean;
   signedIn: boolean;
@@ -44,6 +46,7 @@ export function DiaryLayout({
   headerActions,
   wide,
   ready,
+  canUpdate,
   status,
   showAccount,
   signedIn,
@@ -118,6 +121,7 @@ export function DiaryLayout({
               />
             </View>
           </View>
+          <UpdateBanner canUpdate={canUpdate} />
           <SectionScrollView
             key={destination}
             destination={destination}
