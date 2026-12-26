@@ -26,6 +26,8 @@ jobs:
       - run: npm ci
         env:
           HUSKY: '0'
+          # The browser worker uses WebAssembly instead of native ONNX binaries.
+          ONNXRUNTIME_NODE_INSTALL: skip
       - run: npm run check
       - name: Build static diary
         run: npm run build:web
