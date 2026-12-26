@@ -31,9 +31,13 @@ function taskList(diary: Diary, task: Task) {
 export function isShoppingList(diary: Diary, list: DiaryList) {
   return (
     list.id === 'groceries' ||
-    ['продукты', 'рандомные товары', 'косметика', 'покупки для дома'].includes(
-      list.title.trim().toLocaleLowerCase('ru'),
-    ) ||
+    [
+      'продукты',
+      'рандомные товары',
+      'рандомные товары и косметика',
+      'косметика',
+      'покупки для дома',
+    ].includes(list.title.trim().toLocaleLowerCase('ru')) ||
     (diary.shoppingItems ?? []).some((item) => item.listId === list.id)
   );
 }

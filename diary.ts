@@ -419,7 +419,12 @@ function normalizeLegacyLists(value: Record<string, unknown>) {
           : '';
       list.planMode =
         list.id === 'groceries' ||
-        ['продукты', 'рандомные товары', 'косметика'].includes(title)
+        [
+          'продукты',
+          'рандомные товары',
+          'рандомные товары и косметика',
+          'косметика',
+        ].includes(title)
           ? 'off'
           : 'manual';
       delete list.kind;
