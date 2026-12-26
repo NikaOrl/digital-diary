@@ -2,19 +2,15 @@ import { useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { type DiaryList, id, isDiaryDate, type PlanMode } from '../../diary';
+import { listPlanMode } from '../planning/taskLists';
 import { Button } from '../ui/components';
 import { DatePicker } from '../ui/DatePicker';
 import { EditorDialog } from '../ui/EditorDialog';
 import { styles } from '../ui/styles';
 
-const listTypes = {
-  tasks: 'Дела',
-  shopping: 'Покупки',
-  recurring: 'Повторяющиеся дела',
-  timer: 'Дела по таймеру',
-} as const;
 export function TaskListEditor({
   list,
+  firstFixedDate,
   today,
   onSave,
   onCancel,
@@ -26,6 +22,7 @@ export function TaskListEditor({
   onConfirmDelete,
 }: {
   list?: DiaryList;
+  firstFixedDate?: string;
   today: string;
   onSave: (list: DiaryList) => void;
   onCancel: () => void;
@@ -37,38 +34,34 @@ export function TaskListEditor({
   onConfirmDelete: () => void;
 }) {
   const [title, setTitle] = useState(list?.title ?? '');
-  const [kind, setKind] = useState<DiaryList['kind']>(list?.kind ?? 'tasks');
-  const [planMode, setPlanMode] = useState<PlanMode>(
-    list && 'planMode' in list ? list.planMode : 'manual',
+  const [planMode, setPlanMode] = useState<PlanMode>(listPlanMode(list));
+  const [startsOn, setStartsOn] = useState(list?.startsOn ?? '');
+  const [deadline, setDeadline] = useState(list?.deadline ?? '');
+  const validDates = [startsOn, deadline].every(
+    (date) => !date || (isDiaryDate(date) && (list || date >= today)),
   );
-  const [deadline, setDeadline] = useState(
-    list && 'planMode' in list ? (list.deadline ?? '') : '',
-  );
-  const usesSchedule = kind === 'tasks' || kind === 'timer';
-  const pastDeadline =
-    !list && usesSchedule && Boolean(deadline) && deadline < today;
+  const invalidRange = !!startsOn && !!deadline && startsOn > deadline;
+  const conflictsWithTask =
+    !!firstFixedDate && !!startsOn && startsOn > firstFixedDate;
   const canSave =
-    !!title.trim() &&
-    !pastDeadline &&
-    (!usesSchedule || !deadline || isDiaryDate(deadline));
+    Boolean(title.trim()) && validDates && !invalidRange && !conflictsWithTask;
 
   function save() {
     if (!canSave) return;
-    const entry = { id: list?.id ?? id(), title: title.trim() };
-    onSave(
-      usesSchedule
-        ? { ...entry, kind, planMode, deadline: deadline || undefined }
-        : { ...entry, kind },
-    );
+    onSave({
+      id: list?.id ?? id(),
+      title: title.trim(),
+      planMode,
+      startsOn: startsOn || undefined,
+      deadline: deadline || undefined,
+    });
   }
 
   if (confirmingDelete && list) {
     return (
       <EditorDialog title={`Удалить «${list.title}»?`} onClose={onCancel}>
         <Text style={styles.muted}>
-          {list.kind === 'shopping'
-            ? 'Все покупки этого списка также будут удалены.'
-            : 'Все дела этого списка также будут удалены.'}
+          Все записи этого списка также будут удалены.
         </Text>
         <View style={styles.row}>
           <Button
@@ -104,53 +97,49 @@ export function TaskListEditor({
           />
         </View>
       )}
-      {!list && (
-        <View style={styles.row}>
-          {(['tasks', 'shopping', 'recurring', 'timer'] as const).map(
-            (option) => (
-              <Button
-                key={option}
-                label={listTypes[option]}
-                active={kind === option}
-                onPress={() => setKind(option)}
-              />
-            ),
-          )}
-        </View>
-      )}
-      {usesSchedule && (
-        <>
-          <View style={styles.row}>
-            <Button
-              label="Участвует в плане дня"
-              active={planMode !== 'off'}
-              onPress={() =>
-                setPlanMode((current) =>
-                  current === 'off' ? 'manual' : current,
-                )
-              }
-            />
-            <Button
-              label="Без плана дня"
-              active={planMode === 'off'}
-              onPress={() => setPlanMode('off')}
-            />
-          </View>
-          <Text style={styles.smallLabel}>Общий дедлайн</Text>
-          <DatePicker
-            label="Общий дедлайн списка"
-            value={deadline}
-            today={today}
-            minDate={list ? undefined : today}
-            onChange={setDeadline}
-            clearable
-          />
-          {pastDeadline && (
-            <Text style={styles.error}>
-              Выбери сегодняшний дедлайн или позже.
-            </Text>
-          )}
-        </>
+      <View style={styles.row}>
+        <Button
+          label="Участвует в плане дня"
+          active={planMode !== 'off'}
+          onPress={() => setPlanMode('manual')}
+        />
+        <Button
+          label="Без плана дня"
+          active={planMode === 'off'}
+          onPress={() => setPlanMode('off')}
+        />
+      </View>
+      <View style={styles.group}>
+        <Text style={styles.smallLabel}>Доступно с</Text>
+        <DatePicker
+          label="Доступно с"
+          value={startsOn}
+          today={today}
+          minDate={list ? undefined : today}
+          maxDate={deadline || undefined}
+          onChange={setStartsOn}
+          clearable
+        />
+        <Text style={styles.smallLabel}>Общий дедлайн</Text>
+        <DatePicker
+          label="Общий дедлайн"
+          value={deadline}
+          today={today}
+          minDate={startsOn || (list ? undefined : today)}
+          onChange={setDeadline}
+          clearable
+        />
+        {invalidRange && (
+          <Text style={styles.error}>
+            Дедлайн должен быть в дату начала или позже.
+          </Text>
+        )}
+      </View>
+      {conflictsWithTask && (
+        <Text style={styles.error}>
+          В списке уже есть дело на {firstFixedDate}. Выбери дату начала не
+          позже него.
+        </Text>
       )}
       <View style={[styles.row, local.editorActions]}>
         {onDelete && (

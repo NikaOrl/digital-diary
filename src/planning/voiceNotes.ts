@@ -32,12 +32,7 @@ export function prepareVoiceNote(
     case 'create_recurring':
     case 'change_recurrence': {
       const creating = action === 'create_recurring';
-      const list =
-        creating &&
-        uniqueVoiceMatch(
-          diaryLists(diary).filter((entry) => entry.kind === 'recurring'),
-          value,
-        );
+      const list = creating && uniqueVoiceMatch(diaryLists(diary), value);
       const task =
         !creating && uniqueVoiceMatch(diary.recurringTasks ?? [], title);
       const count = Number(creating ? extra : value);
@@ -161,23 +156,23 @@ export function prepareVoiceNote(
       };
     }
     case 'create_list': {
-      if (!['tasks', 'timer', 'shopping', 'recurring'].includes(value))
-        return 'Укажи тип списка.';
+      if (
+        !['tasks', 'timer', 'shopping', 'recurring', 'manual', 'off'].includes(
+          value,
+        )
+      )
+        return 'Укажи, участвует ли список в плане дня.';
       if (uniqueVoiceMatch(diaryLists(diary), title))
         return 'Список с таким названием уже есть.';
       return {
         description: `Создать список «${title}»`,
         update: (current) =>
-          saveDiaryList(
-            current,
-            value === 'tasks' || value === 'timer'
-              ? { id: requestId, title, kind: value, planMode: 'manual' }
-              : {
-                  id: requestId,
-                  title,
-                  kind: value === 'recurring' ? 'recurring' : 'shopping',
-                },
-          ),
+          saveDiaryList(current, {
+            id: requestId,
+            title,
+            planMode:
+              value === 'off' || value === 'shopping' ? 'off' : 'manual',
+          }),
       };
     }
     case 'set_health': {

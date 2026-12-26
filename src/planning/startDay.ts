@@ -1,10 +1,6 @@
-import { type Diary, type Task, taskAvailableOn } from '../../diary';
+import { type Diary, type Task } from '../../diary';
 import { fillContentPlan } from '../data/content';
-import {
-  householdPlanCandidate,
-  type HouseholdTask,
-  householdTaskSchedule,
-} from '../data/household';
+import { householdPlanCandidate, type HouseholdTask } from '../data/household';
 import {
   addRecurringToDay,
   addToDay,
@@ -19,6 +15,7 @@ import {
   type AssignedRecurringTask,
   recurringPlanCandidates,
 } from './recurringPlan';
+import { diaryLists, listPlanMode, taskCanBePlannedOn } from './taskLists';
 
 export function startDayComplete(diary: Diary, date: string) {
   const day = diary.days[date];
@@ -43,17 +40,18 @@ export function startDayCandidates(
   const content = tasksForDay(fillContentPlan(diary, date), date).filter(
     (task) => task.source?.kind === 'content',
   );
+  const lists = new Map(diaryLists(diary).map((list) => [list.id, list]));
   const shared: Task[] = rows
     .filter(
       (task) =>
         ownerId &&
         !task.deleted_at &&
         !task.completed_on &&
-        task.auto_plan !== false &&
+        listPlanMode(lists.get(task.list_id)) !== 'off' &&
         (!task.assignee_id || task.assignee_id === ownerId) &&
         (!task.claimed_by || task.claimed_by === ownerId) &&
         (task.skipped_by !== ownerId || task.skipped_day !== date) &&
-        taskAvailableOn(householdTaskSchedule(task), date),
+        taskCanBePlannedOn(diary, householdPlanCandidate(task, date), date),
     )
     .map((task) => householdPlanCandidate(task, date));
 

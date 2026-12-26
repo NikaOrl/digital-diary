@@ -7,14 +7,14 @@ import { Household } from '../data/useHousehold';
 import {
   diaryLists,
   inboxId,
+  isShoppingList,
   moveDiaryListFirst,
   removeDiaryList,
   saveDiaryList,
 } from '../planning/taskLists';
-import { Button } from '../ui/components';
+import { Button, Card } from '../ui/components';
 import { styles } from '../ui/styles';
 import { AssignedRecurringTasks } from './AssignedRecurringTasks';
-import { RecurringList } from './RecurringList';
 import { ShoppingList } from './ShoppingList';
 import { TaskItems } from './TaskItems';
 import { TaskListEditor } from './TaskListEditor';
@@ -46,6 +46,29 @@ export function TaskList({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const lists = diaryLists(data);
   const selected = lists.find((list) => list.id === selectedId) ?? lists[0];
+
+  const shopping = isShoppingList(data, selected);
+  const fixedDates = [
+    ...data.tasks.filter(
+      (item) => (item.listId ?? inboxId) === selected.id && !item.done,
+    ),
+  ].flatMap((item) =>
+    item.schedule?.kind === 'date' && item.schedule.date >= today
+      ? [item.schedule.date]
+      : [],
+  );
+  for (const item of household?.tasks ?? []) {
+    if (
+      item.list_id === selected.id &&
+      !item.completed_on &&
+      !item.deleted_at &&
+      item.schedule_kind === 'date' &&
+      item.schedule_date &&
+      item.schedule_date >= today
+    )
+      fixedDates.push(item.schedule_date);
+  }
+  const firstFixedDate = fixedDates.sort()[0];
 
   function closeEditor() {
     setEditor(undefined);
@@ -82,13 +105,11 @@ export function TaskList({
         <View style={[styles.row, local.actions]}>
           {!assignedOpen && (
             <Button
-              label={selected.kind === 'shopping' ? 'Покупка' : 'Дело'}
+              label={shopping ? 'Покупка' : 'Дело'}
               icon="+"
               active
               accessibilityLabel={
-                selected.kind === 'shopping'
-                  ? 'Добавить покупку'
-                  : 'Добавить дело'
+                shopping ? 'Добавить покупку' : 'Добавить дело'
               }
               onPress={() => setCreatingItem(true)}
             />
@@ -117,6 +138,7 @@ export function TaskList({
         <TaskListEditor
           key={editor === 'edit' ? selected.id : 'new-list'}
           list={editor === 'edit' ? selected : undefined}
+          firstFixedDate={editor === 'edit' ? firstFixedDate : undefined}
           today={today}
           onCancel={closeEditor}
           onSave={(list) => {
@@ -163,29 +185,28 @@ export function TaskList({
           today={today}
           refresh={refreshAssigned}
         />
-      ) : selected.kind === 'recurring' ? (
-        <RecurringList
-          key={selected.id}
-          creating={creatingItem}
-          onCloseCreate={closeItem}
-          list={selected}
-          data={data}
-          setData={setData}
-          today={today}
-        />
-      ) : selected.kind === 'shopping' ? (
-        <ShoppingList
-          key={selected.id}
-          creating={creatingItem}
-          onCloseCreate={closeItem}
-          list={selected}
-          data={data}
-          setData={setData}
-        />
+      ) : shopping ? (
+        <Card title={selected.title}>
+          <ShoppingList
+            key={selected.id}
+            data={data}
+            setData={setData}
+            list={selected}
+            creating={creatingItem}
+            onCloseCreate={closeItem}
+          />
+        </Card>
       ) : (
         <>
-          {selected.deadline && (
-            <Text style={styles.muted}>Срок списка: {selected.deadline}</Text>
+          {(selected.startsOn || selected.deadline) && (
+            <Text style={styles.muted}>
+              {[
+                selected.startsOn && `С ${selected.startsOn}`,
+                selected.deadline && `до ${selected.deadline}`,
+              ]
+                .filter(Boolean)
+                .join(' ')}
+            </Text>
           )}
           <TaskItems
             key={selected.id}

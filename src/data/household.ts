@@ -24,6 +24,7 @@ export type HouseholdTask = {
   claimed_day: string | null;
   completed_by?: string | null;
   focus_minutes?: number | null;
+  focus_active?: boolean | null;
   completed_on: string | null;
 };
 
@@ -62,12 +63,16 @@ export function householdPlanCandidate(row: HouseholdTask, date: string): Task {
   return {
     id: householdPlacementId(row.id, date),
     title: row.title,
+    listId: row.list_id,
     date,
     time: '',
     done: false,
     inPlan: false,
     createdOn: row.created_at.slice(0, 10),
     completion: householdTaskCompletion(row),
+    focusActive: row.focus_minutes
+      ? (row.focus_active ?? undefined)
+      : undefined,
     schedule: householdTaskSchedule(row),
   };
 }

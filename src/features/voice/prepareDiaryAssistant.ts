@@ -7,7 +7,7 @@ import type { UpdateDiary } from '../../data/types';
 import type { useHousehold } from '../../data/useHousehold';
 import { createInboxTask, tasksForDay } from '../../planning/dayPlan';
 import { focusPlanTasks } from '../../planning/focusPlan';
-import { diaryLists } from '../../planning/taskLists';
+import { diaryLists, listPlanMode } from '../../planning/taskLists';
 import {
   type PrepareVoiceAction,
   prepareVoiceChange,
@@ -139,10 +139,7 @@ export function prepareDiaryAssistant({
     const [title, listName, minutes] = targets;
     const list =
       type === 'create_timer_task'
-        ? uniqueVoiceMatch(
-            diaryLists(data).filter((entry) => entry.kind === 'timer'),
-            listName,
-          )
+        ? uniqueVoiceMatch(diaryLists(data), listName)
         : undefined;
     const focusMinutes =
       type === 'create_timer_task' ? Number(minutes) : undefined;
@@ -153,7 +150,7 @@ export function prepareDiaryAssistant({
         Number(minutes) < 1 ||
         Number(minutes) > 1440)
     )
-      return 'Укажи список дел по таймеру и число минут за подход.';
+      return 'Укажи список и число минут за подход.';
     const duplicate = matchSpokenTask(
       [
         ...data.tasks.filter(
@@ -187,7 +184,7 @@ export function prepareDiaryAssistant({
             schedule: undefined,
             assignee: null,
             listId: list?.id ?? 'inbox',
-            autoPlan: list?.kind !== 'timer' || list.planMode !== 'off',
+            autoPlan: listPlanMode(list) !== 'off',
             focusMinutes,
             originalId: requestId,
           });

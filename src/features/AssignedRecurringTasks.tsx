@@ -9,7 +9,7 @@ import {
   dayPlanLimit,
   tasksForDay,
 } from '../planning/dayPlan';
-import { nextOccurrence } from '../planning/recurrence';
+import { recurringDueDate } from '../planning/recurrence';
 import {
   markRecurringPlanTask,
   recurringPlacementId,
@@ -81,7 +81,7 @@ export function AssignedRecurringTasks({
         </Text>
       )}
       {tasks.map((task) => {
-        const next = nextOccurrence(task);
+        const next = recurringDueDate(data, task);
         const waiting = !!next && next > today;
         const id = recurringPlacementId(task.id, today, task.ownerId);
         const canAdd =

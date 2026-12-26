@@ -1,15 +1,11 @@
-import { type Diary, taskAvailableOn } from '../../diary';
-import {
-  householdPlanCandidate,
-  householdTaskId,
-  householdTaskSchedule,
-} from '../data/household';
+import { type Diary } from '../../diary';
+import { householdPlanCandidate, householdTaskId } from '../data/household';
 import type { UpdateDiary } from '../data/types';
 import type { useHousehold } from '../data/useHousehold';
 import { hasPlanSpace, removeFromDay, tasksForDay } from './dayPlan';
 import { applyPlanReplacement } from './planReplacement';
 import { recurringPlanCandidates } from './recurringPlan';
-import { diaryLists, taskSchedule } from './taskLists';
+import { diaryLists, listPlanMode, taskCanBePlannedOn } from './taskLists';
 import { type PrepareVoiceAction, uniqueVoiceMatch } from './voiceActions';
 
 function searchKey(title: string) {
@@ -119,19 +115,15 @@ export function prepareVoiceReplacement({
       (shared.assignee_id && shared.assignee_id !== session.ownerId)
     )
       return 'Дело назначено или добавлено в план другого участника.';
-    if (
-      (list?.kind === 'tasks' || list?.kind === 'timer') &&
-      list.planMode === 'off'
-    )
+    if (listPlanMode(list) === 'off')
       return 'Этот список отключён для плана дня.';
-    if (!taskAvailableOn(householdTaskSchedule(shared), today))
+    if (!taskCanBePlannedOn(data, next, today))
       return 'У этого дела назначена более поздняя дата.';
   }
   if (!shared) {
-    const schedule = taskSchedule(data, next);
     if (
       !hasPlanSpace(afterRemoval, next, today) ||
-      !taskAvailableOn(schedule, today)
+      !taskCanBePlannedOn(data, next, today)
     )
       return 'Это дело пока нельзя добавить на сегодня.';
   }

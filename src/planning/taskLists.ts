@@ -3,14 +3,21 @@ import {
   type DiaryList,
   type ShoppingItem,
   type Task,
+  taskAvailableOn,
+  taskCompletion,
+  taskStartDate,
 } from '../../diary';
 
 export const inboxId = 'inbox';
 
 const startingLists: readonly DiaryList[] = [
-  { id: inboxId, title: 'Дела', kind: 'tasks', planMode: 'manual' },
-  { id: 'groceries', title: 'Продукты', kind: 'shopping' },
-  { id: 'home-purchases', title: 'Покупки для дома', kind: 'shopping' },
+  { id: inboxId, title: 'Дела', planMode: 'manual' },
+  { id: 'groceries', title: 'Продукты', planMode: 'off' },
+  {
+    id: 'home-purchases',
+    title: 'Покупки для дома',
+    planMode: 'manual',
+  },
 ];
 
 export function diaryLists(diary: Diary): DiaryList[] {
@@ -18,10 +25,39 @@ export function diaryLists(diary: Diary): DiaryList[] {
 }
 
 function taskList(diary: Diary, task: Task) {
-  return diaryLists(diary).find(
-    (list): list is Extract<DiaryList, { planMode: unknown }> =>
-      list.id === (task.listId ?? inboxId) && 'planMode' in list,
+  return diaryLists(diary).find((list) => list.id === (task.listId ?? inboxId));
+}
+
+export function isShoppingList(diary: Diary, list: DiaryList) {
+  return (
+    list.id === 'groceries' ||
+    ['продукты', 'рандомные товары', 'косметика', 'покупки для дома'].includes(
+      list.title.trim().toLocaleLowerCase('ru'),
+    ) ||
+    (diary.shoppingItems ?? []).some((item) => item.listId === list.id)
   );
+}
+
+export function listPlanMode(list?: DiaryList) {
+  return list?.planMode ?? 'manual';
+}
+
+function listTaskSchedule(
+  list: DiaryList | undefined,
+  schedule: Task['schedule'],
+): Task['schedule'] {
+  const startsOn = list?.startsOn;
+  if (schedule?.kind === 'date') return schedule;
+  const taskStart = taskStartDate(schedule);
+  const start =
+    startsOn && taskStart
+      ? startsOn > taskStart
+        ? startsOn
+        : taskStart
+      : (startsOn ?? taskStart);
+  const deadline = schedule?.date ?? list?.deadline;
+  if (start) return { kind: 'period', startsOn: start, date: deadline };
+  return deadline ? { kind: 'deadline', date: deadline } : undefined;
 }
 
 export function saveDiaryList(diary: Diary, entry: DiaryList): Diary {
@@ -45,9 +81,7 @@ export function moveDiaryListFirst(diary: Diary, listId: string): Diary {
 }
 
 export function listMoveTargets(diary: Diary, source: DiaryList): DiaryList[] {
-  return diaryLists(diary).filter(
-    (entry) => entry.kind === source.kind && entry.id !== source.id,
-  );
+  return diaryLists(diary).filter((entry) => entry.id !== source.id);
 }
 
 export function moveListItem(
@@ -58,14 +92,18 @@ export function moveListItem(
 ): Diary {
   const currentSource = diaryLists(diary).find((list) => list.id === source.id);
   if (
-    currentSource?.kind !== source.kind ||
+    !currentSource ||
     !listMoveTargets(diary, currentSource).some(
       (entry) => entry.id === targetId,
     )
   )
     return diary;
 
-  if (source.kind === 'shopping') {
+  if (
+    diary.shoppingItems?.some(
+      (entry) => entry.id === itemId && entry.listId === source.id,
+    )
+  ) {
     const item = diary.shoppingItems?.find(
       (entry) => entry.id === itemId && entry.listId === source.id,
     );
@@ -81,7 +119,11 @@ export function moveListItem(
       ),
     };
   }
-  if (source.kind === 'recurring') {
+  if (
+    diary.recurringTasks?.some(
+      (entry) => entry.id === itemId && entry.listId === source.id,
+    )
+  ) {
     return {
       ...diary,
       recurringTasks: diary.recurringTasks?.map((entry) =>
@@ -148,14 +190,29 @@ export function taskListId(diary: Diary, task: Task) {
 }
 
 export function taskPlanMode(diary: Diary, task: Task) {
-  return taskList(diary, task)?.planMode ?? 'manual';
+  return listPlanMode(taskList(diary, task));
 }
 
 export function taskSchedule(diary: Diary, task: Task): Task['schedule'] {
-  const deadline = taskList(diary, task)?.deadline;
+  return listTaskSchedule(
+    taskList(diary, task),
+    taskCompletion(task).kind === 'focus' && task.source?.kind !== 'content'
+      ? undefined
+      : task.schedule,
+  );
+}
+
+export function taskAvailableForListDay(diary: Diary, task: Task, day: string) {
+  const startsOn = taskList(diary, task)?.startsOn;
   return (
-    task.schedule ??
-    (deadline ? { kind: 'deadline', date: deadline } : undefined)
+    (!startsOn || startsOn <= day) &&
+    taskAvailableOn(taskSchedule(diary, task), day)
+  );
+}
+
+export function taskCanBePlannedOn(diary: Diary, task: Task, day: string) {
+  return (
+    task.focusActive !== false && taskAvailableForListDay(diary, task, day)
   );
 }
 

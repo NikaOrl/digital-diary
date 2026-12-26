@@ -1,9 +1,11 @@
 import { StyleSheet } from 'react-native';
 
 import { type Task, taskCompletion } from '../../../diary';
+import { recurringPlacement } from '../../planning/recurringPlan';
 import { Button } from '../../ui/components';
 import { journalPalette } from '../../ui/journalPalette';
 import { TaskRow, TaskRowBadge } from '../../ui/TaskRow';
+import { TaskKindBadge } from '../TaskKindBadge';
 
 export function PlanTaskRow({
   task,
@@ -44,12 +46,16 @@ export function PlanTaskRow({
       style={content && local.content}
       detail={description}
       badge={
-        (main || content) && (
-          <>
-            {main && <TaskRowBadge label="Главное" tone="lavender" />}
-            {content && <TaskRowBadge label="Контент" tone="mint" />}
-          </>
-        )
+        <>
+          {main && <TaskRowBadge label="Главное" tone="lavender" />}
+          {content ? (
+            <TaskRowBadge label="Контент" tone="mint" />
+          ) : (
+            <TaskKindBadge
+              kind={recurringPlacement(task.id) ? 'recurring' : completion.kind}
+            />
+          )}
+        </>
       }
       extraAction={
         timed &&

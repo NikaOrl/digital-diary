@@ -7,12 +7,13 @@ import {
   addNeededItem,
   applyShoppingRequest,
   findShoppingItem,
+  isShoppingList,
   listMoveTargets,
   matchShoppingRequest,
   moveListItem,
   shoppingProduct,
 } from '../planning/taskLists';
-import { Button, Card } from '../ui/components';
+import { Button } from '../ui/components';
 import { EditorDialog } from '../ui/EditorDialog';
 import { ItemActionsDialog } from '../ui/ItemActionsDialog';
 import { styles } from '../ui/styles';
@@ -33,7 +34,7 @@ export function ShoppingList({
   creating: boolean;
   onCloseCreate: () => void;
   setData: UpdateDiary;
-  list: Extract<DiaryList, { kind: 'shopping' }>;
+  list: DiaryList;
 }) {
   const [title, setTitle] = useState('');
   const [quantity, setQuantity] = useState('');
@@ -69,7 +70,7 @@ export function ShoppingList({
       listId: list.id,
       title: title.trim(),
       needed: true,
-      ...(groceries && quantity.trim() && { quantity: quantity.trim() }),
+      ...(quantity.trim() && { quantity: quantity.trim() }),
     };
     setData((current) =>
       (groceries ? applyShoppingRequest : addNeededItem)(current, item),
@@ -84,13 +85,13 @@ export function ShoppingList({
   }
 
   return (
-    <Card title={list.title}>
+    <>
       {editing && (
         <ShoppingItemEditor
           key={editing.id}
           item={editing}
           items={items}
-          showQuantity={groceries || editing.quantity !== undefined}
+          showQuantity
           setData={setData}
           close={() => setEditingId(undefined)}
         />
@@ -99,7 +100,9 @@ export function ShoppingList({
         (moving ? (
           <MoveListItemDialog
             title={actionItem.title}
-            targets={listMoveTargets(data, list)}
+            targets={listMoveTargets(data, list).filter((target) =>
+              isShoppingList(data, target),
+            )}
             onClose={closeActions}
             onMove={(targetId) => {
               if (
@@ -135,17 +138,15 @@ export function ShoppingList({
             onChangeText={setTitle}
             onSubmitEditing={add}
           />
-          {groceries && (
-            <TextInput
-              accessibilityLabel="Количество"
-              placeholder="Количество · необязательно"
-              maxLength={250}
-              style={styles.input}
-              value={quantity}
-              onChangeText={setQuantity}
-              onSubmitEditing={add}
-            />
-          )}
+          <TextInput
+            accessibilityLabel="Количество"
+            placeholder="Количество · необязательно"
+            maxLength={250}
+            style={styles.input}
+            value={quantity}
+            onChangeText={setQuantity}
+            onSubmitEditing={add}
+          />
           {ambiguous && (
             <Text style={styles.error}>
               Есть несколько таких позиций. Выбери нужную и отредактируй её.
@@ -205,7 +206,7 @@ export function ShoppingList({
           </View>
         );
       })}
-    </Card>
+    </>
   );
 }
 

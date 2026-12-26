@@ -14,7 +14,7 @@ import {
   recurringPlacement,
   recurringPlanCandidates,
 } from './recurringPlan';
-import { taskPlanMode, taskSchedule } from './taskLists';
+import { taskCanBePlannedOn, taskPlanMode, taskSchedule } from './taskLists';
 
 const defaultDayLimit = 5;
 
@@ -49,7 +49,7 @@ export function tasksForDay(diary: Diary, date: string) {
   return diary.tasks.filter(
     (task) =>
       planned(task, date) &&
-      (taskAvailableOn(task.schedule, date) ||
+      (taskCanBePlannedOn(diary, task, date) ||
         taskDoneForDay(diary, task, date)),
   );
 }
@@ -57,7 +57,7 @@ export function tasksForDay(diary: Diary, date: string) {
 export function hasPlanSpace(diary: Diary, task: Task, date: string) {
   const plan = tasksForDay(diary, date);
   return (
-    taskAvailableOn(taskSchedule(diary, task), date) &&
+    taskCanBePlannedOn(diary, task, date) &&
     taskPlanMode(diary, task) !== 'off' &&
     plan.length < dayPlanLimit(diary, date) &&
     (task.source?.kind !== 'content' ||
@@ -274,7 +274,9 @@ export function taskPlanCandidates(
         Boolean(timedPlacementOrigin(task.id)) ||
         (taskCompletion(task).kind === 'focus' &&
           diary.tasks.some(
-            (item) => item.id === timedPlacementId(task.id, today),
+            (item) =>
+              item.id === timedPlacementId(task.id, today) &&
+              planned(item, today),
           )) ||
         Boolean(householdTaskId(task.id)) ||
         excluded?.has(task.id) ||
@@ -287,8 +289,7 @@ export function taskPlanCandidates(
           (task.date >= today || taskDoneForDay(diary, task)))
       )
         return false;
-      const schedule = taskSchedule(diary, task);
-      return taskAvailableOn(schedule, today);
+      return taskCanBePlannedOn(diary, task, today);
     })
     .sort(byDayPriority(diary, today));
 }
@@ -369,6 +370,7 @@ export function updateTask(
   title: string,
   schedule: Task['schedule'],
   focusMinutes?: number,
+  focusActive?: boolean,
 ): Diary {
   const task = diary.tasks.find((item) => item.id === taskId);
   const name = title.trim();
@@ -399,6 +401,8 @@ export function updateTask(
     ...(focusMinutes !== undefined && {
       completion: { kind: 'focus', minutes: focusMinutes },
     }),
+    ...(focusActive !== undefined && { focusActive }),
+    ...(focusActive === true && { skipAutoPlanOn: undefined }),
     title: name,
     schedule,
     ...(reschedule && {
@@ -411,7 +415,7 @@ export function updateTask(
     task.inPlan !== false &&
     task.date >= today &&
     !taskDoneForDay(diary, task, task.date) &&
-    !taskAvailableOn(schedule, updated.date);
+    (focusActive === false || !taskAvailableOn(schedule, updated.date));
   if (defer) updated.inPlan = false;
   const withoutMain =
     (reschedule || defer) && diary.days[task.date]?.mainTaskId === task.id
@@ -429,12 +433,14 @@ export function updateTask(
       taskDoneForDay(diary, placement, placement.date)
     )
       return current;
-    if (!taskAvailableOn(schedule, placement.date))
+    if (focusActive === false || !taskAvailableOn(schedule, placement.date))
       return removeFromDay(current, placement.id, placement.date);
     return {
       ...current,
       tasks: current.tasks.map((item) =>
-        item.id === placement.id ? { ...item, schedule } : item,
+        item.id === placement.id
+          ? { ...item, schedule, focusActive: focusActive ?? item.focusActive }
+          : item,
       ),
     };
   }, result);
@@ -447,6 +453,7 @@ export function updatePlannedTask(
   title: string,
   schedule: Task['schedule'],
   focusMinutes?: number,
+  focusActive?: boolean,
 ): Diary {
   const task = diary.tasks.find(
     (item) => item.id === id && planned(item, today) && !item.transferredTo,
@@ -462,7 +469,15 @@ export function updatePlannedTask(
   }
   const origin = timedPlacementOrigin(id);
   if (!origin)
-    return updateTask(diary, id, today, title, schedule, focusMinutes);
+    return updateTask(
+      diary,
+      id,
+      today,
+      title,
+      schedule,
+      focusMinutes,
+      focusActive,
+    );
   const updated = updateTask(
     diary,
     origin,
@@ -470,6 +485,7 @@ export function updatePlannedTask(
     title,
     schedule,
     focusMinutes,
+    focusActive,
   );
   const amended: Diary = {
     ...updated,
@@ -478,6 +494,7 @@ export function updatePlannedTask(
         ? {
             ...item,
             title: title.trim(),
+            focusActive: focusActive ?? item.focusActive,
             schedule,
             completion:
               focusMinutes === undefined
@@ -487,7 +504,7 @@ export function updatePlannedTask(
         : item,
     ),
   };
-  return !taskAvailableOn(schedule, today) &&
+  return (focusActive === false || !taskAvailableOn(schedule, today)) &&
     !taskDoneForDay(diary, task, today)
     ? removeFromDay(amended, id, today)
     : amended;
@@ -550,7 +567,7 @@ export function transferTasks(
       !timedPlacementOrigin(task.id) &&
       !recurringPlacement(task.id) &&
       taskPlanMode(diary, task) !== 'off' &&
-      taskAvailableOn(taskSchedule(diary, task), target) &&
+      taskCanBePlannedOn(diary, task, target) &&
       !taskDoneForDay(diary, task, source) &&
       !task.done &&
       !task.transferredTo,

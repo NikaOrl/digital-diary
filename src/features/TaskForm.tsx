@@ -1,5 +1,12 @@
-import { useState } from 'react';
-import { Platform, StyleSheet, Text, TextInput, View } from 'react-native';
+import { type ReactNode, useState } from 'react';
+import {
+  Platform,
+  StyleSheet,
+  Switch,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 
 import { isDiaryDate, type Task } from '../../diary';
 import { Button } from '../ui/components';
@@ -17,6 +24,9 @@ const dateModes = [
 export function TaskForm({
   today,
   task,
+  listStartsOn,
+  extraFields,
+  hideSchedule = false,
   onSave,
   onCancel,
   disabled = false,
@@ -25,7 +35,15 @@ export function TaskForm({
 }: {
   today: string;
   task?: Task;
-  onSave: (title: string, schedule: Schedule, focusMinutes?: number) => void;
+  listStartsOn?: string;
+  extraFields?: ReactNode;
+  hideSchedule?: boolean;
+  onSave: (
+    title: string,
+    schedule: Schedule,
+    focusMinutes?: number,
+    focusActive?: boolean,
+  ) => void;
   timed?: boolean;
   titleOnly?: boolean;
   onCancel?: () => void;
@@ -35,13 +53,15 @@ export function TaskForm({
     String(task?.completion?.kind === 'focus' ? task.completion.minutes : 60),
   );
   const minutes = Number(duration);
+  const [focusActive, setFocusActive] = useState(task?.focusActive !== false);
   const [title, setTitle] = useState(task?.title ?? '');
   const schedule = task?.schedule;
   const [mode, setMode] = useState<(typeof dateModes)[number]['key']>(
     schedule?.kind === 'date' ? 'date' : 'period',
   );
+  const firstDay = listStartsOn && listStartsOn > today ? listStartsOn : today;
   const [date, setDate] = useState(
-    schedule?.kind === 'date' ? schedule.date : today,
+    schedule?.kind === 'date' ? schedule.date : firstDay,
   );
   const [startsOn, setStartsOn] = useState(
     schedule?.kind === 'period' ? schedule.startsOn : '',
@@ -50,19 +70,24 @@ export function TaskForm({
     schedule?.kind !== 'date' ? (schedule?.date ?? '') : '',
   );
   const dates = mode === 'date' ? [date] : [startsOn, deadline].filter(Boolean);
-  const pastDate = !titleOnly && !task && dates.some((value) => value < today);
+  const showSchedule = !titleOnly && !hideSchedule && !timed;
+  const pastDate =
+    showSchedule && !task && dates.some((value) => value < today);
   const invalidRange =
     mode === 'period' && startsOn && deadline && startsOn > deadline;
+  const beforeList =
+    showSchedule && mode === 'date' && !!listStartsOn && date < listStartsOn;
   const canSave =
     !disabled &&
+    !beforeList &&
     Boolean(title.trim()) &&
     (!timed || (minutes >= 1 && minutes <= 1440)) &&
-    (titleOnly || (!pastDate && !invalidRange && dates.every(isDiaryDate)));
+    (!showSchedule || (!pastDate && !invalidRange && dates.every(isDiaryDate)));
 
   function submit() {
     if (!canSave) return;
-    let next: Schedule = schedule;
-    if (!titleOnly) {
+    let next: Schedule = titleOnly ? schedule : undefined;
+    if (showSchedule) {
       next =
         mode === 'date'
           ? { kind: 'date', date }
@@ -72,7 +97,12 @@ export function TaskForm({
               ? { kind: 'deadline', date: deadline }
               : undefined;
     }
-    onSave(title.trim(), next, timed ? minutes : undefined);
+    onSave(
+      title.trim(),
+      next,
+      timed ? minutes : undefined,
+      timed ? focusActive : undefined,
+    );
     if (!task && !onCancel) {
       setTitle('');
       setMode('period');
@@ -82,7 +112,7 @@ export function TaskForm({
     }
   }
 
-  const inline = Platform.OS === 'web' && !task && !onCancel;
+  const inline = showSchedule && Platform.OS === 'web' && !task && !onCancel;
   const timingLabel = <Text style={styles.muted}>Когда выполнить?</Text>;
   const submitButton = (
     <Button
@@ -182,6 +212,7 @@ export function TaskForm({
         onSubmitEditing={submit}
         style={[styles.input, task && local.editTitle]}
       />
+      {extraFields}
       {timed && (
         <View style={styles.group}>
           <Text style={styles.smallLabel}>Минут за подход</Text>
@@ -195,10 +226,29 @@ export function TaskForm({
           />
         </View>
       )}
-      {invalidRange && !titleOnly && (
+      {timed && task && (
+        <View style={[styles.row, local.relevance]}>
+          <View style={local.relevanceCopy}>
+            <Text style={styles.buttonLabel}>Актуально</Text>
+            <Text style={styles.smallLabel}>
+              Предлагать это дело в план дня
+            </Text>
+          </View>
+          <Switch
+            accessibilityLabel="Актуально"
+            disabled={disabled}
+            value={focusActive}
+            onValueChange={setFocusActive}
+          />
+        </View>
+      )}
+      {invalidRange && showSchedule && (
         <Text style={styles.error}>
           Дедлайн должен быть в дату начала или позже.
         </Text>
+      )}
+      {beforeList && (
+        <Text style={styles.error}>Выбери дату не раньше начала списка.</Text>
       )}
       {pastDate && (
         <Text style={styles.error}>Выбери сегодняшнюю дату или позже.</Text>
@@ -210,9 +260,9 @@ export function TaskForm({
         </View>
       ) : (
         <>
-          {!titleOnly && timingLabel}
-          {!titleOnly && timing}
-          {!titleOnly && dateInput}
+          {showSchedule && timingLabel}
+          {showSchedule && timing}
+          {showSchedule && dateInput}
           {onCancel ? (
             <DialogActions>
               <DialogActionButton label="Отмена" onPress={onCancel} />
@@ -233,6 +283,12 @@ export function TaskForm({
 }
 
 const local = StyleSheet.create({
+  relevance: {
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    minHeight: 44,
+  },
+  relevanceCopy: { flex: 1, minWidth: 0 },
   editTitle: { minHeight: 62, textAlignVertical: 'top' },
   toolbar: { justifyContent: 'space-between', columnGap: 20, rowGap: 10 },
   timing: { maxWidth: '100%', columnGap: 10 },

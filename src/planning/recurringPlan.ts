@@ -1,5 +1,6 @@
 import type { Diary, RecurringTask, Task } from '../../diary';
-import { nextOccurrence } from './recurrence';
+import { recurringDueDate } from './recurrence';
+import { diaryLists, listPlanMode } from './taskLists';
 
 export type AssignedRecurringTask = RecurringTask & { ownerId: string };
 
@@ -27,15 +28,17 @@ export function recurringPlanCandidates(
   assigned: AssignedRecurringTask[] = [],
   claims: readonly { task_id: string; owner_id: string }[] = [],
 ): Task[] {
+  const lists = new Map(diaryLists(diary).map((list) => [list.id, list]));
   return [
     ...(diary.recurringTasks ?? [])
       .filter((task) => !task.assigneeId || task.assigneeId === ownerId)
       .map((task) => ({ task, ownerId: undefined })),
     ...assigned.map((task) => ({ task, ownerId: task.ownerId })),
   ].flatMap(({ task, ownerId: sourceOwner }) => {
-    const due = nextOccurrence(task);
+    const due = recurringDueDate(diary, task);
     const id = recurringPlacementId(task.id, today, sourceOwner);
     if (
+      listPlanMode(lists.get(task.listId)) === 'off' ||
       (due && due > today) ||
       claims.some(
         (claim) => claim.task_id === task.id && claim.owner_id !== ownerId,
@@ -50,6 +53,7 @@ export function recurringPlanCandidates(
       {
         id,
         title: task.title,
+        listId: task.listId,
         time: '',
         date: today,
         done: false,

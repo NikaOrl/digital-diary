@@ -32,16 +32,13 @@ export const contentDailyMinutes = 25;
 
 export type PlanMode = 'manual' | 'deadline' | 'off';
 
-export type DiaryList =
-  | {
-      id: string;
-      title: string;
-      kind: 'tasks' | 'timer';
-      planMode: PlanMode;
-      deadline?: string;
-    }
-  | { id: string; title: string; kind: 'shopping' }
-  | { id: string; title: string; kind: 'recurring' };
+export type DiaryList = {
+  id: string;
+  title: string;
+  planMode: PlanMode;
+  startsOn?: string;
+  deadline?: string;
+};
 
 export const recurrenceUnits = ['days', 'weeks', 'months', 'years'] as const;
 type RecurrenceUnit = (typeof recurrenceUnits)[number];
@@ -93,6 +90,7 @@ export type Task = {
   createdOn?: string;
   completedOn?: string;
   completion?: TaskCompletion;
+  focusActive?: boolean;
   schedule?: TaskSchedule;
   transferredTo?: string;
   source?: {
@@ -365,7 +363,72 @@ function normalizeFocusCategory(value: unknown) {
   );
 }
 
+function normalizeLegacyLists(value: Record<string, unknown>) {
+  const catalog = Array.isArray(value.listCatalog)
+    ? value.listCatalog
+    : value.lists;
+  if (!Array.isArray(catalog)) return;
+  const legacy = catalog.filter(record);
+  const timers = new Set(
+    legacy.filter((list) => list.kind === 'timer').map((list) => list.id),
+  );
+  const recurring = new Set(
+    legacy.filter((list) => list.kind === 'recurring').map((list) => list.id),
+  );
+  const remodel = legacy.some((list) => list.kind !== undefined);
+
+  if (
+    remodel &&
+    (!Array.isArray(value.listCatalog) ||
+      legacy.some((list) => list.id === 'inbox'))
+  ) {
+    for (const [entries, sources] of [
+      [value.tasks, timers],
+      [value.recurringTasks, recurring],
+    ] as const) {
+      if (!Array.isArray(entries)) continue;
+      for (const entry of entries) {
+        if (record(entry) && sources.has(entry.listId)) entry.listId = 'inbox';
+      }
+    }
+    const usedLists = new Set(
+      [value.tasks, value.recurringTasks, value.shoppingItems].flatMap(
+        (entries) =>
+          Array.isArray(entries)
+            ? entries.filter(record).map((entry) => entry.listId)
+            : [],
+      ),
+    );
+    const retained = catalog.filter(
+      (list: unknown) =>
+        !record(list) ||
+        usedLists.has(list.id) ||
+        (!timers.has(list.id) && !recurring.has(list.id)),
+    );
+    if (Array.isArray(value.listCatalog)) value.listCatalog = retained;
+    else value.lists = retained;
+  }
+
+  for (const entries of [value.listCatalog, value.lists]) {
+    if (!Array.isArray(entries)) continue;
+    for (const list of entries) {
+      if (!record(list) || list.kind === undefined) continue;
+      const title =
+        typeof list.title === 'string'
+          ? list.title.trim().toLocaleLowerCase('ru')
+          : '';
+      list.planMode =
+        list.id === 'groceries' ||
+        ['продукты', 'рандомные товары', 'косметика'].includes(title)
+          ? 'off'
+          : 'manual';
+      delete list.kind;
+    }
+  }
+}
+
 function normalizeSavedDiary(value: Record<string, unknown>) {
+  normalizeLegacyLists(value);
   if (record(value.languages)) {
     for (const key of ['dutch', 'english'] as const) {
       const legacyKey = focusLabels[key];
@@ -406,15 +469,24 @@ function normalizeSavedDiary(value: Record<string, unknown>) {
   }
 }
 
+const validSchedule = (schedule: unknown) =>
+  schedule === undefined ||
+  (record(schedule) &&
+    (schedule.kind === 'period'
+      ? date(schedule.startsOn) &&
+        (schedule.date === undefined ||
+          (date(schedule.date) && schedule.startsOn <= schedule.date))
+      : date(schedule.date) &&
+        (schedule.kind === 'date' || schedule.kind === 'deadline')));
+
 const validDiaryList = (list: Record<string, unknown>) =>
   string(list.title) &&
-  (list.kind === 'shopping' ||
-    list.kind === 'recurring' ||
-    ((list.kind === 'tasks' || list.kind === 'timer') &&
-      (list.planMode === 'manual' ||
-        list.planMode === 'deadline' ||
-        list.planMode === 'off') &&
-      (list.deadline === undefined || date(list.deadline))));
+  (list.planMode === undefined ||
+    list.planMode === 'manual' ||
+    list.planMode === 'deadline' ||
+    list.planMode === 'off') &&
+  (list.startsOn === undefined || date(list.startsOn)) &&
+  (list.deadline === undefined || date(list.deadline));
 
 export function decode(raw: string): Diary {
   const value: unknown = JSON.parse(raw);
@@ -477,6 +549,8 @@ export function decode(raw: string): Diary {
         (task.skipAutoPlanOn === undefined || date(task.skipAutoPlanOn)) &&
         (task.createdOn === undefined || date(task.createdOn)) &&
         (task.completedOn === undefined || date(task.completedOn)) &&
+        (task.focusActive === undefined ||
+          typeof task.focusActive === 'boolean') &&
         (task.completion === undefined ||
           (record(task.completion) &&
             (task.completion.kind === 'manual' ||
@@ -484,16 +558,7 @@ export function decode(raw: string): Diary {
                 count(task.completion.minutes) &&
                 task.completion.minutes > 0)))) &&
         (task.transferredTo === undefined || string(task.transferredTo)) &&
-        (task.schedule === undefined ||
-          (record(task.schedule) &&
-            (task.schedule.kind === 'period'
-              ? date(task.schedule.startsOn) &&
-                (task.schedule.date === undefined ||
-                  (date(task.schedule.date) &&
-                    task.schedule.startsOn <= task.schedule.date))
-              : date(task.schedule.date) &&
-                (task.schedule.kind === 'date' ||
-                  task.schedule.kind === 'deadline')))) &&
+        validSchedule(task.schedule) &&
         (task.source === undefined ||
           (record(task.source) &&
             string(task.source.externalId) &&

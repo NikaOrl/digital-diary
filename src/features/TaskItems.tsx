@@ -1,11 +1,14 @@
 import { useContext, useState } from 'react';
-import { Text } from 'react-native';
+import { Text, View } from 'react-native';
 
 import {
   type Diary,
   type DiaryList,
+  id,
+  maxRecurrenceInterval,
+  type RecurringTask,
   type Task,
-  taskAvailableOn,
+  taskCompletion,
   taskDoneForDay,
   taskStartDate,
 } from '../../diary';
@@ -34,13 +37,17 @@ import { recurringPlacement } from '../planning/recurringPlan';
 import {
   diaryLists,
   inboxId,
+  isShoppingList,
   listMoveTargets,
+  listPlanMode,
   moveListItem,
   sortTasksBySchedule,
+  taskAvailableForListDay,
+  taskCanBePlannedOn,
   taskListId,
   taskSchedule,
 } from '../planning/taskLists';
-import { Card } from '../ui/components';
+import { Button, Card } from '../ui/components';
 import { useDialogRequest } from '../ui/dialogPending';
 import { EditorDialog } from '../ui/EditorDialog';
 import { ItemActionsDialog } from '../ui/ItemActionsDialog';
@@ -48,10 +55,13 @@ import { styles } from '../ui/styles';
 import { TaskRow } from '../ui/TaskRow';
 import { FocusHistory } from './FocusHistory';
 import { MoveListItemDialog } from './MoveListItemDialog';
+import { RecurrenceFields } from './RecurrenceFields';
+import { RecurringList } from './RecurringList';
 import { TaskAssigneeBadge } from './TaskAssigneeBadge';
 import { type TaskAssignee, TaskAssigneePicker } from './TaskAssigneePicker';
 import { TaskEditor } from './TaskEditor';
 import { TaskForm } from './TaskForm';
+import { TaskKindBadge } from './TaskKindBadge';
 import { TaskListFilters, useAssigneeFilter } from './TaskListFilters';
 import { planFullMessage } from './today/planMessages';
 
@@ -60,6 +70,8 @@ const taskTabs = [
   { value: 'scheduled', label: 'Запланированные' },
   { value: 'completed', label: 'Выполненные' },
 ] as const;
+
+type TaskTab = (typeof taskTabs)[number]['value'];
 
 const emptyTasks = {
   active: 'Нет активных дел.',
@@ -80,7 +92,7 @@ export function TaskItems({
   today: string;
   creating: boolean;
   onCloseCreate: () => void;
-  list: Extract<DiaryList, { planMode: unknown }>;
+  list: DiaryList;
 }) {
   const household = useContext(Household);
   const [assignee, setAssignee] = useState<TaskAssignee>('unassigned');
@@ -96,12 +108,23 @@ export function TaskItems({
   const [moving, setMoving] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const assigneeFilter = useAssigneeFilter(household?.session?.ownerId);
-  const [tab, setTab] = useState<(typeof taskTabs)[number]['value']>('active');
+  const [tab, setTab] = useState<TaskTab>('active');
+  const [itemKind, setItemKind] = useState<'manual' | 'timer' | 'recurring'>(
+    'manual',
+  );
+  const [recurrenceCount, setRecurrenceCount] = useState('1');
+  const [recurrenceUnit, setRecurrenceUnit] =
+    useState<RecurringTask['unit']>('months');
+  const closeCreate = () => {
+    setItemKind('manual');
+    setRecurrenceCount('1');
+    setRecurrenceUnit('months');
+    onCloseCreate();
+  };
   const plan = tasksForDay(data, today);
   const main = data.days[today]?.mainTaskId;
   const planGenerated = Boolean(data.days[today]?.planGenerated);
-  const timed = list.kind === 'timer';
-  const usesPlan = list.planMode !== 'off';
+  const usesPlan = listPlanMode(list) !== 'off';
   const limit = dayPlanLimit(data, today);
   const full = plan.length >= limit;
   const memberColors = [...(household?.members ?? [])].sort((a, b) =>
@@ -119,17 +142,11 @@ export function TaskItems({
       .map((task) => task.origin_task_id),
   );
   const lists = diaryLists(data);
-  const knownLists = new Set(
-    lists.filter((entry) => entry.kind === list.kind).map((entry) => entry.id),
-  );
-  const fallbackListId = timed
-    ? lists.find((entry) => entry.kind === 'timer')?.id
-    : inboxId;
+  const knownLists = new Set(lists.map((entry) => entry.id));
   const sharedItems = [...sharedById.values()].flatMap((task) => {
-    if (Boolean(task.focus_minutes) !== timed) return [];
     const actualList =
       task.list_id === list.id ||
-      (list.id === fallbackListId && !knownLists.has(task.list_id));
+      (list.id === inboxId && !knownLists.has(task.list_id));
     if (!actualList) return [];
     return [
       {
@@ -161,7 +178,7 @@ export function TaskItems({
       (task.done
         ? tab === 'completed'
         : tab ===
-          (taskAvailableOn(taskSchedule(data, task), today)
+          (taskAvailableForListDay(data, task, today)
             ? 'active'
             : 'scheduled')) &&
       (!memberColors.length ||
@@ -183,7 +200,7 @@ export function TaskItems({
             filtered,
             new Map([...sharedById].map(([id, task]) => [id, task.created_at])),
           );
-  const focusTotals = timed ? focusTotalsByTask(data) : undefined;
+  const focusTotals = focusTotalsByTask(data);
   const editing = items.find((task) => task.id === editingId);
   const actionsTask = visible.find((task) => task.id === actionsId);
 
@@ -193,32 +210,29 @@ export function TaskItems({
     assigned: TaskAssignee,
     original?: Task,
     focusMinutes?: number,
+    focusActive?: boolean,
   ) {
     if (!household?.session || !begin()) return;
     setShareError(false);
     try {
       const sharedId = original && householdTaskId(original.id);
-      const effectiveSchedule =
-        schedule ??
-        (list.deadline
-          ? { kind: 'deadline' as const, date: list.deadline }
-          : undefined);
       await household.session.saveHouseholdTask({
         id: sharedId,
         title,
-        schedule: effectiveSchedule,
+        schedule,
         assignee: assigned === 'unassigned' ? null : assigned,
         listId: list.id,
         autoPlan: usesPlan,
         originalId: sharedId ? undefined : original?.id,
         originalCreatedOn: original?.createdOn ?? original?.date,
         focusMinutes,
+        focusActive,
       });
       if (original && !sharedId)
         setData((current) => deleteTask(current, original.id));
       await household.refresh();
       setEditingId(undefined);
-      onCloseCreate();
+      closeCreate();
       setAssignee('unassigned');
       setTab('active');
     } catch {
@@ -287,6 +301,27 @@ export function TaskItems({
     schedule: Task['schedule'],
     focusMinutes?: number,
   ) {
+    if (itemKind === 'recurring') {
+      const interval = Number(recurrenceCount);
+      if (interval < 1 || interval > maxRecurrenceInterval || checkingGroup)
+        return;
+      const task: RecurringTask = {
+        id: id(),
+        listId: list.id,
+        title,
+        interval,
+        unit: recurrenceUnit,
+        assigneeId: assignee === 'unassigned' ? undefined : assignee,
+      };
+      setData((current) => ({
+        ...current,
+        recurringTasks: [...(current.recurringTasks ?? []), task],
+      }));
+      setTab('active');
+      setAssignee('unassigned');
+      closeCreate();
+      return;
+    }
     if (household?.members?.length) {
       void saveShared(title, schedule, assignee, undefined, focusMinutes);
       return;
@@ -300,12 +335,12 @@ export function TaskItems({
     };
     setData((current) => ({ ...current, tasks: [...current.tasks, task] }));
     setTab('active');
-    onCloseCreate();
+    closeCreate();
   }
 
   function getActions(task: Task) {
     const placement =
-      timed && !sharedById.has(task.id)
+      taskCompletion(task).kind === 'focus' && !sharedById.has(task.id)
         ? plan.find((item) => item.id === timedPlacementId(task.id, today))
         : undefined;
     const planTask = placement ?? task;
@@ -316,7 +351,7 @@ export function TaskItems({
       schedule?.kind === 'date' && schedule.date > today
         ? schedule.date
         : today;
-    const availableToday = taskAvailableOn(schedule, today);
+    const availableToday = taskCanBePlannedOn(data, task, today);
     const shared = sharedById.get(task.id);
     const belongsToOther = Boolean(
       shared &&
@@ -336,7 +371,9 @@ export function TaskItems({
           hint: belongsToOther
             ? 'Дело назначено или уже добавлено в план другого участника.'
             : !availableToday
-              ? 'Дело станет доступно с указанной даты.'
+              ? task.focusActive === false
+                ? 'Включи актуальность в настройках дела.'
+                : 'Дело станет доступно с указанной даты.'
               : full
                 ? planFullMessage
                 : undefined,
@@ -381,8 +418,10 @@ export function TaskItems({
         available: usesPlan && !task.done && waiting,
         disabled: !canAdd,
         hint: !canAdd
-          ? !taskAvailableOn(schedule, date)
-            ? 'Дело станет доступно с указанной даты.'
+          ? !taskCanBePlannedOn(data, task, date)
+            ? task.focusActive === false
+              ? 'Включи актуальность в настройках дела.'
+              : 'Дело станет доступно с указанной даты.'
             : date === today
               ? planFullMessage
               : 'На выбранную дату уже достаточно дел.'
@@ -405,8 +444,24 @@ export function TaskItems({
         <EditorDialog
           pending={savingShared}
           title="Новое дело"
-          onClose={onCloseCreate}
+          onClose={closeCreate}
         >
+          <View style={styles.row}>
+            {(
+              [
+                ['manual', 'Обычное'],
+                ['timer', 'По таймеру'],
+                ['recurring', 'Повторяющееся'],
+              ] as const
+            ).map(([kind, label]) => (
+              <Button
+                key={kind}
+                label={label}
+                active={itemKind === kind}
+                onPress={() => setItemKind(kind)}
+              />
+            ))}
+          </View>
           {household?.members?.length ? (
             <TaskAssigneePicker
               members={household.members}
@@ -427,9 +482,27 @@ export function TaskItems({
           <TaskForm
             today={today}
             onSave={add}
-            onCancel={onCloseCreate}
-            timed={timed}
-            disabled={checkingGroup || savingShared}
+            onCancel={closeCreate}
+            listStartsOn={list.startsOn}
+            timed={itemKind === 'timer'}
+            hideSchedule={itemKind === 'recurring'}
+            extraFields={
+              itemKind === 'recurring' && (
+                <RecurrenceFields
+                  count={recurrenceCount}
+                  unit={recurrenceUnit}
+                  onCount={setRecurrenceCount}
+                  onUnit={setRecurrenceUnit}
+                />
+              )
+            }
+            disabled={
+              checkingGroup ||
+              savingShared ||
+              (itemKind === 'recurring' &&
+                (Number(recurrenceCount) < 1 ||
+                  Number(recurrenceCount) > maxRecurrenceInterval))
+            }
           />
         </EditorDialog>
       )}
@@ -437,7 +510,8 @@ export function TaskItems({
         <TaskEditor
           task={editing}
           saving={savingShared}
-          timed={timed}
+          timed={taskCompletion(editing).kind === 'focus'}
+          listStartsOn={list.startsOn}
           today={today}
           setData={setData}
           close={() => setEditingId(undefined)}
@@ -459,13 +533,14 @@ export function TaskItems({
           }
           save={
             household?.members?.length
-              ? (title, schedule, focusMinutes) => {
+              ? (title, schedule, focusMinutes, focusActive) => {
                   void saveShared(
                     title,
                     schedule,
                     editAssignee,
                     editing,
                     focusMinutes,
+                    focusActive,
                   );
                 }
               : undefined
@@ -475,7 +550,9 @@ export function TaskItems({
       {actionsTask && moving && (
         <MoveListItemDialog
           title={actionsTask.title}
-          targets={listMoveTargets(data, list)}
+          targets={listMoveTargets(data, list).filter(
+            (target) => !isShoppingList(data, target),
+          )}
           onClose={closeActions}
           onMove={async (targetId) => {
             const shared = sharedById.get(actionsTask.id);
@@ -556,7 +633,7 @@ export function TaskItems({
                       }
                     },
                   })),
-                  timed && {
+                  taskCompletion(actionsTask).kind === 'focus' && {
                     label: 'История фокуса',
                     onPress: () => setHistoryOpen(true),
                   },
@@ -591,7 +668,13 @@ export function TaskItems({
             Не удалось сохранить общее дело. Попробуй ещё раз.
           </Text>
         )}
-        {!visible.length && <Text style={styles.muted}>{emptyTasks[tab]}</Text>}
+        {!visible.length &&
+          !(data.recurringTasks ?? []).some(
+            (task) => task.listId === list.id,
+          ) &&
+          !(data.shoppingItems ?? []).some(
+            (item) => item.listId === list.id,
+          ) && <Text style={styles.muted}>{emptyTasks[tab]}</Text>}
         {visible.map((task) => {
           const shared = sharedById.get(task.id);
           const focusMinutesLogged = focusTotals?.get(
@@ -616,18 +699,22 @@ export function TaskItems({
               plannedToday={planned(task, today)}
               onToggle={() => toggleTask(task)}
               badge={
-                shared && (
-                  <TaskAssigneeBadge
-                    members={memberColors}
-                    assigneeId={shared?.assignee_id}
-                  />
-                )
+                <>
+                  <TaskKindBadge kind={taskCompletion(task).kind} />
+                  {shared && (
+                    <TaskAssigneeBadge
+                      members={memberColors}
+                      assigneeId={shared?.assignee_id}
+                    />
+                  )}
+                </>
               }
               detail={[
                 taskDetails(task, taskSchedule(data, task)),
                 completedBy && `Отметил(а): ${completedBy.display_name}`,
                 task.completion?.kind === 'focus' &&
                   `${task.completion.minutes} мин за подход`,
+                task.focusActive === false && 'На паузе',
                 focusMinutesLogged && `${focusMinutesLogged} мин накоплено`,
                 task.id === main && 'Главное дело',
               ]
@@ -644,6 +731,14 @@ export function TaskItems({
             />
           );
         })}
+        <RecurringList
+          data={data}
+          setData={setData}
+          today={today}
+          list={list}
+          tab={tab}
+          assigneeFilter={assigneeFilter}
+        />
       </Card>
     </>
   );

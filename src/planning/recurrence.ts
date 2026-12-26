@@ -1,6 +1,7 @@
-import { dateKey, type RecurringTask, shift } from '../../diary';
+import { dateKey, type Diary, type RecurringTask, shift } from '../../diary';
+import { diaryLists } from './taskLists';
 
-export function nextOccurrence(task: RecurringTask) {
+function nextOccurrence(task: RecurringTask) {
   if (!task.completedOn) return undefined;
   if (task.unit === 'days' || task.unit === 'weeks') {
     return shift(
@@ -16,4 +17,11 @@ export function nextOccurrence(task: RecurringTask) {
   next.setMonth(next.getMonth() + months + 1, 0);
   next.setDate(Math.min(completedDay, next.getDate()));
   return dateKey(next);
+}
+
+export function recurringDueDate(diary: Diary, task: RecurringTask) {
+  const list = diaryLists(diary).find((entry) => entry.id === task.listId);
+  const startsOn = list?.startsOn;
+  const next = nextOccurrence(task);
+  return startsOn && (!next || startsOn > next) ? startsOn : next;
 }

@@ -1,5 +1,4 @@
 import { useContext, useState } from 'react';
-import { Text } from 'react-native';
 
 import { type Diary, type DiaryList, type RecurringTask } from '../../diary';
 import type { UpdateDiary } from '../data/types';
@@ -9,21 +8,24 @@ import {
   dayPlanLimit,
   tasksForDay,
 } from '../planning/dayPlan';
-import { nextOccurrence } from '../planning/recurrence';
+import { recurringDueDate } from '../planning/recurrence';
 import {
   markRecurringPlanTask,
   recurringPlacementId,
   recurringPlanCandidates,
 } from '../planning/recurringPlan';
-import { listMoveTargets, moveListItem } from '../planning/taskLists';
-import { Card } from '../ui/components';
+import {
+  isShoppingList,
+  listMoveTargets,
+  moveListItem,
+} from '../planning/taskLists';
 import { ItemActionsDialog } from '../ui/ItemActionsDialog';
-import { styles } from '../ui/styles';
 import { TaskRow } from '../ui/TaskRow';
 import { MoveListItemDialog } from './MoveListItemDialog';
 import { RecurringTaskEditor } from './RecurringTaskEditor';
 import { TaskAssigneeBadge } from './TaskAssigneeBadge';
-import { TaskListFilters, useAssigneeFilter } from './TaskListFilters';
+import { TaskKindBadge } from './TaskKindBadge';
+import type { useAssigneeFilter } from './TaskListFilters';
 import { planFullMessage } from './today/planMessages';
 
 const dateFormat = new Intl.DateTimeFormat('ru', {
@@ -59,15 +61,15 @@ export function RecurringList({
   list,
   setData,
   today,
-  creating,
-  onCloseCreate,
+  tab,
+  assigneeFilter,
 }: {
   data: Diary;
-  list: Extract<DiaryList, { kind: 'recurring' }>;
+  list: DiaryList;
+  tab: 'active' | 'scheduled' | 'completed';
+  assigneeFilter: ReturnType<typeof useAssigneeFilter>;
   setData: UpdateDiary;
   today: string;
-  creating: boolean;
-  onCloseCreate: () => void;
 }) {
   const household = useContext(Household);
   const members = [...(household?.members ?? [])].sort((a, b) =>
@@ -77,16 +79,16 @@ export function RecurringList({
     kind: 'edit' | 'actions' | 'move' | 'delete';
     id: string;
   }>();
-  const assigneeFilter = useAssigneeFilter(household?.session?.ownerId);
-  const [showWaiting, setShowWaiting] = useState(false);
+  const showWaiting = tab === 'scheduled';
   const items = (data.recurringTasks ?? [])
     .filter((task) => task.listId === list.id)
-    .map((task) => ({ task, next: nextOccurrence(task) }))
+    .map((task) => ({ task, next: recurringDueDate(data, task) }))
     .sort((first, second) =>
       (first.next ?? '').localeCompare(second.next ?? ''),
     );
   const visible = items.filter(
     ({ task, next }) =>
+      tab !== 'completed' &&
       Boolean(next && next > today) === showWaiting &&
       (!members.length || assigneeFilter.includes(task.assigneeId)),
   );
@@ -96,7 +98,6 @@ export function RecurringList({
       : undefined;
   const close = () => {
     setDialog(undefined);
-    onCloseCreate();
   };
 
   function save(task: RecurringTask) {
@@ -119,7 +120,6 @@ export function RecurringList({
           : [...tasks, task],
       };
     });
-    if (creating) setShowWaiting(false);
     close();
   }
 
@@ -144,7 +144,7 @@ export function RecurringList({
       ),
       recurringTasks: current.recurringTasks?.map((entry) => {
         if (entry.id !== taskId) return entry;
-        const next = nextOccurrence(entry);
+        const next = recurringDueDate(current, entry);
         if (Boolean(next && next > today) !== showWaiting) return entry;
         return { ...entry, completedOn: showWaiting ? undefined : today };
       }),
@@ -154,24 +154,7 @@ export function RecurringList({
   const planIds = new Set(tasksForDay(data, today).map((task) => task.id));
 
   return (
-    <Card title={list.title}>
-      <TaskListFilters
-        tabs={[
-          { value: 'due', label: 'К выполнению' },
-          { value: 'waiting', label: 'Ожидают повтора' },
-        ]}
-        selected={showWaiting ? 'waiting' : 'due'}
-        onChange={(value) => setShowWaiting(value === 'waiting')}
-        members={members}
-        filter={assigneeFilter}
-      />
-      {!visible.length && (
-        <Text style={styles.muted}>
-          {showWaiting
-            ? 'Пока нет дел, ожидающих повтора.'
-            : 'Пока нет дел к выполнению.'}
-        </Text>
-      )}
+    <>
       {visible.map(({ task, next }) => {
         const claimed = household?.recurringClaims.find(
           (entry) =>
@@ -189,32 +172,40 @@ export function RecurringList({
           <TaskRow
             key={task.id}
             title={task.title}
-            checked={showWaiting}
+            checked={Boolean(showWaiting && task.completedOn)}
             reservedBy={!showWaiting ? plannedByOther?.display_name : undefined}
             plannedToday={planIds.has(recurringPlacementId(task.id, today))}
             strikeThrough={false}
             badge={
-              members.length > 0 && (
-                <TaskAssigneeBadge
-                  members={members}
-                  assigneeId={task.assigneeId}
-                />
-              )
+              <>
+                <TaskKindBadge kind="recurring" />
+                {members.length > 0 && (
+                  <TaskAssigneeBadge
+                    members={members}
+                    assigneeId={task.assigneeId}
+                  />
+                )}
+              </>
             }
             detail={[`Интервал: ${interval}`, timing]
               .filter(Boolean)
               .join(' · ')}
-            onToggle={() => toggleTask(task.id)}
+            onToggle={
+              showWaiting && !task.completedOn
+                ? undefined
+                : () => toggleTask(task.id)
+            }
             onEdit={() => setDialog({ kind: 'edit', id: task.id })}
             onActions={() => setDialog({ kind: 'actions', id: task.id })}
           />
         );
       })}
-      {(creating || (dialog?.kind === 'edit' && selected)) && (
+      {dialog?.kind === 'edit' && selected && (
         <RecurringTaskEditor
           key={selected?.id ?? 'new'}
           task={selected}
           listId={list.id}
+          today={today}
           members={members}
           onSave={save}
           onClose={close}
@@ -223,7 +214,9 @@ export function RecurringList({
       {selected && dialog?.kind === 'move' && (
         <MoveListItemDialog
           title={selected.title}
-          targets={listMoveTargets(data, list)}
+          targets={listMoveTargets(data, list).filter(
+            (target) => !isShoppingList(data, target),
+          )}
           onClose={close}
           onMove={(targetId) => {
             setData((current) =>
@@ -291,6 +284,6 @@ export function RecurringList({
           ]}
         />
       )}
-    </Card>
+    </>
   );
 }

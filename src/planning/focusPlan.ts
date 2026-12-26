@@ -11,7 +11,7 @@ import { tasksForDay } from './dayPlan';
 
 export function focusPlanTasks(data: Diary, today: string) {
   return tasksForDay(data, today).filter(
-    (task) => plannedFocusMinutes(task) > 0,
+    (task) => task.focusActive !== false && plannedFocusMinutes(task) > 0,
   );
 }
 

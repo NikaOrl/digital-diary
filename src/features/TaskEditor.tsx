@@ -9,6 +9,7 @@ import { TaskForm } from './TaskForm';
 export function TaskEditor({
   task,
   today,
+  listStartsOn,
   setData,
   close,
   options,
@@ -20,6 +21,7 @@ export function TaskEditor({
 }: {
   task: Task;
   today: string;
+  listStartsOn?: string;
   setData: UpdateDiary;
   close: () => void;
   options?: ReactNode;
@@ -27,6 +29,7 @@ export function TaskEditor({
     title: string,
     schedule: Task['schedule'],
     focusMinutes?: number,
+    focusActive?: boolean,
   ) => void;
   timed?: boolean;
   titleOnly?: boolean;
@@ -45,13 +48,14 @@ export function TaskEditor({
         key={task.id}
         task={task}
         today={today}
+        listStartsOn={listStartsOn}
         timed={timed}
         titleOnly={titleOnly}
         disabled={saving}
         onCancel={close}
         onSave={
           save ??
-          ((title, schedule, focusMinutes) => {
+          ((title, schedule, focusMinutes, focusActive) => {
             setData((current) =>
               updateTask(
                 current,
@@ -60,6 +64,7 @@ export function TaskEditor({
                 title,
                 schedule,
                 focusMinutes,
+                focusActive,
               ),
             );
             close();

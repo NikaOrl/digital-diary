@@ -384,6 +384,7 @@ function createSession(initialCredentials: Credentials, sessionId: string) {
       originalId,
       originalCreatedOn,
       focusMinutes,
+      focusActive,
     }: {
       id?: string;
       title: string;
@@ -394,9 +395,10 @@ function createSession(initialCredentials: Credentials, sessionId: string) {
       originalId?: string;
       originalCreatedOn?: string;
       focusMinutes?: number;
+      focusActive?: boolean;
     }) {
       return request<HouseholdTask>(
-        '/rest/v1/rpc/save_diary_list_task_with_start',
+        '/rest/v1/rpc/save_diary_task',
         {
           task_id: id ?? null,
           task_title: title,
@@ -413,6 +415,7 @@ function createSession(initialCredentials: Credentials, sessionId: string) {
           auto_schedule: autoPlan,
           original_id: originalId ?? null,
           original_created_on: originalCreatedOn ?? null,
+          timer_active: focusActive ?? null,
           ...(focusMinutes === undefined
             ? {}
             : { focus_minutes_per_session: focusMinutes }),

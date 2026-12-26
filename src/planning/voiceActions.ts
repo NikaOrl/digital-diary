@@ -10,6 +10,7 @@ import {
   applyShoppingRequest,
   diaryLists,
   findShoppingItem,
+  isShoppingList,
   listMoveTargets,
   matchShoppingRequest,
   moveDiaryListFirst,
@@ -60,9 +61,7 @@ export function prepareVoiceChange(
   const [target, argument] = targets;
   switch (action) {
     case 'need_groceries': {
-      const list = diaryLists(diary).find(
-        (item) => item.id === 'groceries' && item.kind === 'shopping',
-      );
+      const list = diaryLists(diary).find((item) => item.id === 'groceries');
       if (!list) return 'Список «Продукты» недоступен.';
       const products = targets.map((title, index) => ({
         id: `${requestId}-${index}`,
@@ -84,9 +83,7 @@ export function prepareVoiceChange(
       return {
         description: `${list.title} · нужно купить: ${labels.join(', ')}`,
         update: (current) =>
-          diaryLists(current).some(
-            (item) => item.id === list.id && item.kind === 'shopping',
-          )
+          diaryLists(current).some((item) => item.id === list.id)
             ? products.reduce(applyShoppingRequest, current)
             : current,
       };
@@ -146,7 +143,13 @@ export function prepareVoiceChange(
       }
       const source = diaryLists(diary).find((list) => list.id === item.listId);
       const destination =
-        source && uniqueVoiceMatch(listMoveTargets(diary, source), argument);
+        source &&
+        uniqueVoiceMatch(
+          listMoveTargets(diary, source).filter((list) =>
+            isShoppingList(diary, list),
+          ),
+          argument,
+        );
       if (!source || !destination)
         return 'Укажи название другого списка покупок.';
       if (

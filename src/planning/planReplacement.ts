@@ -1,15 +1,6 @@
-import {
-  type Diary,
-  type Task,
-  taskAvailableOn,
-  taskDoneForDay,
-} from '../../diary';
+import { type Diary, type Task, taskDoneForDay } from '../../diary';
 import { fillContentPlan } from '../data/content';
-import {
-  householdPlanCandidate,
-  householdTaskId,
-  householdTaskSchedule,
-} from '../data/household';
+import { householdPlanCandidate, householdTaskId } from '../data/household';
 import type { UpdateDiary } from '../data/types';
 import type { useHousehold } from '../data/useHousehold';
 import {
@@ -27,7 +18,7 @@ import {
 } from './dayPlan';
 import { recurringPlacement, recurringPlanCandidates } from './recurringPlan';
 import { relocatedTasks } from './startDay';
-import { diaryLists } from './taskLists';
+import { diaryLists, listPlanMode, taskCanBePlannedOn } from './taskLists';
 
 type HouseholdState = ReturnType<typeof useHousehold> | null;
 
@@ -48,14 +39,13 @@ export function planReplacementCandidates(
       ownerId &&
       !row.deleted_at &&
       !row.completed_on &&
-      row.auto_plan !== false &&
       (!row.assignee_id || row.assignee_id === ownerId) &&
       (!row.claimed_by ||
         (row.claimed_by === ownerId && row.claimed_day !== today)) &&
       (row.skipped_day !== today || row.skipped_by !== ownerId) &&
-      (list?.kind === 'tasks' || list?.kind === 'timer') &&
-      list.planMode !== 'off' &&
-      taskAvailableOn(householdTaskSchedule(row), today)
+      !!list &&
+      listPlanMode(list) !== 'off' &&
+      taskCanBePlannedOn(data, householdPlanCandidate(row, today), today)
     );
   });
 

@@ -89,6 +89,7 @@ export function DayPlanWidget({
     title: string,
     schedule: Task['schedule'],
     focusMinutes?: number,
+    focusActive?: boolean,
   ) {
     if (!selected || saving) return;
     if (!selectedSharedId) {
@@ -100,6 +101,7 @@ export function DayPlanWidget({
           title,
           schedule,
           focusMinutes,
+          focusActive,
         ),
       );
       closeAction();
@@ -118,6 +120,7 @@ export function DayPlanWidget({
         schedule,
         assignee: assignee === 'unassigned' ? null : assignee,
         focusMinutes,
+        focusActive,
       });
       await household.refresh();
       setAction(undefined);
@@ -244,8 +247,8 @@ export function DayPlanWidget({
           }
           titleOnly={selected.source?.kind === 'content'}
           saving={saving}
-          save={(title, schedule, minutes) =>
-            void saveTask(title, schedule, minutes)
+          save={(title, schedule, minutes, focusActive) =>
+            void saveTask(title, schedule, minutes, focusActive)
           }
           close={closeAction}
           options={

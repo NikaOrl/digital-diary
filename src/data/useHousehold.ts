@@ -118,11 +118,15 @@ export function mergeHouseholdPlan(
       {
         id,
         title: row.title,
+        listId: row.list_id,
         time: '',
         date: today,
         done,
         completedOn: done ? today : undefined,
         completion: householdTaskCompletion(row),
+        focusActive: row.focus_minutes
+          ? (row.focus_active ?? undefined)
+          : undefined,
         inPlan: true,
         schedule: householdTaskSchedule(row),
       },
@@ -173,6 +177,9 @@ export function mergeHouseholdPlan(
         const completion = householdTaskCompletion(row);
         if (
           task.title === row.title &&
+          task.focusActive ===
+            (row.focus_minutes ? (row.focus_active ?? undefined) : undefined) &&
+          task.listId === row.list_id &&
           task.done === done &&
           (task.completion?.kind === 'focus'
             ? task.completion.minutes
@@ -188,10 +195,14 @@ export function mergeHouseholdPlan(
         return {
           ...task,
           title: row.title,
+          listId: row.list_id,
           done,
           schedule,
           completedOn: done ? today : undefined,
           completion,
+          focusActive: row.focus_minutes
+            ? (row.focus_active ?? undefined)
+            : undefined,
         };
       }
       const source = householdTaskId(task.id);

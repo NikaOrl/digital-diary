@@ -1,12 +1,8 @@
-import {
-  type Diary,
-  isDiaryDate,
-  type Task,
-  taskAvailableOn,
-} from '../../diary';
+import { type Diary, isDiaryDate, type Task } from '../../diary';
 import { timedPlacementOrigin } from '../data/focusReference';
 import {
   householdPlacementId,
+  householdPlanCandidate,
   householdTaskId,
   householdTaskSchedule,
 } from '../data/household';
@@ -21,15 +17,16 @@ import {
   tasksForDay,
   updateTask,
 } from './dayPlan';
-import { nextOccurrence } from './recurrence';
+import { recurringDueDate } from './recurrence';
 import { markRecurringPlanTask, recurringPlacementId } from './recurringPlan';
 import { recurringPlacement } from './recurringPlan';
 import {
   diaryLists,
   listMoveTargets,
+  listPlanMode,
   moveListItem,
+  taskCanBePlannedOn,
   taskListId,
-  taskSchedule,
 } from './taskLists';
 import { type PrepareVoiceAction, uniqueVoiceMatch } from './voiceActions';
 import { matchSpokenTask } from './voicePlanReplacement';
@@ -174,7 +171,7 @@ export function prepareVoiceTask({
       return 'Назови исполнителя из семьи или скажи «Без исполнителя».';
     if (
       type === 'complete_task' &&
-      (nextOccurrence(recurring) ?? today) > today
+      (recurringDueDate(diary, recurring) ?? today) > today
     )
       return 'Это регулярное дело уже ждёт своего следующего срока.';
     return {
@@ -255,17 +252,12 @@ export function prepareVoiceTask({
         )
       )
         return 'Это дело уже в сегодняшнем плане.';
-      const schedule = shared
-        ? householdTaskSchedule(shared)
-        : local && taskSchedule(diary, local);
-      if (!taskAvailableOn(schedule, today))
+      const requested = shared ? householdPlanCandidate(shared, today) : local;
+      if (requested && !taskCanBePlannedOn(diary, requested, today))
         return 'Дело станет доступно с указанной даты.';
       if (planned.length >= dayPlanLimit(diary, today))
         return 'На сегодня уже достаточно дел.';
-      if (
-        (row?.kind === 'tasks' || row?.kind === 'timer') &&
-        row.planMode === 'off'
-      )
+      if (listPlanMode(row) === 'off')
         return 'Этот список отключён для плана дня.';
       const taken = [shared?.assignee_id, shared?.claimed_by].some(
         (member) => member && member !== session?.ownerId,
