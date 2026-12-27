@@ -9,3 +9,4 @@
 - Use relational Supabase tables and versioned SQL migrations for new persistent data. Preserve existing account data and row-level access rules. Keep credentials and local environment files out of Git.
 - Run `npm run check` and `git diff --check` before handing off changes. Compare affected web screens in a browser using test data where feasible.
 - Apply production migrations, commit, push, and deploy only when explicitly requested. A request to commit locally does not authorize a push or deployment.
+- With every change, update the relevant documentation and docs/voice-commands.md. Keep voice and typed command behavior, prompts, validation, examples, and regression tests in sync with the feature. Document any UI-only limits explicitly.

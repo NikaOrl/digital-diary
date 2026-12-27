@@ -1,4 +1,9 @@
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment -- The Edge build accepts this import, the app typechecker does not.
+// @ts-ignore: Deno requires the extension; the app's bundler also resolves it.
+import { normalizeTaskDraftDate } from './diaryAssistantDate.ts';
+
 export const assistantActionTypes = [
+  'create_task_draft',
   'create_task',
   'need_groceries',
   'complete_habit',
@@ -53,11 +58,34 @@ export const assistantActionTypes = [
   'delete_focus',
 ] as const;
 
-export type AssistantAction = {
-  type: (typeof assistantActionTypes)[number];
-  targets: string[];
-  quantities?: (string | null)[];
+export type AssistantTaskDraft = {
+  kind: 'manual' | 'timer' | 'recurring';
+  title: string;
+  description?: string;
+  listName?: string;
+  assigneeName?: string;
+  date?: string;
+  startsOn?: string;
+  deadline?: string;
+  focusMinutes?: number;
+  recurrenceCount?: number;
+  recurrenceUnit?: 'days' | 'weeks' | 'months' | 'years';
 };
+
+export type AssistantTaskDraftAction = {
+  type: 'create_task_draft';
+  targets: [];
+  quantities?: never;
+  taskDraft: AssistantTaskDraft;
+};
+
+export type AssistantAction =
+  | AssistantTaskDraftAction
+  | {
+      type: Exclude<(typeof assistantActionTypes)[number], 'create_task_draft'>;
+      targets: string[];
+      quantities?: (string | null)[];
+    };
 
 export type AssistantReply = {
   text: string;
@@ -65,13 +93,130 @@ export type AssistantReply = {
   action?: AssistantAction;
 };
 
+type TaskDraftResult =
+  | { action: AssistantTaskDraftAction; clarification?: never }
+  | { action?: never; clarification: string };
+
+function present(value: unknown) {
+  return value !== null && value !== undefined;
+}
+
+export function parseAssistantTaskDraft(
+  value: unknown,
+  today?: string,
+): TaskDraftResult {
+  if (!value || typeof value !== 'object' || Array.isArray(value))
+    return { clarification: 'Уточни тип и название нового дела.' };
+  const raw = value as Record<string, unknown>;
+  const { kind } = raw;
+  if (kind !== 'manual' && kind !== 'timer' && kind !== 'recurring')
+    return {
+      clarification: 'Уточни тип дела: обычное, по таймеру или повторяющееся.',
+    };
+  const title = typeof raw.title === 'string' ? raw.title.trim() : '';
+  if (!title || title.length > 250)
+    return { clarification: 'Назови новое дело (до 250 символов).' };
+  const taskDraft: AssistantTaskDraft = { kind, title };
+  for (const [field, label, max] of [
+    ['description', 'описание', 4000],
+    ['listName', 'название списка', 250],
+    ['assigneeName', 'имя исполнителя', 250],
+  ] as const) {
+    const text = raw[field];
+    if (!present(text)) continue;
+    if (typeof text !== 'string' || !text.trim() || text.trim().length > max)
+      return { clarification: `Уточни ${label} (до ${max} символов).` };
+    taskDraft[field] = text.trim();
+  }
+  for (const [field, label] of [
+    ['date', 'дату выполнения'],
+    ['startsOn', 'дату начала'],
+    ['deadline', 'дедлайн'],
+  ] as const) {
+    const text = raw[field];
+    if (!present(text)) continue;
+    if (kind !== 'manual')
+      return {
+        clarification:
+          'Даты доступны только для обычных дел. Выбери обычное дело или убери даты.',
+      };
+    const date =
+      typeof text === 'string' && normalizeTaskDraftDate(text, field, today);
+    if (!date)
+      return {
+        clarification: `Уточни ${label}, например «5 февраля» или «завтра».`,
+      };
+    taskDraft[field] = date;
+  }
+  if (taskDraft.date && (taskDraft.startsOn || taskDraft.deadline))
+    return {
+      clarification:
+        'Выбери фиксированную дату или период с началом и/или дедлайном.',
+    };
+  const { focusMinutes, recurrenceCount, recurrenceUnit } = raw;
+  if (present(focusMinutes)) {
+    if (kind !== 'timer')
+      return {
+        clarification: 'Минуты за подход доступны только для дела по таймеру.',
+      };
+    if (
+      typeof focusMinutes !== 'number' ||
+      !Number.isInteger(focusMinutes) ||
+      focusMinutes < 1 ||
+      focusMinutes > 1440
+    )
+      return {
+        clarification: 'Укажи целое число минут за подход от 1 до 1440.',
+      };
+    taskDraft.focusMinutes = focusMinutes;
+  }
+  if (present(recurrenceCount) || present(recurrenceUnit)) {
+    if (kind !== 'recurring')
+      return {
+        clarification:
+          'Интервал после выполнения доступен только для повторяющегося дела.',
+      };
+    if (
+      typeof recurrenceCount !== 'number' ||
+      !Number.isInteger(recurrenceCount) ||
+      recurrenceCount < 1 ||
+      recurrenceCount > 999
+    )
+      return {
+        clarification: 'Укажи целое число для интервала повтора от 1 до 999.',
+      };
+    if (
+      recurrenceUnit !== 'days' &&
+      recurrenceUnit !== 'weeks' &&
+      recurrenceUnit !== 'months' &&
+      recurrenceUnit !== 'years'
+    )
+      return {
+        clarification: 'Укажи единицу интервала: дни, недели, месяцы или годы.',
+      };
+    taskDraft.recurrenceCount = recurrenceCount;
+    taskDraft.recurrenceUnit = recurrenceUnit;
+  }
+  return { action: { type: 'create_task_draft', targets: [], taskDraft } };
+}
+
 export function parseAssistantAction(
   value: unknown,
+  today?: string,
 ): AssistantAction | undefined {
   if (!value || typeof value !== 'object') return;
-  const { type, targets, quantities } = value as Partial<AssistantAction>;
+  const { type, targets, quantities, taskDraft } = value as {
+    type?: AssistantAction['type'];
+    targets?: unknown;
+    quantities?: unknown;
+    taskDraft?: unknown;
+  };
   if (!type || !assistantActionTypes.includes(type) || !Array.isArray(targets))
     return;
+  if (type === 'create_task_draft') {
+    if (targets.length || present(quantities)) return;
+    return parseAssistantTaskDraft(taskDraft, today).action;
+  }
   const counts: Partial<Record<AssistantAction['type'], number>> = {
     rename_task: 2,
     move_task: 2,
@@ -128,7 +273,7 @@ export function parseAssistantAction(
     type,
     targets: targets.map((item) => item.trim()),
     ...(type === 'need_groceries' &&
-      quantities && {
+      Array.isArray(quantities) && {
         quantities: quantities.map((value) => value?.trim() || null),
       }),
   };

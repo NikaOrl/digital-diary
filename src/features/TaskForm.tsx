@@ -8,7 +8,7 @@ import {
   View,
 } from 'react-native';
 
-import { isDiaryDate, type Task } from '../../diary';
+import { defaultDailyFocusMinutes, isDiaryDate, type Task } from '../../diary';
 import { Button } from '../ui/components';
 import { DatePicker } from '../ui/DatePicker';
 import { DialogActionButton, DialogActions } from '../ui/DialogActions';
@@ -51,7 +51,11 @@ export function TaskForm({
   disabled?: boolean;
 }) {
   const [duration, setDuration] = useState(
-    String(task?.completion?.kind === 'focus' ? task.completion.minutes : 60),
+    String(
+      task?.completion?.kind === 'focus'
+        ? task.completion.minutes
+        : defaultDailyFocusMinutes,
+    ),
   );
   const minutes = Number(duration);
   const [focusActive, setFocusActive] = useState(task?.focusActive !== false);

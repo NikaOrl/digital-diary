@@ -6,4 +6,5 @@ export const VoiceMessage: ComponentType<{
   context: string;
   prepareAction: PrepareVoiceAction;
   iconOnly: boolean;
+  defaultListName?: string;
 }> = () => null;

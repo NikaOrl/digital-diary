@@ -8,6 +8,8 @@ import {
   type AssistantReply,
   parseAssistantAction,
 } from '../../../supabase/functions/_shared/diaryAssistantAction';
+import { parseLocalTaskDraft } from '../../../supabase/functions/_shared/diaryAssistantLocalTask';
+import { TaskCreationError } from '../../planning/taskCreation';
 import type { PrepareVoiceAction } from '../../planning/voiceActions';
 import { Button } from '../../ui/components';
 import { useDialogRequest } from '../../ui/dialogPending';
@@ -16,7 +18,9 @@ import { styles } from '../../ui/styles';
 import { TouchPressable } from '../../ui/TouchPressable';
 import { type AssistantTurn, replyToAssistant } from './assistantConversation';
 import { localChatError, sendLocalMessage } from './localChatGPT.web';
+import { refineLocalTaskDraft } from './localTaskRefinement';
 import { keepPlanIntent } from './planCommandIntent';
+import { taskDraftDecision } from './taskDraftDecision';
 import { cloudAssistantError, useCloudAssistant } from './useCloudAssistant';
 import { useDictation } from './useDictation.web';
 import { useLocalChatSession } from './useLocalChatSession.web';
@@ -35,10 +39,14 @@ export function VoiceMessage({
   context,
   prepareAction,
   iconOnly,
+  today,
+  defaultListName,
 }: {
   context: string;
   prepareAction: PrepareVoiceAction;
   iconOnly: boolean;
+  today: string;
+  defaultListName?: string;
 }) {
   const [mode, setMode] = useState<'voice' | 'text'>();
   const [draft, setDraft] = useState('');
@@ -47,13 +55,13 @@ export function VoiceMessage({
   const [turn, setTurn] = useState<AssistantTurn>();
   const [replying, setReplying] = useState(false);
   const [proposals, setProposals] = useState<Proposal[]>([]);
+  const [unresolvedEdit, setUnresolvedEdit] = useState(false);
   const { pending: busy, begin, finish } = useDialogRequest();
   const { connected, supported: localEnabled } = useLocalChatSession(
     Boolean(mode),
   );
   const cloud = useCloudAssistant(Boolean(mode));
   const cloudSession = cloud.session;
-  const canSend = Boolean(cloud.connected || connected);
   const connectionLabel = cloud.connected
     ? 'OpenAI API подключён'
     : connected
@@ -61,8 +69,8 @@ export function VoiceMessage({
       : cloudSession
         ? (cloud.error ?? 'Проверяю OpenAI API…')
         : localEnabled
-          ? 'Проверяю локальное подключение…'
-          : 'Войди в дневник, чтобы пользоваться помощником';
+          ? 'Дела можно добавлять локально. Проверяю подключение ChatGPT…'
+          : 'Дела можно добавлять локально, без входа';
 
   async function run(action: () => Promise<void>) {
     if (!begin()) return;
@@ -71,7 +79,11 @@ export function VoiceMessage({
       await action();
     } catch (failure) {
       setMessageError(
-        cloudSession ? cloudAssistantError(failure) : localChatError(failure),
+        failure instanceof TaskCreationError
+          ? failure.message
+          : cloudSession
+            ? cloudAssistantError(failure)
+            : localChatError(failure),
       );
     } finally {
       finish();
@@ -80,7 +92,13 @@ export function VoiceMessage({
 
   function send(text: string) {
     const user = text.trim().slice(0, 4000);
-    if (!user) return;
+    if (!user || busy) return;
+    const taskOnly =
+      proposals.length === 1 &&
+      proposals[0].action.type === 'create_task_draft';
+    const decision = taskDraftDecision(user, taskOnly, ready);
+    if (decision === 'save') return confirm();
+    if (decision === 'cancel') return discard();
     const message = replyToAssistant(
       user,
       turn,
@@ -88,12 +106,22 @@ export function VoiceMessage({
     );
     void run(async () => {
       let result: AssistantReply;
-      if (cloudSession && (!cloud.error || !connected)) {
+      const previous = proposals[0]?.action;
+      const refined =
+        replying && taskOnly && previous?.type === 'create_task_draft'
+          ? refineLocalTaskDraft(user, previous.taskDraft, today)
+          : undefined;
+      const localDraft =
+        refined ?? (!cloud.connected && parseLocalTaskDraft(user, today));
+      if (localDraft) {
+        result = localDraft;
+      } else if (cloudSession && (!cloud.error || !connected)) {
         result = await cloudSession.assistant<AssistantReply>('message', {
           message,
           context,
+          today,
         });
-      } else {
+      } else if (connected) {
         const local = await sendLocalMessage(message, context);
         result = {
           text: local.text,
@@ -101,6 +129,14 @@ export function VoiceMessage({
             ? [{ type: 'create_task', targets: [local.action.title] }]
             : [],
         };
+      } else {
+        setMessageError(
+          taskOnly
+            ? 'Назови поле и новое значение, например «дедлайн до марта».'
+            : 'Локально начни с «Добавь дело…». Для других команд подключи помощника.',
+        );
+        if (taskOnly) setUnresolvedEdit(true);
+        return;
       }
       setTurn({
         user: turn ? [turn.user, user].join(' · ').slice(-4000) : user,
@@ -112,13 +148,30 @@ export function VoiceMessage({
       const actions = (
         result.actions ?? (result.action ? [result.action] : [])
       ).flatMap((item) => {
-        const action = parseAssistantAction(item);
-        return action ? [action] : [];
+        const action = parseAssistantAction(item, today);
+        if (!action) return [];
+        if (
+          action.type === 'create_task_draft' &&
+          defaultListName &&
+          !action.taskDraft.listName
+        )
+          return [
+            {
+              ...action,
+              taskDraft: { ...action.taskDraft, listName: defaultListName },
+            },
+          ];
+        return [action];
       });
       const proposed = keepPlanIntent(user, actions);
       if (proposed !== actions)
         setReply('Проверь изменение в плане на сегодня.');
-      setProposals(proposed.map((action) => ({ id: id(), action })));
+      if (proposed.length || !replying || !taskOnly) {
+        setProposals(proposed.map((action) => ({ id: id(), action })));
+        setUnresolvedEdit(false);
+      } else {
+        setUnresolvedEdit(true);
+      }
     });
   }
 
@@ -147,6 +200,7 @@ export function VoiceMessage({
   );
 
   function open(next: 'voice' | 'text') {
+    setUnresolvedEdit(false);
     setDraft('');
     setReply('');
     setTurn(undefined);
@@ -163,11 +217,24 @@ export function VoiceMessage({
     setMode(undefined);
   }
 
+  function discard() {
+    cancel();
+    setUnresolvedEdit(false);
+    setProposals([]);
+    setTurn(undefined);
+    setReply('Черновик отменён.');
+    setDraft('');
+    setReplying(false);
+    setMessageError('');
+  }
+
   const prepared = proposals.map(({ id: requestId, action }) => ({
     id: requestId,
     change: prepareAction(action, requestId),
   }));
-  const ready = prepared.some(({ change }) => typeof change !== 'string');
+  const ready =
+    !unresolvedEdit &&
+    prepared.some(({ change }) => typeof change !== 'string');
 
   function openReply() {
     setDraft('');
@@ -334,7 +401,7 @@ export function VoiceMessage({
                 <Button
                   label="Готово"
                   active
-                  disabled={busy || !canSend || !draft.trim()}
+                  disabled={busy || !draft.trim()}
                   onPress={() => send(draft)}
                 />
               </View>
@@ -385,11 +452,7 @@ export function VoiceMessage({
                   />
                 )}
                 {offerReply && <Button label="Ответить" onPress={openReply} />}
-                <Button
-                  label="Отмена"
-                  disabled={busy}
-                  onPress={() => setProposals([])}
-                />
+                <Button label="Отмена" disabled={busy} onPress={discard} />
               </View>
             </View>
           )}
