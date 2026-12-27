@@ -45,18 +45,18 @@ const fields = [
     ),
   ],
   [
+    'focusMinutes',
+    /(?:[,;]\s*|\s+)(?:на\s+)?(?=(?:\d+|ноль|одну|одна|две|три|четыре|пять|шесть|семь|восемь|девять|десять)\s+минут(?:а|ы|у)?(?=$|[\s,;.!]))/giu,
+  ],
+  [
     'date',
     new RegExp(
-      String.raw`(?:^|[\s,;])на\s+(?=${taskDateStart})|[,;]\s*на(?=$|[\s:])[\s:]*|[,;]\s*(?=через\s)`,
+      String.raw`(?:^|[\s,;])на\s+(?=${taskDateStart})|[,;]\s*на(?=$|[\s:])[\s:]*|[,;\s]\s*(?=через\s)`,
       'giu',
     ),
   ],
   ['recurrence', /(?:^|[\s,;])повтор(?:ять|яй)\s+через(?=$|[\s:])[\s:]*/giu],
   ['calendarRecurrence', /(?:^|[\s,;])кажд(?:ый|ую|ое|ые)(?=\s)/giu],
-  [
-    'focusMinutes',
-    /[,;]\s*(?=[^,;]+?\sминут(?:а|ы|у)?(?=$|[\s,;.!]))|\s+(?=\d+\sминут(?:а|ы|у)?\s+за подход)/giu,
-  ],
 ] as const;
 
 function clarify(text: string): actions.AssistantReply {
@@ -115,19 +115,17 @@ export function parseLocalTaskDraft(
     )
   )
     return;
-  if (!explicitTask && !kind && !listName) {
-    if (
-      /^(?:продукт(?:ы|ов)?|покупк[аиу]|список|привычку|трекер|событие|поездку|слово)(?=$|[\s,;:.!?])/iu.test(
-        masked,
-      )
-    )
-      return;
-    if (
-      prefix[2].toLowerCase() === 'добавь' &&
-      /(?:^|\s)на сегодня(?=$|[\s,;.!?])/iu.test(commandText)
-    )
-      return;
-  }
+  // Leave ambiguous additions to the assistant (groceries, focus, calendar, etc.).
+  if (
+    !explicitTask &&
+    !kind &&
+    !listName &&
+    ((prefix[2].toLowerCase() === 'добавь' &&
+      /(?:^|\s)на сегодня(?=$|[\s,;.!?])/iu.test(commandText)) ||
+      (!/^~+/u.test(commandText) &&
+        lastCorrection(commandText) === commandText))
+  )
+    return;
 
   const matches = fields
     .flatMap(([field, pattern]) =>
@@ -142,6 +140,14 @@ export function parseLocalTaskDraft(
   for (const marker of matches) {
     const previous = markers.at(-1);
     if (previous && marker.from < previous.to) continue;
+    if (
+      marker.field === 'date' &&
+      previous &&
+      ['startsOn', 'deadline', 'date', 'recurrence'].includes(previous.field) &&
+      !masked.slice(previous.to, marker.from).trim() &&
+      /^через\s/iu.test(masked.slice(marker.to))
+    )
+      continue;
     // Inside a description, unquoted text stays literal until a labeled clause separator.
     if (previous?.field === 'description') {
       const description = masked.slice(previous.to, marker.from).trim();

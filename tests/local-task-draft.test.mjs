@@ -114,6 +114,7 @@ test('non-creation commands fall through to the existing assistant', () => {
     'В план на сегодня добавь «Уборка»',
     'Добавь «Уборка» в сегодняшние дела',
     'Добавь уборку на сегодня',
+    'Добавь «Уборка» на сегодня',
     'Добавь продукты «Сыр»',
     'Создай список «Дом»',
     'Нужно купить хлеб',
@@ -166,5 +167,42 @@ test('unquoted description keeps its own date words', () => {
       description: 'Свериться с планом до марта',
       deadline: '2026-03-31',
     },
+  );
+});
+
+test('leaves groceries, time logs and compound commands to the assistant', () => {
+  for (const message of [
+    'Добавь в продукты молоко',
+    'Запиши 15 минут фокуса на ремонт',
+    'Добавь в продукты мандарины и молоко, а дело “Рождественские украшения” отметь выполненным',
+    'Добавь в календарь баню на завтра',
+  ])
+    assert.equal(parse(message), undefined, message);
+});
+
+test('dictation needs no comma before minutes or a relative date', () => {
+  for (const message of [
+    'Добавь дело по таймеру Читать 30 минут',
+    'Добавь по таймеру Читать на 30 минут',
+    'Добавь по таймеру Читать, на 30 минут',
+  ])
+    assert.deepEqual(draft(message), {
+      kind: 'timer',
+      title: 'Читать',
+      focusMinutes: 30,
+    });
+  assert.deepEqual(draft('Добавь дело починить кран через две недели'), {
+    kind: 'manual',
+    title: 'Починить кран',
+    date: '2026-01-29',
+  });
+  assert.equal(
+    draft('Добавь дело починить кран повторять через две недели')
+      .recurrenceCount,
+    2,
+  );
+  assert.equal(
+    draft('Добавь дело починить кран дедлайн через две недели').deadline,
+    '2026-01-29',
   );
 });
