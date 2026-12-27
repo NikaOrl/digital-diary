@@ -131,7 +131,7 @@ export function CalendarMonth({
             ? goal
               ? `${logged ?? 0}/${goal}`
               : logged
-                ? `${logged} мин`
+                ? String(logged)
                 : undefined
             : undefined;
           const active = selected === date;
@@ -178,7 +178,7 @@ export function CalendarMonth({
                   count && `${habitCounts ? 'Привычки' : 'Дела'} ${count}`,
                   !entry && planned && `Запланировано: ${planned}`,
                   hasEvents && 'События',
-                  minutes && `Фокус ${minutes}`,
+                  minutes && `Фокус ${minutes} мин`,
                   training && 'Спорт',
                   award === 'all'
                     ? 'Все дела выполнены'
@@ -253,7 +253,7 @@ export function CalendarMonth({
                 {minutes && (
                   <Text style={[local.focus, active && local.focusInverse]}>
                     {minutes}
-                    {wide ? ' мин' : ''}
+                    {wide || !goal ? ' мин' : ''}
                   </Text>
                 )}
               </TouchPressable>

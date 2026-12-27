@@ -1,12 +1,13 @@
 import {
   type ContentChannel,
   contentChannels,
-  contentDailyMinutes,
+  dailyTaskCompletion,
+  defaultDailyFocusMinutes,
   type Diary,
   id,
   isDiaryDate,
   type Task,
-  taskCompletion,
+  taskDoneForDay,
   taskTimerMinutes,
   type Trip,
 } from '../../diary';
@@ -44,7 +45,7 @@ export function createTrip(
       createdOn,
       time: '',
       done: false,
-      completion: { kind: 'focus', minutes: contentDailyMinutes },
+      completion: { kind: 'focus', minutes: defaultDailyFocusMinutes },
       inPlan: false,
       source: { kind: 'content', externalId: key },
     };
@@ -95,6 +96,30 @@ function byContentPriority(data: Diary) {
   };
 }
 
+function withDailyGoal(task: Task): Task {
+  const completion = dailyTaskCompletion(task);
+  return completion === task.completion ? task : { ...task, completion };
+}
+
+export function updateContentGoals(data: Diary, today: string): Diary {
+  let changed = false;
+  const tasks = data.tasks.map((task) => {
+    if (
+      task.source?.kind !== 'content' ||
+      task.done ||
+      task.transferredTo ||
+      task.inPlan === false ||
+      task.date < today
+    )
+      return task;
+    const updated = withDailyGoal(task);
+    if (updated === task || taskDoneForDay(data, task)) return task;
+    changed = true;
+    return updated;
+  });
+  return changed ? { ...data, tasks } : data;
+}
+
 export function contentPlanCandidates(
   data: Diary,
   today: string,
@@ -110,6 +135,7 @@ export function contentPlanCandidates(
         (task.inPlan === false || task.date < today) &&
         (task.createdOn ?? task.date) <= today,
     )
+    .map(withDailyGoal)
     .sort(byContentPriority(data));
 }
 
@@ -146,13 +172,7 @@ export function fillContentPlan(
           return {
             ...task,
             inPlan: task.id === kept.id,
-            completion: {
-              kind: 'focus',
-              minutes:
-                task.completion?.kind === 'focus'
-                  ? task.completion.minutes
-                  : contentDailyMinutes,
-            },
+            completion: dailyTaskCompletion(task),
           };
         }
         return task;
@@ -183,7 +203,6 @@ export function fillContentPlan(
     createdOn: next.createdOn ?? next.date,
     date: today,
     inPlan: true,
-    completion: taskCompletion(next),
   };
 
   return {

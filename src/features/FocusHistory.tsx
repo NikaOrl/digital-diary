@@ -56,7 +56,7 @@ export function FocusHistory({
       <EditorDialog
         maxWidth={420}
         journal
-        title="Удалить запись таймера?"
+        title="Удалить время за день?"
         onClose={cancelDelete}
       >
         <Text style={styles.muted}>
@@ -109,6 +109,9 @@ export function FocusHistory({
             <View style={[styles.row, local.entry]}>
               <Text style={[styles.taskTitle, local.entryTitle]}>
                 {caption}
+                {group.entries.length === 1 && titleForEntry
+                  ? ` · ${titleForEntry(group.entries[0])}`
+                  : null}
               </Text>
               <Text style={styles.points}>{group.minutes} мин</Text>
               {group.entries.length === 1 ? (

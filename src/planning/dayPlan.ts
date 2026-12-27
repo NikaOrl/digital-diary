@@ -1,4 +1,5 @@
 import {
+  dailyTaskCompletion,
   type Diary,
   id,
   isDiaryDate,
@@ -136,7 +137,7 @@ export function addToDay(
             date,
             inPlan: true,
             skipAutoPlanOn: undefined,
-            completion: taskCompletion(item),
+            completion: dailyTaskCompletion(item),
             createdOn: item.createdOn ?? item.date,
           }
         : item,
@@ -496,7 +497,7 @@ export function transferTasks(
     date: target,
     createdOn: task.createdOn ?? task.date,
     inPlan: true,
-    completion: taskCompletion(task),
+    completion: dailyTaskCompletion(task),
     schedule:
       task.schedule?.kind === 'date'
         ? { ...task.schedule, date: target }

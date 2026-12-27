@@ -140,9 +140,9 @@ export function prepareVoiceNote(
           refs.has(entry.taskId),
       );
       if (entries.length !== 1)
-        return 'Уточни название дела, дату и минуты одной записи.';
+        return 'Уточни название дела, дату и общее время по делу за день в минутах.';
       return {
-        description: `Удалить запись фокуса · ${title} · ${value} · ${extra} мин`,
+        description: `Удалить весь дневной итог фокуса по делу · ${title} · ${value} · ${extra} мин`,
         update: (current) => removeFocusEntry(current, entries[0].id),
       };
     }

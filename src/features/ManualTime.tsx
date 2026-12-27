@@ -74,8 +74,8 @@ export function ManualTime({
       />
       <Text style={styles.muted}>
         {entry
-          ? 'Итог дня и время по делу обновятся.'
-          : 'Запись добавится в фокус выбранного дня.'}
+          ? 'Это общее время по делу за выбранный день.'
+          : 'Минуты прибавятся к итогу за выбранный день.'}
       </Text>
       <DialogActions>
         <DialogActionButton label="Отмена" onPress={close} />

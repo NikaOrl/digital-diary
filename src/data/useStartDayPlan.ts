@@ -20,6 +20,7 @@ import {
   relocatedTasks,
   taskPlanCandidates,
 } from '../planning/taskSelection';
+import { updateContentGoals } from './content';
 import {
   householdPlanCandidate,
   householdTaskId,
@@ -41,6 +42,10 @@ export function useStartDayPlan(
     household;
   const [failedDay, setFailedDay] = useState<string>();
   const pending = useRef<string | undefined>(undefined);
+
+  useEffect(() => {
+    if (ready) setData((current) => updateContentGoals(current, today));
+  }, [ready, setData, today, data.tasks]);
 
   useEffect(() => {
     if (!session || !members?.length || error) return;

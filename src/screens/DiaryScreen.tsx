@@ -1,7 +1,11 @@
 import { type ReactNode, useEffect } from 'react';
 import { useWindowDimensions } from 'react-native';
 
-import { type Diary, diaryDateKey } from '../../diary';
+import {
+  defaultDailyFocusMinutes,
+  type Diary,
+  diaryDateKey,
+} from '../../diary';
 import { prepareFocusSignal } from '../data/focusSignal';
 import {
   GoogleCalendar,
@@ -102,7 +106,8 @@ function DiaryWorkspace({
         (item) => item.id === taskId,
       );
       if (!task) return current;
-      const minutes = remainingTaskFocus(current, task, date) || 25;
+      const minutes =
+        remainingTaskFocus(current, task, date) || defaultDailyFocusMinutes;
       return {
         ...current,
         timer: at + minutes * 60_000,

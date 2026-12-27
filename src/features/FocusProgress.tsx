@@ -1,17 +1,15 @@
 import { Text, View } from 'react-native';
 
-import { type Diary, startOfWeek } from '../../diary';
+import { defaultDailyFocusMinutes, type Diary, startOfWeek } from '../../diary';
 import type { FocusEntry } from '../data/focusReference';
 import { styles } from '../ui/styles';
-
-const dailyFocusGoal = 60;
 
 export function FocusProgress({
   focus,
   log,
   titleForEntry,
   today,
-  goal = dailyFocusGoal,
+  goal = defaultDailyFocusMinutes,
   currentMinutes,
 }: {
   focus: Diary['focus'];

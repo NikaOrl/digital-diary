@@ -28,9 +28,8 @@ export function shift(date: string, days: number) {
 export type TaskCompletion =
   { kind: 'manual' } | { kind: 'focus'; minutes: number };
 
-export const contentDailyMinutes = 25;
-
 export const defaultDailyFocusMinutes = 60;
+const legacyContentMinutes = 25;
 
 export type PlanMode = 'manual' | 'deadline' | 'off';
 
@@ -271,9 +270,22 @@ export function taskCompletion(task: Task): TaskCompletion {
   return (
     task.completion ??
     (task.source?.kind === 'content'
-      ? { kind: 'focus', minutes: contentDailyMinutes }
+      ? { kind: 'focus', minutes: legacyContentMinutes }
       : { kind: 'manual' })
   );
+}
+
+export function dailyTaskCompletion(task: Task): TaskCompletion {
+  const completion = taskCompletion(task);
+  if (
+    task.source?.kind === 'content' &&
+    (completion.kind !== 'focus' ||
+      completion.minutes === 20 ||
+      completion.minutes === legacyContentMinutes)
+  ) {
+    return { kind: 'focus', minutes: defaultDailyFocusMinutes };
+  }
+  return completion;
 }
 
 export function taskTimerMinutes(data: Diary, taskId: string, day: string) {
@@ -744,7 +756,10 @@ export function decode(raw: string): Diary {
   ) {
     throw new Error('Не удалось прочитать резервную копию дневника.');
   }
-  return value as Diary;
+  const diary = value as Diary;
+  if (diary.focusLog)
+    diary.focusLog = dailyFocusEntries(diary.tasks, diary.focusLog);
+  return diary;
 }
 
 export function startOfWeek(date: string) {
@@ -803,17 +818,45 @@ export function habitsOn(data: Diary, day: string) {
   );
 }
 
-export function logFocus(
-  data: Diary,
-  entry: NonNullable<Diary['focusLog']>[number],
-): Diary {
+type FocusLogEntry = NonNullable<Diary['focusLog']>[number];
+
+function dailyFocusEntries(tasks: Task[], entries: FocusLogEntry[]) {
+  const index = focusTaskIndex(tasks);
+  const totals = new Map<string, FocusLogEntry>();
+  for (const entry of entries) {
+    const reference = focusReferenceForEntry(entry, index);
+    const key =
+      entry.date +
+      (reference ? `:task:${reference}` : `:category:${entry.category}`);
+    const previous = totals.get(key);
+    // Keep the latest request ID so retrying the last timer stop is a no-op.
+    totals.set(key, {
+      ...entry,
+      taskId: reference,
+      minutes: (previous?.minutes ?? 0) + entry.minutes,
+    });
+  }
+  return [...totals.values()];
+}
+
+function focusDayTotal(data: Diary, day: string) {
+  return (
+    data.focus[day] ??
+    (data.focusLog ?? []).reduce(
+      (sum, item) => (item.date === day ? sum + item.minutes : sum),
+      0,
+    )
+  );
+}
+
+export function logFocus(data: Diary, entry: FocusLogEntry): Diary {
   if (data.focusLog?.some((item) => item.id === entry.id)) return data;
   return {
     ...data,
-    focusLog: [...(data.focusLog ?? []), entry],
+    focusLog: dailyFocusEntries(data.tasks, [...(data.focusLog ?? []), entry]),
     focus: {
       ...data.focus,
-      [entry.date]: (data.focus[entry.date] ?? 0) + entry.minutes,
+      [entry.date]: focusDayTotal(data, entry.date) + entry.minutes,
     },
   };
 }
@@ -838,12 +881,7 @@ function updateFocusEntryMinutes(
 ): Diary {
   const entry = data.focusLog?.find((item) => item.id === entryId);
   if (!entry || entry.minutes === minutes) return data;
-  const total =
-    data.focus[entry.date] ??
-    (data.focusLog ?? []).reduce(
-      (sum, item) => (item.date === entry.date ? sum + item.minutes : sum),
-      0,
-    );
+  const total = focusDayTotal(data, entry.date);
   return {
     ...data,
     focusLog:
