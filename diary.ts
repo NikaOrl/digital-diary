@@ -30,6 +30,8 @@ export type TaskCompletion =
 
 export const contentDailyMinutes = 25;
 
+export const defaultDailyFocusMinutes = 60;
+
 export type PlanMode = 'manual' | 'deadline' | 'off';
 
 export type DiaryList = {

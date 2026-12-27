@@ -412,3 +412,40 @@ test('legacy recurring creation rechecks the list on the same confirmation path'
     /архив/,
   );
 });
+
+test('rejects a stale local destination and allows retry after restoring it', async () => {
+  const diary = assistant();
+  const change = diary.draft({
+    kind: 'manual',
+    title: 'Ремонт',
+    listName: 'Дом',
+  });
+  diary.setData((current) => ({ ...current, lists: [] }));
+  await assert.rejects(change.apply(), /недоступен/);
+  diary.setData((current) => ({
+    ...current,
+    lists: [{ ...home, archivedOn: today }],
+  }));
+  await assert.rejects(change.apply(), /архив/);
+  assert.equal(diary.data.tasks.length, 0);
+  diary.setData((current) => ({ ...current, lists: [home] }));
+  await change.apply();
+  assert.equal(diary.data.tasks.length, 1);
+});
+
+test('a recurring draft retains its household assignee and rechecks membership', async () => {
+  const household = family([alice]).connect();
+  const diary = assistant(emptyDiary(), household);
+  const change = diary.draft({
+    kind: 'recurring',
+    title: 'Фильтр',
+    listName: 'Дом',
+    assigneeName: 'Алиса',
+  });
+  household.latestMembers = [];
+  await assert.rejects(change.apply(), /Исполнитель/);
+  household.latestMembers = [alice];
+  await change.apply();
+  assert.equal(diary.data.recurringTasks.at(-1).assigneeId, 'alice');
+  assert.equal(household.saves.length, 0);
+});

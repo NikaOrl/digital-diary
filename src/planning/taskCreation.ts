@@ -1,4 +1,5 @@
 import {
+  defaultDailyFocusMinutes,
   type Diary,
   id,
   isDiaryDate,
@@ -29,7 +30,6 @@ export type TaskCreationDraft = {
   recurrence?: { count?: number; unit?: RecurringTask['unit'] };
 };
 
-export const defaultTaskFocusMinutes = 60;
 export const defaultTaskRecurrence = { count: 1, unit: 'months' } as const;
 export class TaskCreationError extends Error {}
 
@@ -91,7 +91,7 @@ export function prepareTaskCreation({
     return 'Интервал повтора можно указать только для повторяющегося дела.';
   const focusMinutes =
     draft.kind === 'timer'
-      ? (draft.focusMinutes ?? defaultTaskFocusMinutes)
+      ? (draft.focusMinutes ?? defaultDailyFocusMinutes)
       : undefined;
   if (
     focusMinutes !== undefined &&
@@ -216,8 +216,8 @@ export function prepareTaskCreation({
       return;
     }
     setData((current) => {
-      if (typeof destination(current, list.id, today, schedule) === 'string')
-        return current;
+      const target = destination(current, list.id, today, schedule);
+      if (typeof target === 'string') throw new TaskCreationError(target);
       if (recurring) {
         const tasks = current.recurringTasks ?? [];
         return tasks.some((item) => item.id === taskId)

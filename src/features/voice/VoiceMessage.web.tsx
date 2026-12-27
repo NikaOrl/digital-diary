@@ -9,6 +9,7 @@ import {
   parseAssistantAction,
 } from '../../../supabase/functions/_shared/diaryAssistantAction';
 import { parseLocalTaskDraft } from '../../../supabase/functions/_shared/diaryAssistantLocalTask';
+import { TaskCreationError } from '../../planning/taskCreation';
 import type { PrepareVoiceAction } from '../../planning/voiceActions';
 import { Button } from '../../ui/components';
 import { useDialogRequest } from '../../ui/dialogPending';
@@ -78,7 +79,11 @@ export function VoiceMessage({
       await action();
     } catch (failure) {
       setMessageError(
-        cloudSession ? cloudAssistantError(failure) : localChatError(failure),
+        failure instanceof TaskCreationError
+          ? failure.message
+          : cloudSession
+            ? cloudAssistantError(failure)
+            : localChatError(failure),
       );
     } finally {
       finish();
