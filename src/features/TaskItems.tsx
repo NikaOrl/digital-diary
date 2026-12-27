@@ -4,7 +4,6 @@ import { Text, View } from 'react-native';
 import {
   type Diary,
   type DiaryList,
-  id,
   maxRecurrenceInterval,
   type RecurringTask,
   type Task,
@@ -19,7 +18,6 @@ import { Household } from '../data/useHousehold';
 import type { TaskTab } from '../navigation/routes';
 import {
   addToDay,
-  createInboxTask,
   dayPlanLimit,
   deleteTask,
   hasPlanSpace,
@@ -31,7 +29,11 @@ import {
 } from '../planning/dayPlan';
 import { recurringPlacement } from '../planning/recurringPlan';
 import {
-  inboxId,
+  defaultTaskRecurrence,
+  prepareTaskCreation,
+  TaskCreationError,
+} from '../planning/taskCreation';
+import {
   isShoppingList,
   listMoveTargets,
   listPlanMode,
@@ -97,6 +99,7 @@ export function TaskItems({
   const [assignee, setAssignee] = useState<TaskAssignee>('unassigned');
   const [editAssignee, setEditAssignee] = useState<TaskAssignee>('unassigned');
   const [shareError, setShareError] = useState(false);
+  const [createError, setCreateError] = useState<string>();
   const { pending: savingShared, begin, finish } = useDialogRequest();
   const checkingGroup = Boolean(
     household?.session && (!household.members || household.error),
@@ -112,13 +115,17 @@ export function TaskItems({
   const [itemKind, setItemKind] = useState<'manual' | 'timer' | 'recurring'>(
     'manual',
   );
-  const [recurrenceCount, setRecurrenceCount] = useState('1');
-  const [recurrenceUnit, setRecurrenceUnit] =
-    useState<RecurringTask['unit']>('months');
+  const [recurrenceCount, setRecurrenceCount] = useState(
+    String(defaultTaskRecurrence.count),
+  );
+  const [recurrenceUnit, setRecurrenceUnit] = useState<RecurringTask['unit']>(
+    defaultTaskRecurrence.unit,
+  );
   const closeCreate = () => {
     setItemKind('manual');
-    setRecurrenceCount('1');
-    setRecurrenceUnit('months');
+    setRecurrenceCount(String(defaultTaskRecurrence.count));
+    setRecurrenceUnit(defaultTaskRecurrence.unit);
+    setCreateError(undefined);
     onCloseCreate();
   };
   const plan = tasksForDay(data, today);
@@ -166,7 +173,7 @@ export function TaskItems({
     title: string,
     schedule: Task['schedule'],
     assigned: TaskAssignee,
-    original?: Task,
+    original: Task,
     focusMinutes?: number,
     focusActive?: boolean,
     description?: string,
@@ -174,7 +181,7 @@ export function TaskItems({
     if (!household?.session || !begin()) return;
     setShareError(false);
     try {
-      const sharedId = original && householdTaskId(original.id);
+      const sharedId = householdTaskId(original.id);
       await household.session.saveHouseholdTask({
         id: sharedId,
         title,
@@ -182,19 +189,17 @@ export function TaskItems({
         assignee: assigned === 'unassigned' ? null : assigned,
         listId: list.id,
         autoPlan: usesPlan,
-        originalId: sharedId ? undefined : original?.id,
-        originalCreatedOn: original?.createdOn ?? original?.date,
+        originalId: sharedId ? undefined : original.id,
+        originalCreatedOn: original.createdOn ?? original.date,
         focusMinutes,
         focusActive,
         description,
       });
-      if (original && !sharedId)
-        setData((current) => deleteTask(current, original.id));
+      if (!sharedId) setData((current) => deleteTask(current, original.id));
       await household.refresh();
       setEditingId(undefined);
       closeCreate();
       setAssignee('unassigned');
-      if (!original) setTab('active');
     } catch {
       setShareError(true);
     } finally {
@@ -256,58 +261,52 @@ export function TaskItems({
       );
   }
 
-  function add(
+  async function add(
     title: string,
     schedule: Task['schedule'],
     focusMinutes?: number,
-    focusActive?: boolean,
+    _focusActive?: boolean,
     description?: string,
   ) {
-    if (itemKind === 'recurring') {
-      const interval = Number(recurrenceCount);
-      if (interval < 1 || interval > maxRecurrenceInterval || checkingGroup)
+    if (checkingGroup || !begin()) return;
+    setCreateError(undefined);
+    try {
+      const creation = prepareTaskCreation({
+        data,
+        today,
+        household,
+        setData,
+        draft: {
+          kind: itemKind,
+          title,
+          description,
+          listId: list.id,
+          assigneeId: assignee === 'unassigned' ? undefined : assignee,
+          schedule,
+          focusMinutes,
+          recurrence:
+            itemKind === 'recurring'
+              ? { count: Number(recurrenceCount), unit: recurrenceUnit }
+              : undefined,
+        },
+      });
+      if (typeof creation === 'string') {
+        setCreateError(creation);
         return;
-      const task: RecurringTask = {
-        id: id(),
-        listId: list.id,
-        title,
-        description,
-        interval,
-        unit: recurrenceUnit,
-        assigneeId: assignee === 'unassigned' ? undefined : assignee,
-      };
-      setData((current) => ({
-        ...current,
-        recurringTasks: [...(current.recurringTasks ?? []), task],
-      }));
+      }
+      await creation.apply();
       setTab('active');
       setAssignee('unassigned');
       closeCreate();
-      return;
-    }
-    if (household?.members?.length) {
-      void saveShared(
-        title,
-        schedule,
-        assignee,
-        undefined,
-        focusMinutes,
-        focusActive,
-        description,
+    } catch (error) {
+      setCreateError(
+        error instanceof TaskCreationError
+          ? error.message
+          : 'Не удалось сохранить дело. Попробуй ещё раз.',
       );
-      return;
+    } finally {
+      finish();
     }
-    const task = {
-      ...createInboxTask(title, today, schedule),
-      description,
-      ...(focusMinutes !== undefined && {
-        completion: { kind: 'focus' as const, minutes: focusMinutes },
-      }),
-      listId: list.id === inboxId ? undefined : list.id,
-    };
-    setData((current) => ({ ...current, tasks: [...current.tasks, task] }));
-    setTab('active');
-    closeCreate();
   }
 
   function getActions(task: Task) {
@@ -442,9 +441,9 @@ export function TaskItems({
               onChange={setAssignee}
             />
           ) : null}
-          {shareError && (
+          {createError && (
             <Text accessibilityRole="alert" style={styles.error}>
-              Не удалось сохранить общее дело или изменить его план.
+              {createError}
             </Text>
           )}
           {checkingGroup && (
@@ -473,7 +472,8 @@ export function TaskItems({
               checkingGroup ||
               savingShared ||
               (itemKind === 'recurring' &&
-                (Number(recurrenceCount) < 1 ||
+                (!Number.isInteger(Number(recurrenceCount)) ||
+                  Number(recurrenceCount) < 1 ||
                   Number(recurrenceCount) > maxRecurrenceInterval))
             }
           />

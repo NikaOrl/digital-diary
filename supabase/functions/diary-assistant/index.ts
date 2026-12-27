@@ -1,3 +1,4 @@
+import { isDiaryDate } from '../_shared/diaryAssistantDate.ts';
 import { answer, ProviderError, transcript } from './openai.ts';
 
 const cors = {
@@ -115,9 +116,15 @@ Deno.serve(async (request) => {
         typeof payload?.message === 'string' ? payload.message.trim() : '';
       const context =
         typeof payload?.context === 'string' ? payload.context : '';
-      if (!message || message.length > 4000 || context.length > 3000)
+      const today: unknown = payload?.today;
+      if (
+        !message ||
+        message.length > 4000 ||
+        context.length > 3000 ||
+        (today !== undefined && !isDiaryDate(today))
+      )
         return json({ error: 'invalid_request' }, 400);
-      execute = () => answer(key, message, context);
+      execute = () => answer(key, message, context, today);
     }
 
     const reserved = await quota(authorization, operation);

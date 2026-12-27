@@ -17,6 +17,11 @@ import { prepareDiaryAssistant } from '../features/voice/prepareDiaryAssistant';
 import { VoiceMessage } from '../features/voice/VoiceMessage';
 import { useDiaryRouter } from '../navigation/DiaryRouter';
 import { focusPlanTasks, remainingTaskFocus } from '../planning/focusPlan';
+import {
+  diaryLists,
+  isListArchived,
+  isShoppingList,
+} from '../planning/taskLists';
 import { DiaryLayout } from './DiaryLayout';
 import { DiaryRouteContent } from './DiaryRouteContent';
 
@@ -56,9 +61,18 @@ function DiaryWorkspace({
 }: DiaryScreenProps & { connection: ReturnType<typeof useGoogleConnection> }) {
   const { width } = useWindowDimensions();
   const wide = width >= 920;
-  const { destination, navigate } = useDiaryRouter();
+  const { destination, navigate, taskRoute } = useDiaryRouter();
   const now = useClock(ready ? data.timer : null, setData);
   const today = diaryDateKey(new Date(now));
+  const voiceList =
+    destination === 'tasks' && taskRoute.view !== 'assigned'
+      ? diaryLists(data).find(
+          (list) =>
+            list.id === taskRoute.listId &&
+            !isListArchived(list, today) &&
+            !isShoppingList(data, list),
+        )
+      : undefined;
   const calendar = useCalendarMonth(today);
   const household = useHousehold(session, today);
   const refreshHousehold = household.refresh;
@@ -116,7 +130,13 @@ function DiaryWorkspace({
       <DiaryLayout
         canUpdate={ready && !pending && !error}
         headerActions={
-          ready && <VoiceMessage {...assistant} iconOnly={!wide} />
+          ready && (
+            <VoiceMessage
+              {...assistant}
+              defaultListName={voiceList?.title}
+              iconOnly={!wide}
+            />
+          )
         }
         wide={wide}
         ready={ready}

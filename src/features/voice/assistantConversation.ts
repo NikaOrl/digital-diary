@@ -17,10 +17,12 @@ export function replyToAssistant(
   const assistantLabel = '\nОтвет помощника: ';
   const pendingLabel = '\nПредложенные изменения, ещё не сохранены: ';
   const pendingText = pending
-    .map(
-      ({ type, targets, quantities }) =>
-        `${type}: ${targets.map((target, index) => (quantities?.[index] ? `${target} (${quantities[index]})` : target)).join(' · ')}`,
-    )
+    .map((action) => {
+      const { type, targets, quantities } = action;
+      return type === 'create_task_draft'
+        ? `${type}: ${JSON.stringify(action.taskDraft)}`
+        : `${type}: ${targets.map((target, index) => (quantities?.[index] ? `${target} (${quantities[index]})` : target)).join(' · ')}`;
+    })
     .join('\n')
     .slice(0, 1300);
   const draft = pendingText ? pendingLabel + pendingText : '';
